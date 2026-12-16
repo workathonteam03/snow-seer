@@ -313,10 +313,14 @@ golden day.
 ## Hourly chart
 
 Below the verdict, the decision card charts the selected day **hour by hour from 08:00 to 17:00 in the resort's local
-time** (wider than the 09–16 window of the daily values). Four stacked panels share one time axis: temperature (with the
-level's ideal band and cold limit), snowfall (cm/h bars), wind (the level's caution and no-go lines) and visibility
-(1 km line, capped at "10+ km"). Missing samples are gaps, never 0. One hint above the chart reports the single most
-important change, safety first: **wind > visibility > snow > temperature** (e.g. "Wind picks up after 13:00 (up to 35
+time** (wider than the 09–16 window of the daily values). Four stacked metric cards share one time axis: temperature,
+snowfall (cm/h bars), wind and visibility (capped at "10+ km"). Each card's header gives the day's range and unit (for
+example "Wind 3–5 km/h") and a compact legend of the level's limits (ideal band and cold limit, wind caution and
+no-go, 1 km visibility). A limit is drawn as a line only when it lies near the data, and the ideal band only when it
+covers part of the plot, so a calm day is not squashed by a far-away limit. A dry day collapses snowfall to one
+"No snowfall expected" row (the tooltip still reports 0). The chart fills the width of the card with no horizontal
+scroll, and the hover readout is a bar above the chart that wraps on narrow screens. Missing samples are gaps, never 0. One hint above the chart reports the single
+most important change, safety first: **wind > visibility > snow > temperature** (e.g. "Wind picks up after 13:00 (up to 35
 km/h; Intermediate limit 30).", "Snow stops by 11:00."). Hover or tap an hour, or focus the chart and use the arrow
 keys, Home, End and Escape, to see all four values. "Show hourly table" gives the same numbers as text.
 

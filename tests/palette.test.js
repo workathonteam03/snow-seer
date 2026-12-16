@@ -60,6 +60,13 @@ describe('palette', () => {
     expect(css).toMatch(/\.on-dark\s+:where\([^)]*\)\.on-light:focus-visible[^{]*\{[^}]*outline-color:\s*var\(--color-sky-600\)/);
   });
 
+  it('the location pill carries the focus ring and its input draws none (#33)', () => {
+    const ring = /\.location-pill:focus-within\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(ring).toMatch(/outline:\s*3px solid var\(--color-sky-600\)/);
+    expect(ring).toMatch(/outline-offset:\s*2px/);
+    expect(css).toMatch(/\.location-pill\s+input:focus-visible\s*\{[^}]*outline:\s*none/);
+  });
+
   it('style.css honours prefers-reduced-motion', () => {
     expect(css).toMatch(/prefers-reduced-motion:\s*reduce/);
   });

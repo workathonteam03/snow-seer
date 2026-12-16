@@ -36,6 +36,10 @@ All notable changes to Snow Seer are documented in this file. The format is base
 - Singular form for a resort count of one.
 - Fixed the date and skier level display.
 
+### Fixed
+
+- Location field: the focus ring follows the rounded field, and the gap above "Use my location" is even (#33).
+
 ## [1.0.0] - 2026-12-16
 
 ### Added

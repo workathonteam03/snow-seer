@@ -52,6 +52,23 @@ describe('layout shell', () => {
     expect(document.querySelectorAll('[data-step]')).toHaveLength(6);
   });
 
+  it('the location input sits in the .location-pill, a rounded white .on-light pill (#33)', () => {
+    const pill = $('location-input').closest('.location-pill');
+    expect(pill).not.toBeNull();
+    expect($('hero').contains(pill)).toBe(true);
+    for (const name of ['rounded-full', 'bg-white', 'on-light']) expect(pill.classList.contains(name), name).toBe(true);
+    expect(document.querySelectorAll('.location-pill')).toHaveLength(1);
+  });
+
+  it('#location-status takes no space when empty but stays a polite live region (#33)', () => {
+    const status = $('location-status');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    expect($('location-input').getAttribute('aria-describedby')).toBe('location-status');
+    expect([...status.classList].filter((c) => /^(min-h-|h-|p[xytblr]?-|border|hidden$|empty:hidden$)/.test(c))).toEqual([]);
+    expect(status.children).toHaveLength(0);
+    expect(status.textContent).toBe('');
+  });
+
   it.each(PAGES)('the %s page: labelled by its one focusable h2, a Back link and a content container', (page) => {
     const section = $(`step-${page}`);
     expect(section.getAttribute('aria-labelledby')).toBe(`${page}-title`);

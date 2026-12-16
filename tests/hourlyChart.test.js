@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { hourlyChart, CHART_COLORS } from '../src/ui/hourlyChart.js';
+import { hourlyChart, CHART_COLORS, panelScale, panelSummary } from '../src/ui/hourlyChart.js';
 import { deriveHourlyHint } from '../src/lib/hourlyHint.js';
 import { PALETTE, contrastRatio } from '../src/ui/palette.js';
+import { SKIER_PROFILES } from '../src/lib/decision.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
@@ -45,7 +46,12 @@ describe('hourlyChart', () => {
     expect(svg.namespaceURI).toBe(SVG_NS);
     expect(svg.getAttribute('role')).toBe('img');
     expect(svg.getAttribute('tabindex')).toBe('0');
-    expect(svg.getAttribute('viewBox')).toMatch(/^0 0 640 \d+$/);
+    expect(svg.getAttribute('viewBox')).toBeNull();
+    expect(svg.getAttribute('width')).toBe('100%');
+    expect(Number(svg.getAttribute('height'))).toBeGreaterThan(0);
+    expect(el.querySelector('.overflow-x-auto')).toBeNull();
+    expect(el.querySelector('[class*="min-w-"]')).toBeNull();
+    expect(svg.getAttribute('aria-label')).toContain('Wind');
     expect(svg.getAttribute('aria-label')).toContain(hint.text);
     expect(svg.getAttribute('aria-label')).toContain('arrow keys');
     const captionId = svg.getAttribute('aria-describedby');
@@ -63,8 +69,12 @@ describe('hourlyChart', () => {
     const { svg } = render();
     expect([...svg.querySelectorAll('g[data-panel]')].map((g) => g.dataset.panel)).toEqual(['temperature', 'snow', 'wind', 'visibility']);
     expect([...svg.querySelectorAll('[data-axis="x"] text')].map((t) => t.textContent)).toEqual(['08', '09', '10', '11', '12', '13', '14', '15', '16', '17']);
-    const labels = [...svg.querySelectorAll('g[data-panel] > text[data-role="panel-label"]')].map((t) => t.textContent);
-    expect(labels).toEqual(['Temperature °C', 'Snowfall cm/h', 'Wind km/h', 'Visibility km']);
+    const labels = [...svg.querySelectorAll('g[data-panel] text[data-role="panel-header"] tspan[data-role="panel-label"]')].map((t) => t.textContent);
+    expect(labels).toEqual(['Temperature', 'Snowfall', 'Wind', 'Visibility']);
+    expect(svg.querySelectorAll('rect[data-role="card"]')).toHaveLength(4);
+    expect(svg.querySelectorAll('tspan[data-role="panel-summary"]')).toHaveLength(4);
+    const cards = [...svg.querySelectorAll('rect[data-role="card"]')].map((r) => ({ y: Number(r.getAttribute('y')), h: Number(r.getAttribute('height')) }));
+    for (let k = 1; k < cards.length; k += 1) expect(cards[k - 1].y + cards[k - 1].h + 8).toBeLessThanOrEqual(cards[k].y);
     expect(svg.querySelectorAll('rect[data-col]')).toHaveLength(10);
   });
 
@@ -92,20 +102,22 @@ describe('hourlyChart', () => {
   it('visibility above 10 km is clamped on the chart; the table shows the real km', () => {
     const { el, svg } = render(hours({ vis: () => 24000 }));
     const top = svg.querySelector('g[data-panel="visibility"] text[data-role="max"]');
-    expect(top.textContent).toBe('10+ km');
+    expect(top.textContent).toBe('10+');
     const dots = [...svg.querySelectorAll('g[data-panel="visibility"] circle[data-hour]')];
     const capY = Number(top.dataset.y);
     for (const d of dots) expect(Number(d.getAttribute('cy'))).toBeCloseTo(capY);
     expect(el.querySelector('tbody tr').querySelectorAll('td')[3].textContent).toBe('24.0');
   });
 
-  it('threshold lines follow the level', () => {
+  it('threshold legends follow the level; lines are drawn only near the data', () => {
     const inter = render().svg;
     expect(inter.querySelector('[data-threshold="caution"]').dataset.value).toBe('30');
     expect(inter.querySelector('[data-threshold="nogo"]').dataset.value).toBe('50');
     expect(inter.querySelector('[data-threshold="lowvis"]').dataset.value).toBe('1000');
-    expect(inter.querySelector('[data-threshold="caution"]').textContent).toContain('Intermediate caution 30');
+    expect(inter.querySelector('[data-threshold="caution"]').textContent).toContain('caution 30');
     expect(inter.querySelector('[data-threshold="nogo"]').textContent).toContain('limit 50');
+    expect(inter.querySelector('[data-threshold-line="caution"]')).toBeNull();
+    expect(inter.querySelector('[data-threshold-line="lowvis"]')).not.toBeNull();
 
     const { el, svg } = render(hours(), { level: 'beginner' });
     expect(svg.querySelector('[data-threshold="caution"]').dataset.value).toBe('20');
@@ -113,10 +125,34 @@ describe('hourlyChart', () => {
     expect(el.textContent).toContain('limits for Beginner');
   });
 
+  it('far thresholds stay in the header', () => {
+    const { svg } = render(hours({ wind: (h) => 3 + (h % 3) }));
+    const wind = svg.querySelector('g[data-panel="wind"]');
+    expect(wind.querySelector('[data-threshold-line]')).toBeNull();
+    expect(wind.querySelector('[data-shade]')).toBeNull();
+    expect(wind.querySelector('[data-threshold="caution"]').textContent).toBe('caution 30');
+    expect(wind.querySelector('[data-threshold="nogo"]').textContent).toBe('limit 50 km/h');
+    expect(Number(wind.querySelector('text[data-role="max"]').textContent)).toBeLessThanOrEqual(10);
+  });
+
+  it('a near threshold is drawn as a dashed line without a label', () => {
+    const { svg } = render(hours({ wind: (h) => (h >= 14 ? 25 : 10) }));
+    const wind = svg.querySelector('g[data-panel="wind"]');
+    const line = wind.querySelector('line[data-threshold-line="caution"]');
+    expect(line.dataset.value).toBe('30');
+    expect(line.getAttribute('stroke-dasharray')).toBeTruthy();
+    expect(line.children).toHaveLength(0);
+    expect(wind.querySelector('rect[data-shade="caution"]')).not.toBeNull();
+    expect(wind.querySelector('[data-threshold-line="nogo"]')).toBeNull();
+    expect(wind.querySelector('[data-threshold="nogo"]')).not.toBeNull();
+  });
+
   it('draws the temperature no-go line only when it falls inside the y domain', () => {
-    expect(render().svg.querySelector('g[data-panel="temperature"] [data-threshold="cold"]')).toBeNull();
-    const cold = render(hours({ temp: () => -25 })).svg;
-    expect(cold.querySelector('g[data-panel="temperature"] [data-threshold="cold"]').dataset.value).toBe('-20');
+    const calmTemp = render().svg.querySelector('g[data-panel="temperature"]');
+    expect(calmTemp.querySelector('[data-threshold-line="cold"]')).toBeNull();
+    expect(calmTemp.querySelector('[data-band="ideal"]')).toBeNull();
+    const cold = render(hours({ temp: (h) => (h < 12 ? -25 : -5) })).svg;
+    expect(cold.querySelector('g[data-panel="temperature"] [data-threshold-line="cold"]').dataset.value).toBe('-20');
     expect(cold.querySelector('g[data-panel="temperature"] [data-band="ideal"]')).not.toBeNull();
   });
 
@@ -220,17 +256,46 @@ describe('hourlyChart', () => {
     expect(onActiveHour).toHaveBeenLastCalledWith(9);
   });
 
-  it('tooltip flips to the left side once the crosshair passes the middle (13:00 on)', () => {
-    for (const hour of [8, 10, 12]) {
-      const { el } = render(hours(), { activeHour: hour });
-      expect(tooltip(el).style.left).toMatch(/%$/);
-      expect(tooltip(el).style.right).toBe('');
+  it('the readout sits above the chart in flow and wraps', () => {
+    const { el, svg } = render();
+    const tip = tooltip(el);
+    const slot = tip.closest('[data-testid="hourly-readout"]');
+    expect(slot).not.toBeNull();
+    expect(slot.compareDocumentPosition(svg) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tip.className).not.toMatch(/absolute|whitespace-nowrap/);
+    const placeholder = q(el, '[data-role="readout-placeholder"]');
+    expect(tip.hidden).toBe(true);
+    expect(placeholder.hidden).toBe(false);
+    for (const hour of [8, 17]) {
+      const active = render(hours(), { activeHour: hour });
+      expect(tooltip(active.el).style.left).toBe('');
+      expect(tooltip(active.el).style.right).toBe('');
+      expect(tooltip(active.el).hidden).toBe(false);
+      expect(q(active.el, '[data-role="readout-placeholder"]').hidden).toBe(true);
     }
-    for (const hour of [13, 14, 17]) {
-      const { el } = render(hours(), { activeHour: hour });
-      expect(tooltip(el).style.right).toMatch(/%$/);
-      expect(tooltip(el).style.left).toBe('');
-    }
+  });
+
+  it('all-zero snowfall collapses to one row; the tooltip still reports 0', () => {
+    const { el, svg } = render(hours({ snow: () => 0 }));
+    const snow = svg.querySelector('g[data-panel="snow"]');
+    expect(snow.dataset.collapsed).toBe('true');
+    expect(snow.textContent).toContain('No snowfall expected');
+    expect(snow.querySelector('rect[data-hour]')).toBeNull();
+    expect(snow.querySelector('[data-role="max"]')).toBeNull();
+    expect(Number(snow.querySelector('rect[data-role="card"]').getAttribute('height'))).toBeLessThanOrEqual(30);
+    svg.querySelector('rect[data-col="13"]').dispatchEvent(new Event('pointerenter'));
+    expect(tooltip(el).textContent).toContain('snow 0.0 cm');
+    expect(svg.querySelector('[data-active-dot="snow"]')).toBeNull();
+    expect(el.querySelector('tbody tr').querySelectorAll('td')[1].textContent).toBe('0.0');
+  });
+
+  it('snowfall with a null hour among zeros collapses with a note; all-null does not', () => {
+    const mixed = render(hours({ snow: (h) => (h === 12 ? null : 0) })).svg.querySelector('g[data-panel="snow"]');
+    expect(mixed.dataset.collapsed).toBe('true');
+    expect(mixed.textContent).toContain('Some hours have no data');
+    const none = render(hours({ snow: () => null })).svg.querySelector('g[data-panel="snow"]');
+    expect(none.dataset.collapsed).toBeUndefined();
+    expect(none.querySelectorAll('[data-nodata]')).toHaveLength(10);
   });
 
   it('activeHour option shows the crosshair at once without calling onActiveHour', () => {
@@ -267,6 +332,8 @@ describe('hourlyChart', () => {
       expect(contrastRatio(c, '#ffffff')).toBeGreaterThanOrEqual(3);
     }
     expect(contrastRatio(CHART_COLORS.axisText, '#ffffff')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(CHART_COLORS.cautionText, '#ffffff')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(CHART_COLORS.noGoText, '#ffffff')).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(PALETTE.white, PALETTE['navy-900'])).toBeGreaterThanOrEqual(4.5);
     const { el } = render();
     const cls = tooltip(el).className;
@@ -274,5 +341,77 @@ describe('hourlyChart', () => {
     expect(cls).toMatch(/(^|\s)text-white(\s|$)/);
     expect(cls).not.toMatch(/\/\d+/);
     expect(q(el, '[data-testid="hourly-hint"]').className).toMatch(/bg-ice-50 .*text-navy-900/);
+  });
+});
+
+describe('panelScale / panelSummary', () => {
+  const inter = SKIER_PROFILES.intermediate;
+  const beginner = SKIER_PROFILES.beginner;
+  const kinds = (sc) => sc.lines.map((l) => l.kind);
+
+  it('far wind limits give no lines and a compact domain', () => {
+    const sc = panelScale('wind', [3, 4, 5], inter);
+    expect(sc.lines).toEqual([]);
+    expect(sc.hi).toBe(10);
+    expect(sc.lo).toBe(0);
+  });
+
+  it('a near wind limit is a line, a far one is not', () => {
+    const sc = panelScale('wind', [10, 25], inter);
+    expect(kinds(sc)).toEqual(['caution']);
+    expect(sc.hi).toBeGreaterThanOrEqual(30);
+  });
+
+  it('temperature: uniform data has no band and no cold line; a wide span has both', () => {
+    const calm = panelScale('temperature', [-5, -5], inter);
+    expect(calm.band).toBeNull();
+    expect(kinds(calm)).toEqual([]);
+    const cold = panelScale('temperature', [-25, -5], inter);
+    expect(kinds(cold)).toEqual(['cold']);
+    expect(cold.band).not.toBeNull();
+  });
+
+  it('visibility always carries the low-visibility line on [0, 10]', () => {
+    const sc = panelScale('visibility', [8, 9], inter);
+    expect(kinds(sc)).toEqual(['lowvis']);
+    expect([sc.lo, sc.hi]).toEqual([0, 10]);
+  });
+
+  it('ticks: three, spanning the domain, with every value and line inside it', () => {
+    const cases = [['temperature', [-25, -5]], ['temperature', [-5]], ['snow', [0, 1.2, 0.4]], ['snow', []], ['wind', [10, 25, 33]], ['wind', [0]], ['visibility', [0.4, 10]]];
+    for (const [panel, values] of cases) {
+      const sc = panelScale(panel, values, beginner);
+      expect(sc.ticks).toHaveLength(3);
+      expect(sc.ticks[0]).toBe(sc.lo);
+      expect(sc.ticks[2]).toBe(sc.hi);
+      for (const v of values) expect(v >= sc.lo && v <= sc.hi).toBe(true);
+      for (const l of sc.lines) expect(l.value >= sc.lo && l.value <= sc.hi).toBe(true);
+    }
+  });
+
+  it('range strings', () => {
+    expect(panelSummary('wind', [3, 5, 4], inter).range).toBe('3–5 km/h');
+    expect(panelSummary('temperature', [-12, 4], inter).range).toBe('-12 to 4 °C');
+    expect(panelSummary('temperature', [-5, -5], inter).range).toBe('-5 °C');
+    expect(panelSummary('visibility', [400, 24000], inter).range).toBe('0.4–10+ km');
+    expect(panelSummary('visibility', [null, null], inter).range).toBe('no data');
+    expect(panelSummary('snow', [0, 1.2, 2.2], inter).range).toBe('max 2.2 cm/h · 3.4 cm');
+  });
+
+  it('legend kinds and values follow the level', () => {
+    const wind = (p) => panelSummary('wind', [5], p).legend.map((l) => [l.kind, l.value]);
+    expect(wind(inter)).toEqual([['caution', 30], ['nogo', 50]]);
+    expect(wind(beginner)).toEqual([['caution', 20], ['nogo', 35]]);
+    expect(panelSummary('temperature', [-5], inter).legend.map((l) => l.kind)).toEqual(['ideal', 'cold']);
+    expect(panelSummary('visibility', [5000], inter).legend[0]).toMatchObject({ kind: 'lowvis', value: 1000 });
+  });
+
+  it('snow collapse rules', () => {
+    expect(panelSummary('snow', [0, 0, 0], inter)).toMatchObject({ collapsed: true, collapsedText: 'No snowfall expected' });
+    const note = panelSummary('snow', [0, null, 0], inter);
+    expect(note).toMatchObject({ collapsedText: 'No snowfall expected', collapsedNote: 'Some hours have no data' });
+    expect(Math.max(note.collapsedText.length, note.collapsedNote.length)).toBeLessThanOrEqual(30);
+    expect(panelSummary('snow', [null, null], inter).collapsed).toBe(false);
+    expect(panelSummary('snow', [0, 0.2], inter).collapsed).toBe(false);
   });
 });

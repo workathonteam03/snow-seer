@@ -314,7 +314,8 @@ With a key, the app sends `POST https://www.snowsure.ai/api/v1/ask` with `Author
 containing the question, the resort, the weather values, the snow depth, the recommendation (status, level, level label,
 Match Score and reasons), the powder alarm and the road-safety flags (black ice, snow chains). Any failure (no CORS,
 HTTP error, timeout of 10 s, unknown response shape) falls back to the local engine. Answers are rendered as markdown
-and sanitized with DOMPurify.
+through a DOMPurify allow-list: text formatting, headings, lists, code, quotes and tables only, no images, forms, inputs
+or styles. Only `http`/`https` links stay clickable, and they open in a new tab.
 
 ## Project layout
 

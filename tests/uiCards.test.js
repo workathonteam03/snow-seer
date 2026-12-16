@@ -417,6 +417,15 @@ describe('renderSnowsureCard', () => {
     renderSnowsureCard(container, state({ snowsure: { source: 'snowsure', note: 'n', markdown: 'x' } }));
     expect(container.textContent).toContain('SnowSure AI');
   });
+
+  it('renders a SnowSure answer without images, forms or styles and with a safe link', () => {
+    const container = document.createElement('section');
+    const markdown = '<img src="https://evil/x.png">\n\n<form><input></form>\n\n<style>p{}</style>\n\n[ok](https://e.com)';
+    renderSnowsureCard(container, state({ snowsure: { source: 'snowsure', note: 'n', markdown } }));
+    const body = container.querySelector('.prose-lite');
+    expect(body.querySelector('img, form, input, style')).toBeNull();
+    expect(body.querySelectorAll('a[target="_blank"][rel="noopener noreferrer"]')).toHaveLength(1);
+  });
 });
 
 describe('renderDecisionCard OpenSkiMap facts', () => {

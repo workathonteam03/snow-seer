@@ -1,5 +1,7 @@
 // Data-source pill in the header: where the resort list came from.
 
+import { countLabel } from '../lib/resortFacts.js';
+
 const LABELS = {
   openskimap: { name: 'OpenSkiMap', title: 'Resorts from OpenSkiMap (data: OpenStreetMap contributors, ODbL)' },
   overpass: { name: 'Live OSM', title: 'Resorts from OpenStreetMap via the Overpass API' },
@@ -10,7 +12,7 @@ export function sourceLabel(source, count) {
   if (!(count > 0)) return null;
   const label = Object.hasOwn(LABELS, source ?? '') ? LABELS[source] : null;
   if (!label) return null;
-  return { text: `${label.name} · ${count} resorts`, title: label.title };
+  return { text: `${label.name} · ${countLabel(count, 'resort', 'resorts')}`, title: label.title };
 }
 
 const BASE = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ring-1';

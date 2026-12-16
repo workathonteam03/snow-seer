@@ -269,6 +269,15 @@ describe('stepStatusText', () => {
     expect(stepStatusText(state({ step: 'resorts', rows }))).toBe('14 resorts near Munich: 4 GO, 5 CAUTION, 3 NO-GO, 2 without data.');
   });
 
+  it('uses the singular for one resort', () => {
+    const rows = [row('g0', 'G0', 'GO')];
+    expect(stepStatusText(state({ step: 'resorts', rows }))).toBe('1 resort near Munich: 1 GO, 0 CAUTION, 0 NO-GO.');
+  });
+
+  it('keeps the plural for zero resorts', () => {
+    expect(stepStatusText(state({ step: 'resorts', rows: [] }))).toBe('0 resorts near Munich: 0 GO, 0 CAUTION, 0 NO-GO.');
+  });
+
   it('announces the selected resort', () => {
     expect(stepStatusText(state())).toBe('Alpha: GO.');
     expect(stepStatusText(state({ selectedResortId: 'b' }))).toBe('Beta: NO-GO.');

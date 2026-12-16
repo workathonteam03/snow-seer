@@ -121,6 +121,34 @@ describe('renderResortCards', () => {
     expect(container.querySelector('img')).toBeNull();
     expect(container.textContent).toContain('<img src=x onerror=alert(1)>');
   });
+
+  it('shows the original name under the English name', () => {
+    const row = makeRow('u', 'Uyazy-Tau', day());
+    row.resort.originalName = 'Уязы-Тау';
+    renderResortCards(container, state({ rows: [row] }), handlers);
+    const link = container.querySelector('a[href="#/resort/u"]');
+    expect(link.textContent).toBe('Uyazy-Tau');
+    const original = link.parentElement.nextElementSibling;
+    expect(original.tagName).toBe('P');
+    expect(original.textContent).toBe('Уязы-Тау');
+    expect(original.className).toBe('text-xs text-slate-600');
+    expect(original.nextElementSibling.textContent).toContain('km, straight line');
+  });
+
+  it('no secondary line for Latin names', () => {
+    renderResortCards(container, state({ rows: [makeRow('n', 'Nordkette', day())] }), handlers);
+    const link = container.querySelector('a[href="#/resort/n"]');
+    expect(link.parentElement.nextElementSibling.textContent).toContain('km, straight line');
+    expect(link.parentElement.parentElement.querySelectorAll('p')).toHaveLength(1);
+  });
+
+  it('renders the original name as text', () => {
+    const row = makeRow('x', 'X', day());
+    row.resort.originalName = '<b>bold</b>';
+    renderResortCards(container, state({ rows: [row] }), handlers);
+    expect(container.querySelector('b')).toBeNull();
+    expect(container.textContent).toContain('<b>bold</b>');
+  });
 });
 
 describe('renderTable', () => {
@@ -186,11 +214,64 @@ describe('renderTable', () => {
     expect(container.querySelectorAll('tbody button')).toHaveLength(0);
   });
 
+  it('shows the original name in the name cell, as text, only when set', () => {
+    const row = makeRow('u', 'Uyazy-Tau', day());
+    row.resort.originalName = '<b>Уязы-Тау</b>';
+    renderTable(container, state({ rows: [row, makeRow('n', 'Nordkette', day())] }), handlers);
+    const cellOf = (id) => container.querySelector(`a[href="#/resort/${id}"]`).closest('td');
+    const original = cellOf('u').querySelector('span.block');
+    expect(original.textContent).toBe('<b>Уязы-Тау</b>');
+    expect(original.className).toBe('block text-xs font-normal text-slate-600');
+    expect(original.previousElementSibling.querySelector('a').textContent).toBe('Uyazy-Tau');
+    expect(container.querySelector('b')).toBeNull();
+    expect(cellOf('n').querySelector('span.block')).toBeNull();
+  });
+
   it('keeps the loading / empty texts', () => {
     renderTable(container, state({ rows: [], loading: { ...LOADING, resorts: true } }), handlers);
     expect(container.textContent).toContain('Finding ski resorts nearby…');
     renderTable(container, state({ rows: [] }), handlers);
     expect(container.textContent).toContain('No resorts loaded yet.');
+  });
+
+  const LONG_NAME = 'Estación Invernal y de Montaña Valgrande-Pajares, Estación Invernal y de Montaña Valgrande-Payares';
+  const classes = (el) => el.className.split(/\s+/);
+
+  it('lets the Resort cell wrap: no nowrap, a wrapping flex row with a min width, the name may break anywhere', () => {
+    renderTable(container, state(), handlers);
+    const cell = container.querySelector('tbody tr td:nth-child(3)');
+    expect(classes(cell)).not.toContain('whitespace-nowrap');
+    expect(classes(cell.firstElementChild)).toEqual(expect.arrayContaining(['flex', 'flex-wrap', 'min-w-40']));
+    expect(classes(cell.firstElementChild)).not.toContain('inline-flex');
+    expect(classes(cell.querySelector('a'))).toContain('wrap-anywhere');
+  });
+
+  it('keeps every other body cell on one line', () => {
+    renderTable(container, state(), handlers);
+    for (const tr of container.querySelectorAll('tbody tr')) {
+      const others = [...tr.querySelectorAll('td')].filter((_, i) => i !== 2);
+      expect(others).toHaveLength(9);
+      for (const td of others) expect(classes(td)).toContain('whitespace-nowrap');
+    }
+  });
+
+  it('tightens cell padding to px-2 and lets headers wrap', () => {
+    renderTable(container, state(), handlers);
+    for (const cell of container.querySelectorAll('thead th, tbody td')) {
+      expect(classes(cell)).toContain('px-2');
+      expect(classes(cell)).not.toContain('px-3');
+    }
+    for (const th of container.querySelectorAll('thead th')) expect(classes(th)).not.toContain('whitespace-nowrap');
+  });
+
+  it('renders a very long name in full beside the powder badge, with all ten cells', () => {
+    renderTable(container, state({ rows: [makeRow('long', LONG_NAME, day({ snowfallCm: 15.1 }))] }), handlers);
+    expect(container.querySelectorAll('tbody td')).toHaveLength(10);
+    const cell = container.querySelector('tbody td:nth-child(3)');
+    expect(cell.querySelector('a').textContent).toBe(LONG_NAME);
+    expect(cell.querySelector('.truncate, .text-ellipsis, .overflow-hidden')).toBeNull();
+    expect(container.querySelector('[data-testid="powder-alarm"]').closest('td')).toBe(cell);
+    for (const n of [8, 9, 10]) expect(container.querySelector(`tbody td:nth-child(${n})`).textContent).not.toBe('');
   });
 });
 
@@ -279,6 +360,14 @@ describe('OpenSkiMap link and resort facts', () => {
     const cell = container.querySelector('tbody td:nth-child(3)').textContent;
     expect(cell).not.toMatch(/\d+ (lifts?|runs?)/);
     expect(cell).not.toContain('undefined');
+  });
+
+  it('table shows the original name first and the size line second, each once', () => {
+    renderTable(container, state({ rows: [withResort({ originalName: 'Уязы-Тау' })] }), handlers);
+    const cell = container.querySelector('tbody td:nth-child(3)');
+    const lines = [...cell.querySelectorAll(':scope > span.block')];
+    expect(lines.map((s) => s.textContent)).toEqual(['Уязы-Тау', '12 lifts · 34 runs']);
+    expect(lines[1]).toBe(sizeLine());
   });
 
   it('table size line shows while weather loads', () => {

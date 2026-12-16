@@ -68,6 +68,18 @@ function countryOf(places) {
   return code || undefined;
 }
 
+/** The first non-empty English region of the places (OpenSkiMap `places[].localized.en.region`). */
+function regionOf(places) {
+  if (!Array.isArray(places)) return undefined;
+  for (const place of places) {
+    const region = place?.localized?.en?.region;
+    if (typeof region === 'string' && region.trim()) return region.trim();
+  }
+  return undefined;
+}
+
+const sourceName = (n) => ({ display: n, original: null });
+
 function liftCount(statistics) {
   const byType = statistics?.lifts?.byType;
   if (!byType || typeof byType !== 'object') return undefined;
@@ -89,10 +101,13 @@ function runCount(statistics) {
 }
 
 /**
- * One OpenSkiMap ski-area feature → `{id, name, lat, lon, country?, lifts?, runs?}`,
+ * One OpenSkiMap ski-area feature → `{id, name, lat, lon, country?, lifts?, runs?, originalName?}`,
  * or `null` when it has no name/id/usable geometry, is abandoned/disused, or is nordic-only.
+ * `nameOf(name, country, properties) → {display, original}` picks the display name (the default keeps
+ * the source name); `originalName` is set only when `original` is a non-empty string. The rejection
+ * rules always look at the source name.
  */
-export function toSkiArea(feature) {
+export function toSkiArea(feature, { nameOf = sourceName } = {}) {
   const props = feature?.properties;
   if (!props) return null;
   const id = props.id ?? feature.id;
@@ -103,22 +118,27 @@ export function toSkiArea(feature) {
   const centre = centroidOf(feature.geometry);
   if (!centre) return null;
 
-  const area = { id: String(id), name, lat: round5(centre.lat), lon: round5(centre.lon) };
   const country = countryOf(props.places);
+  const { display, original } = nameOf(name, country, props);
+  const area = { id: String(id), name: display, lat: round5(centre.lat), lon: round5(centre.lon) };
   if (country) area.country = country;
   const lifts = liftCount(props.statistics);
   if (lifts !== undefined) area.lifts = lifts;
   const runs = runCount(props.statistics);
   if (runs !== undefined) area.runs = runs;
+  if (typeof original === 'string' && original) area.originalName = original;
   return area;
 }
 
-/** A GeoJSON FeatureCollection → usable ski areas, deduplicated by id (first wins), sorted by id. */
-export function transformSkiAreas(geojson) {
+/**
+ * A GeoJSON FeatureCollection → usable ski areas, deduplicated by id (first wins), sorted by id.
+ * `options` are passed to `toSkiArea` (`nameOf`).
+ */
+export function transformSkiAreas(geojson, options = {}) {
   const features = Array.isArray(geojson?.features) ? geojson.features : [];
   const byId = new Map();
   for (const feature of features) {
-    const area = toSkiArea(feature);
+    const area = toSkiArea(feature, options);
     if (area && !byId.has(area.id)) byId.set(area.id, area);
   }
   return [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -170,17 +190,20 @@ function elevationRange(statistics) {
 
 /**
  * One OpenSkiMap ski-area feature → offline profile
- * `{minElevationM?, maxElevationM?, runsKm?, runs?, lifts?}` (downhill runs only, keyed by
- * OpenSkiMap difficulty; lifts by type). Empty values are omitted; `null` when nothing is
- * left or when `toSkiArea` rejects the feature. To add a field, add one line to the object.
+ * `{region?, minElevationM?, maxElevationM?, runsKm?, runs?, lifts?}` (the English region of the
+ * places; downhill runs only, keyed by OpenSkiMap difficulty; lifts by type). Empty values are
+ * omitted; `null` when nothing is left or when `toSkiArea` rejects the feature. To add a field,
+ * add one line to the object.
  */
 export function toSkiAreaProfile(feature) {
   if (!toSkiArea(feature)) return null;
+  const region = regionOf(feature.properties.places);
   const statistics = feature.properties.statistics;
-  if (!statistics || typeof statistics !== 'object') return null;
+  if (!statistics || typeof statistics !== 'object') return withoutEmpty({ region });
   const downhill = statistics.runs?.byActivity?.downhill?.byDifficulty;
   const [minElevationM, maxElevationM] = elevationRange(statistics);
   return withoutEmpty({
+    region,
     minElevationM,
     maxElevationM,
     runsKm: positiveMap(downhill, (d) => (Number.isFinite(d?.lengthInKm) ? round1(d.lengthInKm) : undefined)),

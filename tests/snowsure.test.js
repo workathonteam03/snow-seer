@@ -52,6 +52,17 @@ describe('askSnowSure', () => {
     expect(body.context.roadSafety).toBeNull();
   });
 
+  it('asks about the English name, not the original name', async () => {
+    const fetchImpl = routedFetch({ snowsure: () => jsonResponse({ answer: 'ok' }) });
+    const named = { ...input, resort: { ...input.resort, name: 'Uyazy-Tau', originalName: 'Уязы-Тау' } };
+    await askSnowSure(named, { apiKey: 'k', fetchImpl });
+    const body = JSON.parse(fetchImpl.calls[0].init.body);
+    expect(body.question).toBe('Is Uyazy-Tau worth skiing on 2026-12-17? Explain the snow quality.');
+    expect(body.context.resort.name).toBe('Uyazy-Tau');
+    expect(fetchImpl.calls[0].init.body).not.toContain('Уязы-Тау');
+    expect((await askSnowSure(named, { fetchImpl })).markdown).toContain('Uyazy-Tau');
+  });
+
   it('a 401 → mock with the reason in the note', async () => {
     const res = await askSnowSure(input, { apiKey: 'k', fetchImpl: routedFetch({ snowsure: () => jsonResponse('no', 401) }) });
     expectMock(res);

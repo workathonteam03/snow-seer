@@ -70,6 +70,17 @@ describe('describeResort', () => {
     expect(facts.map((f) => f.label)).not.toContain('Country');
   });
 
+  it('region fact first, from the profile; absent without a region', () => {
+    const withRegion = describeResort(resort, { region: 'Tyrol', minElevationM: 1050, maxElevationM: 2300 });
+    expect(withRegion.facts[0]).toEqual({ label: 'Region', value: 'Tyrol' });
+    expect(withRegion.facts.map((f) => f.label)).toEqual(['Region', 'Distance', 'Lifts', 'Runs']);
+    const regionOnly = describeResort(resort, { region: 'Tyrol' });
+    expect(regionOnly.hasProfile).toBe(false);
+    expect(regionOnly.facts[0]).toEqual({ label: 'Region', value: 'Tyrol' });
+    expect(describeResort(resort, { region: '  ', minElevationM: 1 }).facts.map((f) => f.label)).not.toContain('Region');
+    expect(describeResort(resort, { minElevationM: 1 }).facts.map((f) => f.label)).not.toContain('Region');
+  });
+
   it('exports labels in easiest-first order', () => {
     expect(Object.keys(DIFFICULTY_LABELS)).toEqual(['novice', 'easy', 'intermediate', 'advanced', 'expert', 'freeride', 'extreme', 'other']);
     expect(LIFT_LABELS.platter).toEqual(LIFT_LABELS.drag_lift);

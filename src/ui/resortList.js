@@ -83,6 +83,7 @@ export function renderResortCards(container, state, handlers) {
                   openSkiMapLink(resort),
                   !loading.weather && powderAlarm ? powderBadge({ size: 'sm' }) : null,
                 ),
+                resort.originalName ? h('p', { className: 'text-xs text-slate-600' }, resort.originalName) : null,
                 h('p', { className: 'text-xs text-slate-600' }, fmtDistance(resort.distanceKm)),
               ),
               loading.weather ? h('span', { className: 'spinner', 'aria-label': 'Loading weather' }) : scoreRing(score, decision.status, { size: 'sm' }),

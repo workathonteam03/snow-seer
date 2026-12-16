@@ -450,6 +450,34 @@ tests/                Vitest unit tests (+ fixtures)
 - [OpenSkiMap](https://openskimap.org) ski areas: the primary resort source, bundled as `src/data/skiAreas.json`.
   © OpenStreetMap contributors, ODbL, via OpenSkiMap (this line is also shown in the page footer, with the other
   sources below).
+- **English resort names.** OpenSkiMap names are often in the local script. `npm run update-resorts` gives every
+  bundled ski area an English / Latin-script `name` (`src/lib/englishName.js`) and keeps the local form as
+  `originalName`, which the resort list, the table and the detail heading show in smaller text under the name. The
+  first rule that yields a Latin name wins:
+  1. an existing Latin part of the name, e.g. `Уязы-Тау (Uyazy-Tau)` → `Uyazy-Tau`;
+  2. Cyrillic transliteration (with Ukrainian, Serbian, Macedonian and Bulgarian variants by country) and Greek
+     transliteration;
+  3. Chinese: a small glossary (`滑雪场` → "Ski Resort") plus pinyin without tones (`pinyin-pro`, a dev dependency
+     used only by the script);
+  4. Japanese and Korean: the English Wikidata label of the area's `wikidataID` when it is in Latin script, else
+     Hepburn romanisation of kana plus a glossary (Japanese) or Revised Romanization of Hangul (Korean);
+  5. Persian / Arabic script: a Latin Wikidata label only.
+
+  Transliteration is not a translation: it writes the same name in Latin letters, so `Уязы-Тау` becomes
+  `Uyazy-Tau`, not "Uyazy Mountain". Only the glossary words are translated. A name no rule can convert is kept in
+  its original script rather than half-guessed. Wikidata labels are cached in `scripts/wikidata-labels.json`
+  (committed, so offline runs give the same names); `node scripts/update-resorts.mjs --no-wikidata` uses only that
+  cache and makes no Wikidata request, and `--wikidata-cache <file>` reads and writes the cache elsewhere. Resorts
+  from the Overpass fallback keep their OpenStreetMap name. At the end the script prints the name coverage (the
+  first two lines are for the bundled data; `<n>` stands for the counts of that run):
+
+  ```
+  Names: 5094 areas, 1001 shown in English/Latin with the original kept, 13 kept in the original script
+  Kept non-Latin by country: CN 9, JP 3, RU 1
+  Wikidata: <n> ids needed, <n> labels found (<n> fetched now)
+  ```
+
+  Check the "Kept non-Latin by country" line after a refresh: a growing count means names the rules do not cover.
 - OpenSkiMap ski-area `statistics` (elevation, runs, lifts): bundled as `src/data/skiAreaProfiles.json` for the resort
   profile, generated offline from the same export.
 - [OpenStreetMap](https://www.openstreetmap.org/copyright) via the [Overpass API](https://overpass-api.de/): fallback

@@ -43,7 +43,7 @@ describe('compare modal', () => {
 
   it('has a Score row and all original row labels', () => {
     const labels = [...root.querySelectorAll('tbody th')].map((th) => th.textContent);
-    expect(labels).toEqual(['Distance (straight line)', 'Temperature', 'Snow 24 h', 'Snow depth', 'Wind (max)', 'Visibility (min)', 'Rain (max)', 'Status', 'Score', 'Golden ski day']);
+    expect(labels).toEqual(['Distance (straight line)', 'Temperature', 'Snow 24 h', 'Snow depth', 'Wind', 'Visibility', 'Rain', 'Status', 'Score', 'Golden ski day']);
     const scoreRow = [...root.querySelectorAll('tbody tr')].find((tr) => tr.querySelector('th').textContent === 'Score');
     const cells = [...scoreRow.querySelectorAll('td')].map((td) => td.textContent);
     expect(cells[0]).toMatch(/^\d+ \/ 100$/);

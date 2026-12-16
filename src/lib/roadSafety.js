@@ -15,8 +15,9 @@ const MAX_LISTED_HOURS = 3;
 
 /**
  * Black ice and snow chains for every hour of the calendar day `isoDate` (00–23, people drive up
- * early). Null when the forecast has no hours for that date. Chains use the same whole-day
- * snowfall as `summarizeDay` (one snowfall truth).
+ * early). Null when the forecast has no hours for that date. Chains use
+ * `summarizeDay(...).snowfallDayCm`, the calendar-day sum (one calendar-day snowfall truth); the
+ * decision uses the 16:00 window.
  */
 export function assessRoadSafety(forecast, isoDate) {
   const h = forecast?.hourly;
@@ -45,7 +46,7 @@ export function assessRoadSafety(forecast, isoDate) {
   const blackIce = byCode || byRain;
   const blackIceCause = byCode && byRain ? 'both' : byCode ? 'freezing-precipitation' : byRain ? 'rain-near-zero' : null;
   const blackIceHours = [...hours].sort();
-  const snowfallCm = summarizeDay(forecast, isoDate)?.snowfallCm ?? null;
+  const snowfallCm = summarizeDay(forecast, isoDate)?.snowfallDayCm ?? null;
   const snowChains = isNum(snowfallCm) && snowfallCm >= CHAINS_CM;
 
   const alerts = [];

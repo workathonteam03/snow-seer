@@ -12,7 +12,7 @@ Snow Seer is a smart, localized ski resort recommendation dashboard that helps s
   - **Ski Resorts (fallback)**: [OpenStreetMap](https://www.openstreetmap.org/copyright) via the [Overpass API](https://overpass-api.de/), used only when the bundled dataset fails to load or is empty, with the same widening rings. The mirrors are tried in order (`OVERPASS_URLS` in `src/config.js`): `https://overpass-api.de/api/interpreter`, `https://overpass.kumi.systems/api/interpreter`, `https://overpass.private.coffee/api/interpreter`. An answer with a `remark` (runtime error or timeout), an HTML/XML body or a non-JSON content type counts as a failed mirror.
   - **Resort fallback rule**: the app never shows sample resorts. Within 50 km the nearest resorts are shown without a banner; beyond 50 km an info banner reads "No resorts within 50 km. Showing the nearest ones (closest: N km)." with the real distance. Nothing within 400 km gives no resorts and the warning "No ski resorts found within 400 km." (a loaded dataset never triggers Overpass). When the dataset is unavailable and Overpass fails, the user gets no resorts and a red error banner, the source pill is hidden, and the next location search retries.
   - **Location & Geocoding**: [Open-Meteo Geocoding API](https://open-meteo.com/en/docs) (`https://geocoding-api.open-meteo.com/v1/search`, no key needed).
-  - **Weather & Snow Forecasts**: [Open-Meteo Forecast API](https://open-meteo.com/en/docs) (`https://api.open-meteo.com/v1/forecast`, no key needed; one batched request using `latitude`, `longitude`, `hourly=temperature_2m,snowfall,precipitation,rain,wind_speed_10m,visibility,snow_depth,weather_code`, `timezone=auto`, `forecast_days=7`, `wind_speed_unit=kmh`).
+  - **Weather & Snow Forecasts**: [Open-Meteo Forecast API](https://open-meteo.com/en/docs) (`https://api.open-meteo.com/v1/forecast`, no key needed; one batched request using `latitude`, `longitude`, `hourly=temperature_2m,snowfall,precipitation,rain,wind_speed_10m,visibility,snow_depth,weather_code,apparent_temperature,wind_gusts_10m`, `timezone=auto`, `forecast_days=7`, `past_days=2`, `wind_speed_unit=kmh`).
   - **AI Grounded Recommendation (Why Panel)**: [SnowSure AI Developer Ask API](https://www.snowsure.ai/answer-engine) (`POST https://www.snowsure.ai/api/v1/ask` to fetch natural-language reasoning about snow quality). Optional: the API key comes from `VITE_SNOWSURE_API_KEY`; without a key, or when the call fails, a local mock explanation is shown instead.
 
 ---
@@ -51,7 +51,7 @@ To ensure smooth and error-free development, WORCA should implement the project 
 * **Requirements**:
   - Write a clientside decision engine algorithm that processes Open-Meteo weather factors to issue a visual recommendation badge:
     - **GO 🟢**: Temp -10°C to +2°C, Snowfall > 2cm, Wind speed < 30km/h.
-    - **CAUTION 🟡**: Low visibility, high winds (30-50km/h), or light rain.
+    - **MAYBE 🟡**: Low visibility, high winds (30-50km/h), or light rain.
     - **NO-GO 🔴**: Extreme wind (>50km/h), extreme freezing (< -20°C), or heavy rain.
   - Add a **Severe Weather Alert Panel** at the top of the dashboard that highlights danger warnings (e.g., avalanche or blizzard risks) when wind or snow thresholds are crossed.
 * **Verification Prompt for WORCA**: 
@@ -97,7 +97,7 @@ To ensure smooth and error-free development, WORCA should implement the project 
   - **Comparison View (US06)**: Implement a checkbox next to table rows allowing users to select 2 resorts and view them side-by-side in a comparative overlay.
   - **Best Day Finder (US09)**: Query the 7-day Open-Meteo forecast and programmatically display a badge highlighting the optimal skiing day of the upcoming week (calculated by maximum expected snowfall and lowest wind speed).
 * **Verification Prompt for WORCA**: 
-  > "Verify that changing the Skier Level to 'Beginner' automatically updates the recommendations of tougher resorts to 'CAUTION' or 'NO-GO' and test the side-by-side modal rendering."
+  > "Verify that changing the Skier Level to 'Beginner' automatically updates the recommendations of tougher resorts to 'MAYBE' or 'NO-GO' and test the side-by-side modal rendering."
 
 ---
 
@@ -120,7 +120,7 @@ To ensure smooth and error-free development, WORCA should implement the project 
 * **Goal**: Split the dashboard into three steps — Search, Resorts overview, Resort detail — that the URL carries, so the Back button and a shared link restore the same step and search, and describe each resort offline.
 * **User Stories**:
   - **US11 Search step.** As a skier, I want to enter a place (or use my location), a date and my level on one screen, so that I start with a clear question.
-  - **US12 Resort overview.** As a skier, I want to see every nearby resort for my search ranked with GO / CAUTION / NO-GO, so that I can pick where to go.
+  - **US12 Resort overview.** As a skier, I want to see every nearby resort for my search ranked with GO / MAYBE / NO-GO, so that I can pick where to go.
   - **US13 Resort detail.** As a skier, I want one resort's verdict, hourly chart, 7-day outlook, road warnings and SnowSure answer on its own page, so that I can plan the day there.
   - **US14 Resort profile.** As a skier, I want a short description of the resort (elevation, km of runs by difficulty, lifts by type), so that I know if it suits me.
   - **US15 Shareable steps.** As a skier, I want the Back button and a copied link to bring me to the same step and search, so that I can share a resort with friends.
@@ -128,13 +128,13 @@ To ensure smooth and error-free development, WORCA should implement the project 
   - **Routes** (`src/lib/route.js`, `parseRoute` / `formatRoute`): `#/` (Search), `#/resorts` (Resorts overview) and `#/resort/<id>` (Resort detail), each with the shared query `?loc&lat&lon&date&level`; `lat` and `lon` are written with 4 decimals. Example: `#/resorts?loc=Munich&lat=48.1374&lon=11.5755&date=2026-12-17&level=intermediate`. An unknown path opens the Search step; invalid or out-of-range coordinates count as no location. "Check conditions" navigates to the overview; "Change search" goes back to the Search step; "All resorts" goes from the detail back to the overview. A step bar ("Search", "Resorts", "Resort") is shown on the two result steps.
   - **One forecast request**: the whole flow uses the one batched Open-Meteo request described above (see "Weather & Snow Forecasts"). Opening a resort, switching between steps or changing the date or level re-uses the cached forecast; only a new location (or Retry) makes a new request.
   - **Focus**: after a step change the page scrolls to the top and focus moves to the step heading ("Is today a ski day?", "Resorts near …", the resort name); the first page load leaves focus alone.
-  - **Loading text**: a polite `aria-live` status announces "Loading resorts near …", then the overview summary ("N resorts near …: X GO, Y CAUTION, Z NO-GO.", or "1 resort near …" for a single resort) or the resort verdict.
+  - **Loading text**: a polite `aria-live` status announces "Loading resorts near …", then the overview summary ("N resorts near …: X GO, Y MAYBE, Z NO-GO.", or "1 resort near …" for a single resort) or the resort verdict.
   - **`document.title`** per step: "Snow Seer – Is it a ski day?" (Search), "Resorts near <place> – Snow Seer" (overview), "<resort> – Snow Seer" (detail).
   - **Date reset rule**: a missing date means today; a date outside the 7-day forecast window on a result step is replaced with today and the notice "That date is outside the 7-day forecast – showing today instead." is shown.
   - **Missing-resort rule**: a detail link whose resort is not in the list for that search redirects to the overview of the same search with the notice "That resort is not in the list near <place>. Pick one below."
   - **Resort profile**: the detail shows "About <resort>" with up to three sentences (elevation range and vertical, km of downhill runs by difficulty, lifts by type) and a short fact list. The text comes from `src/data/skiAreaProfiles.json`, generated offline from the OpenSkiMap `statistics` by `npm run update-resorts` and loaded lazily as its own chunk on the detail step. Resorts found via Overpass have no profile and show "No detailed profile is available for this resort. It was found via OpenStreetMap."
 * **Verification Prompt for WORCA**:
-  > "Search for 'Munich' and press 'Check conditions': verify the URL becomes `#/resorts?…` with the search, the ranked list shows GO / CAUTION / NO-GO and only one forecast request was made. Open a resort, check the decision card, the hourly chart, the 7-day outlook and the 'About' profile, then press Back and confirm the overview returns. Copy the detail URL into a new tab and confirm the same resort and search open. Change the date in the URL to one outside the 7-day window and confirm today is shown with a notice."
+  > "Search for 'Munich' and press 'Check conditions': verify the URL becomes `#/resorts?…` with the search, the ranked list shows GO / MAYBE / NO-GO and only one forecast request was made. Open a resort, check the decision card, the hourly chart, the 7-day outlook and the 'About' profile, then press Back and confirm the overview returns. Copy the detail URL into a new tab and confirm the same resort and search open. Change the date in the URL to one outside the 7-day window and confirm today is shown with a notice."
 
 ---
 

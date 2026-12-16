@@ -1,67 +1,125 @@
 import { describe, it, expect } from 'vitest';
-import { matchScore, hasPowderAlarm, POWDER_CM } from '../src/lib/matchScore.js';
+import { matchScore, hasPowderAlarm, snowFactor, POWDER_CM, NEUTRAL } from '../src/lib/matchScore.js';
 import { SKIER_PROFILES, SKIER_LEVELS } from '../src/lib/decision.js';
 
 const P = SKIER_PROFILES;
-const day = (over = {}) => ({ temperatureC: -6, snowfallCm: 5, windKmh: 10, visibilityM: 10000, rainMmH: 0, ...over });
-const heavy = { temperatureC: -6, snowfallCm: 25, windKmh: 20, visibilityM: 5000, rainMmH: 0 };
+/** A calm, in-window day with every optional value known; overrides replace fields. */
+const day = (over = {}) => ({
+  temperatureC: -6,
+  feelsLikeC: -6,
+  snowfallCm: 5,
+  freshSnowCm: 5,
+  snowDepthCm: 60,
+  windKmh: 10,
+  gustKmh: 20,
+  visibilityM: 10000,
+  rainMmH: 0,
+  precipitationMm: 0,
+  ...over,
+});
+const score = (c, level = 'intermediate') => matchScore(c, P[level]);
 
 describe('matchScore', () => {
-  it('heavy-snow day: powder > intermediate > beginner, and expert > intermediate', () => {
-    const s = (level) => matchScore(heavy, P[level]);
-    expect(s('powder')).toBeGreaterThan(s('intermediate'));
-    expect(s('intermediate')).toBeGreaterThan(s('beginner'));
-    expect(s('expert')).toBeGreaterThan(s('intermediate'));
+  it('snow-hungry levels weigh a snowless day harder: powder < expert < intermediate < beginner', () => {
+    const dry = day({ snowfallCm: 0, freshSnowCm: 0, snowDepthCm: null });
+    const s = (level) => score(dry, level);
+    expect(s('powder')).toBeLessThan(s('expert'));
+    expect(s('expert')).toBeLessThan(s('intermediate'));
+    expect(s('intermediate')).toBeLessThan(s('beginner'));
   });
 
-  it('beginner wind penalty: 26 km/h scores lower than 25 km/h', () => {
-    expect(matchScore(day({ windKmh: 26 }), P.beginner)).toBeLessThan(matchScore(day({ windKmh: 25 }), P.beginner));
+  it('wind plateaus up to comfortWind (Intermediate 20 km/h) and drops above it', () => {
+    const s = (windKmh) => score(day({ windKmh }));
+    expect(s(0)).toBe(s(10));
+    expect(s(10)).toBe(s(20));
+    expect(s(21)).toBeLessThan(s(20));
   });
 
-  it('beginner cold penalty: −9 °C scores lower than −8 °C', () => {
-    expect(matchScore(day({ temperatureC: -9 }), P.beginner)).toBeLessThan(matchScore(day({ temperatureC: -8 }), P.beginner));
+  it('temperature plateaus over the ideal window (feels-like −10 … +2 °C) and drops outside', () => {
+    const s = (feelsLikeC) => score(day({ feelsLikeC }));
+    expect(s(-10)).toBe(s(-4));
+    expect(s(-4)).toBe(s(2));
+    expect(s(-11)).toBeLessThan(s(-10));
+    expect(s(3)).toBeLessThan(s(2));
   });
 
-  it('intermediate penalties start above 30 km/h and below −10 °C', () => {
-    const base = day({ snowfallCm: 10 });
-    expect(matchScore({ ...base, windKmh: 35 }, P.intermediate)).toBeLessThan(matchScore({ ...base, windKmh: 30 }, P.intermediate) - 2);
-    expect(matchScore({ ...base, temperatureC: -12 }, P.intermediate)).toBeLessThan(matchScore({ ...base, temperatureC: -10 }, P.intermediate) - 2);
+  it('has no penalty term: Beginner loses < 10 points between 25 and 26 km/h', () => {
+    const d = (windKmh) => score(day({ windKmh }), 'beginner');
+    expect(d(25) - d(26)).toBeGreaterThanOrEqual(0);
+    expect(d(25) - d(26)).toBeLessThan(10);
   });
 
-  it.each(['expert', 'powder'])('%s rewards cold: −8 °C scores higher than 0 °C', (level) => {
-    expect(matchScore(day({ temperatureC: -8 }), P[level])).toBeGreaterThan(matchScore(day({ temperatureC: 0 }), P[level]));
+  it.each(SKIER_LEVELS)('%s: diminishing returns, and fresh snow is capped at the avalanche limit', (level) => {
+    const s = (cm) => score(day({ snowfallCm: cm, freshSnowCm: cm, snowDepthCm: null }), level);
+    expect(s(10) - s(0)).toBeGreaterThan(s(20) - s(10));
+    expect(s(30)).toBe(s(40));
+    expect(s(40)).toBe(s(60));
   });
 
-  it('powder bonus: 15.1 cm scores more than 20 points above 15 cm for a Powder Chaser', () => {
-    const at15 = matchScore(day({ snowfallCm: 15 }), P.powder);
-    const above = matchScore(day({ snowfallCm: 15.1 }), P.powder);
-    expect(above - at15).toBeGreaterThan(20);
+  it.each(SKIER_LEVELS)('%s: a deep base scores higher than a thin one with no fresh snow', (level) => {
+    const s = (snowDepthCm) => score(day({ snowfallCm: 0, freshSnowCm: 0, snowDepthCm }), level);
+    expect(s(120)).toBeGreaterThan(s(30));
+  });
+
+  it('a missing depth equals the fresh-only factor; fresh falls back to snowfallCm', () => {
+    const p = P.intermediate;
+    const c = day({ snowDepthCm: null, freshSnowCm: 6 });
+    expect(snowFactor(c, p)).toBeCloseTo(1 - Math.exp(-6 / p.match.freshK), 10);
+    expect(snowFactor(day({ snowDepthCm: null, freshSnowCm: null, snowfallCm: 6 }), p)).toBeCloseTo(1 - Math.exp(-6 / p.match.freshK), 10);
+    expect(snowFactor(day({ snowfallCm: null, freshSnowCm: null, snowDepthCm: 50 }), p)).toBe(0.5);
+    expect(snowFactor(day({ snowfallCm: null, freshSnowCm: null, snowDepthCm: null }), p)).toBeNull();
+  });
+
+  it.each([
+    ['visibilityM', 'vis'],
+    ['gustKmh', 'gust'],
+    ['rainMmH', 'rain'],
+  ])('a missing %s scores neutral 0.5 for an otherwise perfect day', (field, weight) => {
+    expect(NEUTRAL).toBe(0.5);
+    for (const level of SKIER_LEVELS) {
+      const perfect = day({ snowfallCm: 30, freshSnowCm: 30, snowDepthCm: 200, windKmh: 0, gustKmh: 0, feelsLikeC: -6, temperatureC: -6, rainMmH: 0, visibilityM: 10000 });
+      const w = P[level].match.weights;
+      const sum = Object.values(w).reduce((a, b) => a + b, 0);
+      // snow factor of this day is not exactly 1; compare against the score with the optional value at 0.5-equivalent.
+      const full = score(perfect, level);
+      const missing = score({ ...perfect, [field]: null }, level);
+      const snowF = snowFactor(perfect, P[level]);
+      const expected = Math.round(100 * ((sum - w[weight] - w.snow) + w.snow * snowF + w[weight] * 0.5) / sum);
+      expect(missing).toBe(expected);
+      expect(missing).toBeLessThanOrEqual(full);
+    }
+  });
+
+  it('uses feels-like over air temperature: −20 scores lower than −8; null feels-like falls back to air', () => {
+    expect(score(day({ feelsLikeC: -20 }))).toBeLessThan(score(day({ feelsLikeC: -8 })));
+    expect(score(day({ feelsLikeC: null, temperatureC: -20 }))).toBe(score(day({ feelsLikeC: -20, temperatureC: -20 })));
+  });
+
+  it('null conditions → null; all core factors unknown → 0', () => {
+    expect(matchScore(null, P.intermediate)).toBeNull();
+    const none = { temperatureC: null, feelsLikeC: null, snowfallCm: null, freshSnowCm: null, snowDepthCm: null, windKmh: null, gustKmh: null, visibilityM: 10000, rainMmH: 0 };
+    expect(matchScore(none, P.intermediate)).toBe(0);
   });
 
   it('is an integer in 0–100 over a grid of conditions × levels', () => {
     for (const level of SKIER_LEVELS) {
-      for (const temperatureC of [-35, -12, -5, 0, 8, null])
+      for (const feelsLikeC of [-40, -12, -5, 0, 8, null])
         for (const windKmh of [0, 25, 50, 90, null])
-          for (const snowfallCm of [0, 2, 15.1, 60, null])
-            for (const rainMmH of [0, 2, 10, null]) {
-              const s = matchScore({ temperatureC, windKmh, snowfallCm, rainMmH, visibilityM: 300 }, P[level]);
-              expect(Number.isInteger(s)).toBe(true);
-              expect(s).toBeGreaterThanOrEqual(0);
-              expect(s).toBeLessThanOrEqual(100);
-            }
+          for (const freshSnowCm of [0, 2, 15.1, 60, null])
+            for (const gustKmh of [0, 70, 150, null])
+              for (const snowDepthCm of [0, 50, 300, null]) {
+                const s = matchScore({ temperatureC: feelsLikeC, feelsLikeC, windKmh, freshSnowCm, snowfallCm: freshSnowCm, gustKmh, snowDepthCm, rainMmH: 10, visibilityM: 300 }, P[level]);
+                expect(Number.isInteger(s)).toBe(true);
+                expect(s).toBeGreaterThanOrEqual(0);
+                expect(s).toBeLessThanOrEqual(100);
+              }
     }
-  });
-
-  it('null conditions → null; all factors unknown → 0', () => {
-    expect(matchScore(null, P.intermediate)).toBeNull();
-    const none = { temperatureC: null, snowfallCm: null, windKmh: null, visibilityM: null, rainMmH: null };
-    expect(matchScore(none, P.intermediate)).toBe(0);
   });
 
   it('is deterministic and does not mutate its input', () => {
     const input = day({ snowfallCm: 18 });
     const copy = structuredClone(input);
-    expect(matchScore(input, P.powder)).toBe(matchScore(input, P.powder));
+    expect(score(input, 'powder')).toBe(score(input, 'powder'));
     expect(input).toEqual(copy);
   });
 });

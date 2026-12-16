@@ -9,17 +9,19 @@ const ELIGIBLE = new Set(['GO', 'CAUTION']);
 /** One WeekDay per DayConditions (same order), scored for `level`. */
 export function buildWeek(days, level) {
   return (days ?? []).map((day) => {
-    const { status, score } = evaluateConditions(day, level);
-    return { date: day.date, status, score, snowfallCm: day.snowfallCm, windKmh: day.windKmh, powderAlarm: hasPowderAlarm(day) };
+    const { status, score, rawScore } = evaluateConditions(day, level);
+    return { date: day.date, status, score, rawScore, snowfallCm: day.snowfallCm, windKmh: day.windKmh, powderAlarm: hasPowderAlarm(day) };
   });
 }
 
 const snowKey = (d) => (isNum(d.snowfallCm) ? round1(d.snowfallCm) : -Infinity);
 const windKey = (d) => (isNum(d.windKmh) ? d.windKmh : Infinity);
 
-/** Better first: higher score, then more snow (as displayed), then less wind, then the earlier date. */
+const rawKey = (d) => (isNum(d.rawScore) ? d.rawScore : d.score);
+
+/** Better first: higher raw score, then more snow (as displayed), then less wind, then the earlier date. */
 function better(a, b) {
-  if (a.score !== b.score) return a.score > b.score;
+  if (rawKey(a) !== rawKey(b)) return rawKey(a) > rawKey(b);
   if (snowKey(a) !== snowKey(b)) return snowKey(a) > snowKey(b);
   if (windKey(a) !== windKey(b)) return windKey(a) < windKey(b);
   return a.date < b.date;

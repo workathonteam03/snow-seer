@@ -95,7 +95,7 @@ describe('startup', () => {
   it('with granted and success selects "My location (…)"', async () => {
     const { flow } = setup({ permission: 'granted', answers: ['ok'] });
     await flow.start();
-    expect(deps.selectLocation).toHaveBeenCalledWith({ label: 'My location (48.1372, 11.5755)', lat: 48.13718, lon: 11.57549 });
+    expect(deps.selectLocation).toHaveBeenCalledWith({ label: 'My location (48.1372, 11.5755)', lat: 48.13718, lon: 11.57549 }, { startup: true });
     expect(deps.clearInput).toHaveBeenCalled();
     expect(store.getState().locationPreview).toBeNull();
     expect(store.getState().geocodeError).toBeNull();
@@ -200,6 +200,12 @@ describe('Use my location button', () => {
     expect(deps.selectLocation).toHaveBeenCalledTimes(1);
   });
 
+  it('a click success reports startup: false', async () => {
+    const { flow } = setup({ answers: ['ok'] });
+    await flow.useMyLocation();
+    expect(deps.selectLocation).toHaveBeenCalledWith(expect.objectContaining({ lat: 48.13718 }), { startup: false });
+  });
+
   it('a user commit during the request: a late failure adds nothing, a late success skips selectLocation', async () => {
     const { flow, nav } = setup();
     let done = flow.useMyLocation();
@@ -271,7 +277,21 @@ describe('startup and a button click overlapping', () => {
     nav.geolocation.pending.shift().ok(POS);
     await Promise.all([started, clicked]);
     expect(deps.selectLocation).toHaveBeenCalledTimes(1);
+    expect(deps.selectLocation).toHaveBeenCalledWith(expect.objectContaining({ lat: 48.13718 }), { startup: false });
     expect(store.getState().loading.location).toBe(false);
+  });
+
+  it('a click joining a pending startup request makes its success a click success', async () => {
+    const { flow, nav } = setup({ permission: 'granted' });
+    const started = flow.start();
+    await flush();
+    expect(nav.geolocation.getCurrentPosition).toHaveBeenCalledTimes(1);
+    const clicked = flow.useMyLocation();
+    nav.geolocation.pending.shift().ok(POS);
+    await Promise.all([started, clicked]);
+    expect(nav.geolocation.getCurrentPosition).toHaveBeenCalledTimes(1);
+    expect(deps.selectLocation).toHaveBeenCalledTimes(1);
+    expect(deps.selectLocation).toHaveBeenCalledWith(expect.objectContaining({ lat: 48.13718 }), { startup: false });
   });
 
   it('a failed click during startup is reported once and selects nothing', async () => {

@@ -38,7 +38,7 @@ export function buildForecastUrl(points, { days = FORECAST_DAYS, pastDays = PAST
   return `${OPEN_METEO_FORECAST_URL}?${params}`;
 }
 
-/** Open-Meteo returns an object for one location and an array for several; always return an array. */
+/** Open-Meteo returns an object for one location and an array for several; always return an array. A forecast without hourly samples is an invalid response. */
 export function normalizeForecastResponse(json, count) {
   const list = Array.isArray(json) ? json : [json];
   if (list.length !== count) {
@@ -47,6 +47,9 @@ export function normalizeForecastResponse(json, count) {
   for (const f of list) {
     if (!f || typeof f !== 'object' || !f.hourly || !Array.isArray(f.hourly.time)) {
       throw new WeatherParseError('Forecast is missing hourly.time');
+    }
+    if (f.hourly.time.length === 0) {
+      throw new WeatherParseError('Forecast has no hourly samples');
     }
   }
   return list;

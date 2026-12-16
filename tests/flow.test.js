@@ -1,0 +1,313 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  resolveRoute,
+  coordKey,
+  missingResort,
+  STEP_FOCUS,
+  documentTitle,
+  stepStatusText,
+  routeSelection,
+  movesFocus,
+  retryOnCommit,
+} from '../src/lib/flow.js';
+import { parseRoute, formatRoute } from '../src/lib/route.js';
+import { SKIER_LEVELS } from '../src/lib/decision.js';
+
+const TODAY = '2026-12-16';
+const munich = { label: 'Munich', lat: 48.1351, lon: 11.582 };
+const search = (over = {}) => ({ location: munich, date: TODAY, level: 'intermediate', ...over });
+const route = (step, over = {}, resortId = step === 'resort' ? 'a' : null) => ({ step, resortId, search: search(over) });
+const resolve = (r, loadedKey = null) => resolveRoute(r, { today: TODAY, loadedKey });
+
+describe('resolveRoute', () => {
+  it.each(['resorts', 'resort'])('sends %s without a location to search with a replace redirect and no notice', (step) => {
+    const res = resolve(route(step, { location: null, level: 'expert' }));
+    expect(res.step).toBe('search');
+    expect(res.resortId).toBeNull();
+    expect(res.redirect).toBe(formatRoute({ step: 'search', resortId: null, search: { location: null, date: TODAY, level: 'expert' } }));
+    expect(res.notices).toEqual([]);
+    expect(res.load).toBe(false);
+  });
+
+  it('fills a missing date with today and redirects silently', () => {
+    const res = resolve(route('resorts', { date: null }));
+    expect(res.date).toBe(TODAY);
+    expect(res.redirect).toBe(formatRoute(route('resorts')));
+    expect(res.notices).toEqual([]);
+  });
+
+  it.each(['2026-12-15', '2026-12-23'])('resets the out-of-window date %s to today with a notice', (date) => {
+    const res = resolve(route('resort', { date }));
+    expect(res.date).toBe(TODAY);
+    expect(res.step).toBe('resort');
+    expect(res.redirect).toBe(formatRoute(route('resort')));
+    expect(res.notices).toEqual([
+      {
+        key: 'route-date-reset',
+        kind: 'info',
+        message: 'That date is outside the 7-day forecast – showing today instead.',
+        scope: 'app',
+      },
+    ]);
+  });
+
+  it('keeps the last forecast day (today + 6)', () => {
+    const res = resolve(route('resorts', { date: '2026-12-22' }));
+    expect(res.date).toBe('2026-12-22');
+    expect(res.redirect).toBeNull();
+    expect(res.notices).toEqual([]);
+  });
+
+  it('replaces an unknown level with intermediate and redirects', () => {
+    const res = resolve(route('resorts', { level: 'yeti' }));
+    expect(res.level).toBe('intermediate');
+    expect(res.redirect).toBe(formatRoute(route('resorts')));
+    expect(res.notices).toEqual([]);
+  });
+
+  it('replaces a missing level with intermediate and redirects', () => {
+    const res = resolve(route('resorts', { level: null }));
+    expect(res.level).toBe('intermediate');
+    expect(res.redirect).toBe(formatRoute(route('resorts')));
+  });
+
+  it.each(SKIER_LEVELS)('keeps the level %s', (level) => {
+    const res = resolve(route('resorts', { level }));
+    expect(res.level).toBe(level);
+    expect(res.redirect).toBeNull();
+  });
+
+  it('loads a new location and not one already loaded', () => {
+    expect(resolve(route('resorts')).load).toBe(true);
+    expect(resolve(route('resorts'), coordKey(munich)).load).toBe(false);
+    expect(resolve(route('resorts'), '0.0000,0.0000').load).toBe(true);
+  });
+
+  it('keeps the resort id and search on a valid resort route', () => {
+    const res = resolve(route('resort', {}, 'osm:way/1'));
+    expect(res).toEqual({
+      step: 'resort',
+      resortId: 'osm:way/1',
+      location: munich,
+      date: TODAY,
+      level: 'intermediate',
+      load: true,
+      redirect: null,
+      notices: [],
+    });
+  });
+
+  it('makes one batched request for a whole walk with the same search', () => {
+    const hashes = [
+      '#/',
+      formatRoute(route('resorts')),
+      formatRoute(route('resort', {}, 'a')),
+      formatRoute(route('resorts')),
+      formatRoute(route('resort', {}, 'b')),
+    ];
+    let loadedKey = null;
+    let loads = 0;
+    for (const hash of hashes) {
+      const res = resolveRoute(parseRoute(hash), { today: TODAY, loadedKey });
+      expect(res.redirect).toBeNull();
+      if (res.load) {
+        loads += 1;
+        loadedKey = coordKey(res.location);
+      }
+    }
+    expect(loads).toBe(1);
+  });
+
+  describe('search step', () => {
+    it('resolves an empty search with no redirect (no loop)', () => {
+      const res = resolveRoute(parseRoute('#/'), { today: TODAY, loadedKey: null });
+      expect(res).toMatchObject({ step: 'search', location: null, date: TODAY, level: 'intermediate', load: false, redirect: null, notices: [] });
+    });
+
+    it('normalises date and level without a redirect or notice', () => {
+      const res = resolve(route('search', { location: null, date: '2020-01-01', level: 'yeti' }, null));
+      expect(res).toMatchObject({ step: 'search', date: TODAY, level: 'intermediate', redirect: null, notices: [] });
+    });
+
+    it('settles a rule-1 redirect target in one step', () => {
+      const first = resolve(route('resorts', { location: null, date: '2020-01-01', level: 'yeti' }));
+      const second = resolveRoute(parseRoute(first.redirect), { today: TODAY, loadedKey: null });
+      expect(second.redirect).toBeNull();
+    });
+
+    it('keeps a location on the search step and loads it', () => {
+      const res = resolve(route('search', {}, null));
+      expect(res).toMatchObject({ step: 'search', location: munich, redirect: null, load: true });
+    });
+  });
+});
+
+describe('routeSelection', () => {
+  it('takes the id of a resort route', () => {
+    expect(routeSelection({ step: 'resort', resortId: 'b', load: false }, 'a')).toBe('b');
+    expect(routeSelection({ step: 'resort', resortId: 'b', load: true }, 'a')).toBe('b');
+  });
+
+  it('keeps the last viewed resort off the resort step while the search stays loaded', () => {
+    expect(routeSelection({ step: 'resorts', resortId: null, load: false }, 'a')).toBe('a');
+    expect(routeSelection({ step: 'search', resortId: null, load: false }, 'a')).toBe('a');
+  });
+
+  it('drops the last viewed resort when a new location loads (it belongs to the old list)', () => {
+    expect(routeSelection({ step: 'resorts', resortId: null, load: true }, 'a')).toBeNull();
+    expect(routeSelection({ step: 'search', resortId: null, load: true }, 'a')).toBeNull();
+  });
+});
+
+describe('coordKey', () => {
+  it('matches the old main.js format', () => {
+    expect(coordKey({ lat: 48.13512, lon: 11.5 })).toBe('48.1351,11.5000');
+    expect(coordKey({ lat: -0.00001, lon: -120.123456 })).toBe('-0.0000,-120.1235');
+  });
+});
+
+const row = (id, name, status) => ({ resort: { id, name }, decision: { status } });
+const state = (over = {}) => ({
+  step: 'resort',
+  location: munich,
+  date: TODAY,
+  level: 'expert',
+  rows: [row('a', 'Alpha', 'GO'), row('b', 'Beta', 'NO-GO')],
+  loading: { resorts: false, weather: false },
+  resortSource: 'openskimap',
+  selectedResortId: 'a',
+  ...over,
+});
+
+describe('missingResort', () => {
+  it('is null while resorts or weather load', () => {
+    expect(missingResort(state({ selectedResortId: 'zz', loading: { resorts: true, weather: false } }))).toBeNull();
+    expect(missingResort(state({ selectedResortId: 'zz', loading: { resorts: false, weather: true } }))).toBeNull();
+  });
+
+  it('is null after a failed load', () => {
+    expect(missingResort(state({ selectedResortId: 'zz', rows: [], resortSource: null }))).toBeNull();
+  });
+
+  it('is null when the resort is in the list', () => {
+    expect(missingResort(state())).toBeNull();
+  });
+
+  it('is null off the resort step or without a location', () => {
+    expect(missingResort(state({ step: 'resorts', selectedResortId: 'zz' }))).toBeNull();
+    expect(missingResort(state({ location: null, selectedResortId: 'zz' }))).toBeNull();
+  });
+
+  it('redirects to the resorts route of the same search when the resort is absent', () => {
+    expect(missingResort(state({ selectedResortId: 'zz' }))).toEqual({
+      redirect: formatRoute({ step: 'resorts', resortId: null, search: { location: munich, date: TODAY, level: 'expert' } }),
+      notice: {
+        key: 'route-resort-missing',
+        kind: 'warning',
+        message: 'That resort is not in the list near Munich. Pick one below.',
+        scope: 'app',
+      },
+    });
+  });
+
+  it('redirects when a load found no resorts at all', () => {
+    expect(missingResort(state({ rows: [], selectedResortId: 'a' }))?.notice.key).toBe('route-resort-missing');
+  });
+});
+
+describe('STEP_FOCUS', () => {
+  it('is frozen and names the step headings', () => {
+    expect(Object.isFrozen(STEP_FOCUS)).toBe(true);
+    expect(STEP_FOCUS).toEqual({ search: 'hero-title', resorts: 'resorts-title', resort: 'decision-title' });
+  });
+
+  it('names ids that exist in index.html', () => {
+    const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'index.html'), 'utf8');
+    expect(html).toContain(`id="${STEP_FOCUS.search}"`);
+    expect(html).toContain(`id="${STEP_FOCUS.resorts}"`);
+  });
+});
+
+describe('documentTitle', () => {
+  it('titles each step', () => {
+    expect(documentTitle(state({ step: 'search' }))).toBe('Snow Seer – Is it a ski day?');
+    expect(documentTitle(state({ step: 'resorts' }))).toBe('Resorts near Munich – Snow Seer');
+    expect(documentTitle(state())).toBe('Alpha – Snow Seer');
+  });
+
+  it('shows a loading title while the resort rows load', () => {
+    expect(documentTitle(state({ rows: [], loading: { resorts: true, weather: false } }))).toBe('Loading resort… – Snow Seer');
+    expect(documentTitle(state({ loading: { resorts: false, weather: true } }))).toBe('Loading resort… – Snow Seer');
+  });
+});
+
+describe('stepStatusText', () => {
+  const twelve = () => [
+    ...Array.from({ length: 4 }, (_, i) => row(`g${i}`, `G${i}`, 'GO')),
+    ...Array.from({ length: 5 }, (_, i) => row(`c${i}`, `C${i}`, 'CAUTION')),
+    ...Array.from({ length: 3 }, (_, i) => row(`n${i}`, `N${i}`, 'NO-GO')),
+  ];
+
+  it('is empty on the search step', () => {
+    expect(stepStatusText(state({ step: 'search' }))).toBe('');
+  });
+
+  it('announces loading', () => {
+    expect(stepStatusText(state({ step: 'resorts', loading: { resorts: true, weather: false } }))).toBe('Loading resorts near Munich…');
+    expect(stepStatusText(state({ loading: { resorts: false, weather: true } }))).toBe('Loading resorts near Munich…');
+  });
+
+  it('counts the loaded resorts by status', () => {
+    expect(stepStatusText(state({ step: 'resorts', rows: twelve() }))).toBe('12 resorts near Munich: 4 GO, 5 MAYBE, 3 NO-GO.');
+  });
+
+  it('adds the resorts without data only when there are any', () => {
+    const rows = [...twelve(), row('u1', 'U1', 'UNKNOWN'), row('u2', 'U2', 'UNKNOWN')];
+    expect(stepStatusText(state({ step: 'resorts', rows }))).toBe('14 resorts near Munich: 4 GO, 5 MAYBE, 3 NO-GO, 2 without data.');
+  });
+
+  it('announces the selected resort', () => {
+    expect(stepStatusText(state())).toBe('Alpha: GO.');
+    expect(stepStatusText(state({ selectedResortId: 'b' }))).toBe('Beta: NO-GO.');
+  });
+
+  it('is empty when there is nothing to announce', () => {
+    expect(stepStatusText(state({ selectedResortId: 'zz' }))).toBe('');
+    expect(stepStatusText(state({ step: 'resorts', location: null }))).toBe('');
+  });
+});
+
+describe('movesFocus', () => {
+  const shown = (step, resortId = null) => ({ step, resortId });
+
+  it('moves focus on a step change or to another resort', () => {
+    expect(movesFocus(null, shown('search'))).toBe(true);
+    expect(movesFocus(shown('search'), shown('resorts'))).toBe(true);
+    expect(movesFocus(shown('resort', 'a'), shown('resorts'))).toBe(true);
+    expect(movesFocus(shown('resort', 'a'), shown('resort', 'b'))).toBe(true);
+  });
+
+  it('keeps focus and scroll on a same-step route change (a day click in the outlook, a date reset)', () => {
+    expect(movesFocus(shown('resort', 'a'), shown('resort', 'a'))).toBe(false);
+    expect(movesFocus(shown('resorts'), shown('resorts'))).toBe(false);
+  });
+});
+
+describe('retryOnCommit', () => {
+  const key = coordKey(munich);
+
+  it('retries a search commit for the location whose last load failed', () => {
+    expect(retryOnCommit(munich, { loadedKey: key, lastLoadFailed: true })).toBe(true);
+    // The route alone does not reload it: the failed location still counts as loaded.
+    expect(resolve(route('resorts'), key).load).toBe(false);
+  });
+
+  it('leaves a loaded location and a new location to the route', () => {
+    expect(retryOnCommit(munich, { loadedKey: key, lastLoadFailed: false })).toBe(false);
+    expect(retryOnCommit(munich, { loadedKey: '0.0000,0.0000', lastLoadFailed: true })).toBe(false);
+    expect(retryOnCommit(munich, { loadedKey: null, lastLoadFailed: false })).toBe(false);
+  });
+});

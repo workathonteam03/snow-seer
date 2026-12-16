@@ -8,7 +8,7 @@ import { summarizeDecision } from '../lib/summary.js';
 import { deriveHourlyHint } from '../lib/hourlyHint.js';
 import { hourlyChart } from './hourlyChart.js';
 import { openSkiMapLink } from './openSkiMapLink.js';
-import { resortFacts, countLabel } from '../lib/resortFacts.js';
+import { resortFacts } from '../lib/resortFacts.js';
 import { emptyLocationPanel } from './emptyState.js';
 
 const SEVERITY_ICON = {
@@ -38,14 +38,15 @@ function tile(iconName, label, value) {
   );
 }
 
-/** Banner line: country, lifts, runs (each only when known) and the OpenSkiMap link; null when empty. */
+/**
+ * Banner line: the country (when known) and the OpenSkiMap link; null when both are absent.
+ * Lifts and runs are left to the resort profile on the same detail step.
+ */
 function factsLine(resort) {
   const f = resortFacts(resort);
   const fact = (label, text) => h('span', {}, h('span', { className: 'sr-only' }, `${label}: `), text);
   const items = [
     f.country ? fact('Country', f.country.name) : null,
-    f.lifts !== undefined ? fact('Lifts', countLabel(f.lifts, 'lift', 'lifts')) : null,
-    f.runs !== undefined ? fact('Runs', countLabel(f.runs, 'run', 'runs')) : null,
     openSkiMapLink(resort, { variant: 'text' }),
   ].filter(Boolean);
   if (items.length === 0) return null;
@@ -101,7 +102,11 @@ function details(row, state) {
   );
 }
 
-/** Decision card for the selected resort. `handlers.onShowList()` scrolls to the ranked list. */
+/**
+ * Decision card for the selected resort (the resort-detail step). `handlers.resortsHref` is the
+ * "All resorts" link back to the ranked list. Both the card and the no-row placeholder render
+ * `h2#decision-title[tabindex=-1]`, the focus target of the step.
+ */
 export function renderDecisionCard(container, state, handlers = {}) {
   const row = state.rows.find((r) => r.resort.id === state.selectedResortId);
   // Carry the Details open state across re-renders of the same resort (I5).
@@ -111,6 +116,10 @@ export function renderDecisionCard(container, state, handlers = {}) {
   // (async setState calls re-render while a user hovers or arrows through the chart).
   const active = document.activeElement;
   const chartHadFocus = container.contains(active) && active?.dataset?.testid === 'hourly-svg';
+  const titleHadFocus = container.contains(active) && active?.id === 'decision-title';
+  const refocusTitle = () => {
+    if (titleHadFocus) container.querySelector('#decision-title')?.focus();
+  };
   const sameChart = sameResort && container.dataset.chartDate === state.date;
   const storedHour = container.dataset.chartHour;
   const activeHour = sameChart && storedHour !== undefined && storedHour !== '' ? Number(storedHour) : null;
@@ -129,10 +138,14 @@ export function renderDecisionCard(container, state, handlers = {}) {
       h(
         'div',
         { className: `${CARD} p-5` },
-        h('h2', { id: 'decision-title', tabindex: '-1', className: 'mb-1 text-lg font-bold text-navy-900' }, 'Your ski day'),
-        h('p', { className: 'text-sm text-slate-600' }, 'Select a resort in the list to see why it gets its badge.'),
+        h(
+          'h2',
+          { id: 'decision-title', tabindex: '-1', className: 'text-lg font-bold text-navy-900' },
+          state.loading?.resorts || state.loading?.weather ? 'Loading resort…' : 'Resort not found',
+        ),
       ),
     );
+    refocusTitle();
     return;
   }
 
@@ -196,13 +209,12 @@ export function renderDecisionCard(container, state, handlers = {}) {
       ),
       chart,
       h(
-        'button',
+        'a',
         {
-          type: 'button',
+          href: handlers.resortsHref,
           className: 'flex w-full items-center justify-center gap-2 rounded-full bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800',
-          onClick: () => handlers.onShowList?.(),
         },
-        'Compare resorts',
+        'All resorts',
         icon('arrowRight', { className: 'h-4 w-4' }),
       ),
       h('p', { className: 'flex items-center justify-center gap-1.5 text-xs text-slate-600' }, icon('info', { className: 'h-4 w-4' }), 'Check official lift status before leaving.'),
@@ -215,4 +227,5 @@ export function renderDecisionCard(container, state, handlers = {}) {
   container.dataset.chartDate = state.date;
   if (sameResort && wasOpen) container.querySelector('#decision-details').open = true;
   if (chartHadFocus && sameResort) container.querySelector('[data-testid="hourly-svg"]')?.focus();
+  refocusTitle();
 }

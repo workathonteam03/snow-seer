@@ -467,10 +467,10 @@ describe('gusts, base and data confidence', () => {
     expect(d.reasons.at(-1)).toMatchObject({
       factor: 'data',
       severity: 'info',
-      message: 'Partial data: no forecast for visibility, rain, gusts, snow depth, feels-like temperature; scored as neutral',
+      message: 'Partial data: no forecast for visibility, rain, gusts, snow depth, feels-like temperature; visibility, rain and gusts score neutral, snow depth falls back to fresh snow only and feels-like to air temperature',
     });
     const some = evaluateConditions(day({ rainMmH: null, feelsLikeC: null }));
-    expect(some.reasons.at(-1).message).toBe('Partial data: no forecast for rain, feels-like temperature; scored as neutral');
+    expect(some.reasons.at(-1).message).toBe('Partial data: no forecast for rain, feels-like temperature; visibility, rain and gusts score neutral, snow depth falls back to fresh snow only and feels-like to air temperature');
   });
 
   it('PARTIAL_DATA follows NOT_WORTH_IT in a score NO-GO and is present in the veto branch and the incomplete branch', () => {

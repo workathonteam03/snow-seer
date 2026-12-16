@@ -1,16 +1,23 @@
 # Snow Seer
 
-A single-page ski-resort dashboard. Pick a location and a date. Snow Seer finds ski resorts near you, fetches their
+A three-step ski-resort planner: search, ranked overview, resort detail. Pick a location and a date. Snow Seer finds ski resorts near you, fetches their
 forecast, and tells you per resort whether to **GO**, take **MAYBE** or stay home (**NO-GO**). It also shows severe
 weather alerts, road-safety warnings, an "Ask SnowSure" explanation, a skier-level selector with a per-level **Match
 Score**, a **❄️ POWDER ALARM** badge, a 7-day outlook with a **GOLDEN SKI DAY 🏆** and a two-resort comparison.
 
 **Layout.** A brand header (snowflake mark, "Snow Seer", "Less forecasting. More skiing." and a data-source pill at the
-top right), then a hero with an illustrated winter scene that holds every control. Next to it (or below it on a phone)
-come the road-safety banners for the selected resort, the weather alerts, the **decision card** for the selected resort
-(score ring, three stat tiles, a one-line summary and an expandable **Details** section), the **7-day outlook**, the
-**ranked resorts** and the SnowSure card. The ranked list shows as cards on small
-screens and as a table from the `lg` breakpoint (1024 px). Icons and illustrations are local inline SVG; there are no
+top right), then one of three steps:
+
+- **Search** (`#/`): a hero with an illustrated winter scene that holds every control (place or **Use my location**,
+  date, skier level, **Check conditions**).
+- **Resorts** (`#/resorts`): a step bar (Search · Resorts · Resort) with a one-line search summary and **Change
+  search**, the weather alerts, and the **ranked resorts** with GO / MAYBE / NO-GO. The ranked list shows as cards on
+  small screens and as a table from the `lg` breakpoint (1024 px).
+- **Resort** (`#/resort/<id>`): **All resorts**, the road-safety banners, the **decision card** (score ring, three stat
+  tiles, a one-line summary, the hourly chart and an expandable **Details** section), the **7-day outlook**, the
+  **resort profile** and the SnowSure card.
+
+Icons and illustrations are local inline SVG; there are no
 web fonts, no CDN and no photos (Inter is used only if it is installed locally, otherwise the system font).
 
 Built with vanilla JavaScript (ES modules), Vite, Tailwind CSS v4, `marked` + `DOMPurify` and Vitest.
@@ -24,8 +31,32 @@ PORT=3000 npm run dev    # any port; when PORT is set, a busy port fails instead
 npm test                 # unit tests (Vitest)
 npm run build            # production build in dist/
 npm run preview          # serve dist/
-npm run update-resorts   # refresh the OpenSkiMap resort dataset
+npm run update-resorts   # refresh the OpenSkiMap resort dataset and resort profiles
+NODE_USE_ENV_PROXY=1 npm run update-resorts   # the same behind a corporate proxy
 ```
+
+## Steps and URLs
+
+The search lives in the URL, so the Back button, a reload and a copied link all bring you to the same step and search:
+
+| Route | Step |
+|---|---|
+| `#/` | Search |
+| `#/resorts?…` | Resorts overview |
+| `#/resort/<id>?…` | Resort detail (`<id>` is URL-encoded) |
+
+Every route takes the same query: `loc` (place label), `lat` and `lon` (4 decimals), `date` (`YYYY-MM-DD`) and `level`.
+Example: `#/resorts?loc=Munich&lat=48.1374&lon=11.5755&date=2026-12-17&level=intermediate`.
+
+- An unknown path opens the Search step. Invalid or out-of-range coordinates count as no location, and a result step
+  without a location goes back to Search.
+- A missing date means today. A date outside the 7-day forecast window is replaced with today and a notice says "That
+  date is outside the 7-day forecast – showing today instead." An unknown level falls back to the default.
+- A detail link for a resort that is not in the list for that search opens the overview of the same search with "That
+  resort is not in the list near <place>. Pick one below."
+- After a step change the page scrolls to the top and focus moves to the step heading; a polite `aria-live` status
+  announces the loading and the result, and `document.title` names the step ("Resorts near Munich – Snow Seer", "<resort>
+  – Snow Seer").
 
 ## How it works
 
@@ -38,12 +69,13 @@ npm run update-resorts   # refresh the OpenSkiMap resort dataset
    logged to the console: `[SnowSeer] Location selected: <label> lat <lat> lon <lon>`.
 2. **City search.** Typing (debounced 600 ms, at least 2 characters) only **previews** the match
    (`Munich, Bavaria, Germany`) via the Open-Meteo geocoding API. Press **Enter**, click **Check conditions** or click the
-   preview to load that place. Typing alone never queries OpenStreetMap or the weather API. With an empty field,
-   **Check conditions** scrolls to the decision card of the loaded location.
+   preview to load that place. Typing alone never queries OpenStreetMap or the weather API. **Check conditions**
+   navigates to the Resorts overview (`#/resorts?…`) for that search; with an empty field it opens the overview of the
+   current location, or puts the cursor in the city field when there is none.
 3. **Resorts.** Two real sources, tried in order; the header pill names the one that answered. The app never shows
    sample or demo resorts:
    - **OpenSkiMap dataset (primary).** `src/data/skiAreas.json` bundles about 5,100 named OpenSkiMap ski areas
-     (`{id, name, lat, lon, country?, lifts?, runs?}`: the centroid of each area's geometry, coordinates rounded to 5
+     (`{id, name, lat, lon, country?, lifts?, runs?}`, `runs` = downhill runs: the centroid of each area's geometry, coordinates rounded to 5
      decimals; abandoned/disused and nordic-only areas are dropped). It is loaded lazily as a separate chunk, not in
      the main bundle. It is searched in widening rings of 50 → 100 → 200 → 400 km (`SEARCH_RADII_M`), stopping at the
      first ring that holds a resort. Those areas are sorted by distance, deduplicated by name, and the **nearest 12**
@@ -58,25 +90,30 @@ npm run update-resorts   # refresh the OpenSkiMap resort dataset
      pistes or lifts rather than whole resorts. Pill: **Live OSM**.
 
    Links and facts: cards, table rows and the decision card link to the resort on openskimap.org (`?obj=<id>`);
-   Overpass-fallback resorts link to the map position instead (`#zoom/lat/lon`). Lifts, runs and country from the
-   bundled dataset are shown on cards, in the decision card and in the compare view, and omitted when unknown.
-   These are plain links, with no network calls.
+   Overpass-fallback resorts link to the map position instead (`#zoom/lat/lon`). On the Resorts overview, lifts, runs
+   (downhill runs) and country from the bundled dataset are shown on the cards and in the compare view; the table's
+   resort cell carries the link only. On the resort detail step the decision card shows the country and the link,
+   and lifts and runs are in the resort profile below it. Unknown values are omitted. These are plain links, with no
+   network calls.
 
-   To refresh the dataset run `npm run update-resorts`: it re-downloads the OpenSkiMap ski areas and rewrites
-   `src/data/skiAreas.json` (commit the result). Behind a proxy Node's `fetch` needs
+   To refresh the data run `npm run update-resorts`: it re-downloads the OpenSkiMap ski areas and writes two files
+   from the same export, `src/data/skiAreas.json` (override with `--output`) and `src/data/skiAreaProfiles.json`
+   (override with `--profiles-output`); commit both. The profiles file must stay within a **1.2 MB** budget: over it,
+   the script fails and writes neither file. Behind a corporate proxy Node's `fetch` needs
    `NODE_USE_ENV_PROXY=1 npm run update-resorts`; offline, convert a downloaded file with
    `node scripts/update-resorts.mjs --input <file.geojson>`.
 4. **Weather.** One batched Open-Meteo request for all resorts (`forecast_days=7`, `past_days=2`, `timezone=auto`; hourly temperature,
    apparent temperature, snowfall, precipitation, rain, wind, wind gusts, visibility, snow depth and `weather_code`).
    The two past days are input to the fresh-snow sum only and are never shown. Changing the date
-   (today … today + 6) or the skier level re-uses the cached forecast and makes no new request.
+   (today … today + 6) or the skier level, opening a resort or going back to the overview re-uses the cached forecast
+   and makes no new request; only a new location (or **Retry**) does.
 5. **Date.** The **Today / Tomorrow** toggle sets the date in one click; the **Other date** field picks any day in the
    7-day window (then neither toggle button is pressed). The hero headline follows the date ("Is tomorrow a ski day?").
-6. **Ranking and selection.** Resorts are ranked (see [Ranking](#ranking)) and the **#1 resort is selected
-   automatically** after each location load, so the decision card and SnowSure answer appear without a click. Pick any
-   other resort by its name. Distances are **straight-line** (great-circle) distances from your location, not road
-   distances; the UI labels them "12.3 km, straight line". **Compare resorts →** on the decision card scrolls to the ranked list; tick two resorts and
-   press **Compare (2/2)** to open the side-by-side comparison.
+6. **Ranking and selection.** The overview ranks the resorts (see [Ranking](#ranking)); open one by its name to see its
+   detail (`#/resort/<id>?…`) with the decision card, hourly chart, 7-day outlook, profile and SnowSure answer.
+   **All resorts** on the detail goes back to the overview. Distances are **straight-line** (great-circle) distances
+   from your location, not road distances; the UI labels them "12.3 km, straight line". On the overview, tick two
+   resorts and press **Compare (2/2)** to open the side-by-side comparison.
 
 ### Fallbacks and errors
 
@@ -187,8 +224,8 @@ curve(fresh) = 1 − exp(−min(fresh, avalancheSnow) / freshK)
 - **visibility** = `visibility / 5000 m`; **rain** = `1 − rain / 4.0 mm/h`.
 
 Snow, wind and temperature are core: a missing one is dropped (weights renormalised) and the status is capped at
-MAYBE. Visibility, rain and gusts are optional: a missing one scores a **neutral 0.5**. The `PARTIAL_DATA` info
-reason ("scored as neutral") appears whenever an optional value (visibility, rain, gusts, snow depth, feels-like) is
+MAYBE. Visibility, rain and gusts are optional: a missing one scores a **neutral 0.5**. A missing snow depth falls back to the fresh-snow score alone and a missing feels-like to the air temperature. The `PARTIAL_DATA` info
+reason appears whenever an optional value (visibility, rain, gusts, snow depth, feels-like) is
 missing, and `confidence` is `full` (everything known), `partial` (something missing) or `none` (no forecast for the
 date).
 
@@ -277,11 +314,25 @@ important change, safety first: **wind > visibility > snow > temperature** (e.g.
 km/h; Intermediate limit 30).", "Snow stops by 11:00."). Hover or tap an hour, or focus the chart and use the arrow
 keys, Home, End and Escape, to see all four values. "Show hourly table" gives the same numbers as text.
 
+## Resort profile
+
+The Resort detail shows an **About <resort>** card with up to three sentences (elevation range and vertical drop, km
+of downhill runs by difficulty, lifts by type) and a short fact list (distance, lifts, runs).
+
+- **Where the text comes from.** `src/data/skiAreaProfiles.json` holds the OpenSkiMap `statistics` of each ski area,
+  generated offline by `npm run update-resorts` from the same export as `skiAreas.json`. The text is built in the
+  browser by `src/lib/resortProfile.js`; no request is made for it.
+- **Lazy chunk.** `src/services/profiles.js` loads the file with a dynamic `import()`, so it is a separate chunk that is
+  fetched only when the first resort detail opens, then cached (a failed load is retried on the next detail).
+- **Fallback.** Resorts found via Overpass (ids starting with `osm-`) and areas without usable statistics show "No
+  detailed profile is available for this resort." (plus "It was found via OpenStreetMap." for Overpass resorts). The
+  attribution line reads "Profile data: OpenStreetMap contributors via OpenSkiMap (ODbL)."
+
 ## Ask SnowSure
 
-The top-ranked resort is selected automatically after each location load; click another resort name to ask about it.
-The answer appears in the card below the ranked list. (With an API key this means one SnowSure request per location
-load.) The card always shows which engine answered:
+SnowSure is asked only on the Resort detail step, about the resort you opened; the answer appears in the card at the
+bottom of the detail. (With an API key this means one SnowSure request per opened resort, date and level.) The card
+always shows which engine answered:
 **SnowSure AI** or **Local mock engine**, with a note explaining why.
 
 To use the real API, create `.env.local` in the project root:
@@ -297,7 +348,8 @@ With a key, the app sends `POST https://www.snowsure.ai/api/v1/ask` with `Author
 containing the question, the resort, the weather values, the snow depth, the recommendation (status, level, level label,
 Match Score and reasons), the powder alarm and the road-safety flags (black ice, snow chains). Any failure (no CORS,
 HTTP error, timeout of 10 s, unknown response shape) falls back to the local engine. Answers are rendered as markdown
-and sanitized with DOMPurify.
+through a DOMPurify allow-list: text formatting, headings, lists, code, quotes and tables only, no images, forms, inputs
+or styles. Only `http`/`https` links stay clickable, and they open in a new tab.
 
 ## Project layout
 
@@ -307,15 +359,24 @@ src/main.js           orchestration (state, events, loading)
 src/config.js         constants (limits, timeouts, URLs)
 src/style.css         Tailwind v4 @theme (navy / ice palette, font), focus ring, reduced motion, markdown styles
 src/data/skiAreas.json  bundled OpenSkiMap ski areas (generated by npm run update-resorts)
+src/data/skiAreaProfiles.json  OpenSkiMap statistics per ski area for the resort profile (generated, lazy chunk)
 src/lib/              pure logic: dates, geo, weather, decision (hybrid status), matchScore, roadSafety, goldenDay,
                       ranking, summary, osm, explain, compare, debounce, latest, hourlyHint, geolocation,
                       notices (message model) and noticeCenter (message timers)
-  skiAreas.js         OpenSkiMap transform and the radius filter, widening 50–400 km (nearest 12)
+  skiAreas.js         OpenSkiMap transforms (areas and profiles) and the radius filter, widening 50–400 km (nearest 12)
+  route.js            hash routes: parseRoute / formatRoute / withStep (#/, #/resorts, #/resort/<id>)
+  flow.js             step rules: resolveRoute (date reset, redirects), missingResort, document title, status text
+  hashNav.js          hash navigator (push / replace, hashchange)
+  resortProfile.js    resort profile sentences, facts and fallback text
 src/api/              network: http (timeouts, error kinds), geocoding, overpass, openMeteo, snowsure
 src/services/         loadResorts (widening rings, Overpass fallback), loadDashboard, buildRows, locationFlow
                       (startup and "Use my location")
+  profiles.js         lazy, cached loader for src/data/skiAreaProfiles.json
 src/ui/               DOM rendering per region:
-  sidebar.js          hero controls (location, Today / Tomorrow, date, level, Compare button)
+  stepNav.js          step bar (Search · Resorts · Resort)
+  searchSummary.js    one-line search summary with "Change search"
+  resortProfileCard.js  "About <resort>" profile card
+  sidebar.js          search-step controls (location, Today / Tomorrow, date, level) and the Compare button
   decisionCard.js     decision card with score ring, tiles, summary, hourly chart and Details
   hourlyChart.js      hourly 08–17 chart: four panels, level limits, hint, crosshair, table
   resortList.js       ranked resort cards (below lg)
@@ -330,14 +391,20 @@ src/ui/               DOM rendering per region:
   icons.js            local inline-SVG icon set
   illustrations.js    SVG mountain scenes and the snowflake mark
   palette.js          palette hex values (mirrors @theme) and a WCAG contrast helper
-scripts/update-resorts.mjs  downloads OpenSkiMap ski areas and writes src/data/skiAreas.json
+scripts/update-resorts.mjs  downloads OpenSkiMap ski areas and writes skiAreas.json and skiAreaProfiles.json
 tests/                Vitest unit tests (+ fixtures)
 ```
+
+> **Line endings (contributors).** `README.md`, `src/lib/summary.js` and `src/style.css` use CRLF; most other files
+> use LF. A scripted search-and-replace with `\n` silently matches nothing in a CRLF file. Check with `file <path>`,
+> and in a script normalise `\r\n` to `\n`, replace, write back with `\r\n`, and fail when a search string is missing.
 
 ## Data sources
 
 - [OpenSkiMap](https://openskimap.org) ski areas: the primary resort source, bundled as `src/data/skiAreas.json`.
   © OpenStreetMap contributors, ODbL, via OpenSkiMap (this line is also shown in the page footer).
+- OpenSkiMap ski-area `statistics` (elevation, runs, lifts): bundled as `src/data/skiAreaProfiles.json` for the resort
+  profile, generated offline from the same export.
 - [OpenStreetMap](https://www.openstreetmap.org/copyright) via the [Overpass API](https://overpass-api.de/): fallback
   only, when the dataset fails to load or is empty
 - [Open-Meteo](https://open-meteo.com/) forecast and geocoding APIs (no key needed)

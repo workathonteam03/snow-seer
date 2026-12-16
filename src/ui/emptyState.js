@@ -7,7 +7,7 @@ export const EMPTY_LIST_MESSAGE = 'Enter a city or use your location to see reso
 export const EMPTY_SNOWSURE_MESSAGE = "SnowSure explains a resort's conditions once you pick a location.";
 
 /**
- * Decision-card panel for "no location yet". Keeps `#decision-title` (focusResults targets it).
+ * Decision-card panel for "no location yet". Keeps `#decision-title` (STEP_FOCUS.resort targets it).
  * `locating`: a position request is pending, so the text reads "Finding your location…".
  */
 export function emptyLocationPanel({ onFocusLocation, locating = false } = {}) {

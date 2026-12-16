@@ -29,7 +29,7 @@ describe('renderResortCards', () => {
     document.body.innerHTML = '';
     container = document.createElement('ol');
     document.body.append(container);
-    handlers = { onSelect: vi.fn(), onToggleCompare: vi.fn() };
+    handlers = { resortHref: (id) => '#/resort/' + id, onToggleCompare: vi.fn() };
   });
 
   it('numbers the cards in the given (ranked) order', () => {
@@ -58,11 +58,12 @@ describe('renderResortCards', () => {
     expect(far.textContent).toContain('NO-GO');
   });
 
-  it('select button → onSelect(id)', () => {
+  it('resort name is a link to resortHref(id), not a button', () => {
     renderResortCards(container, state(), handlers);
-    const btn = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Mid Alp');
-    btn.click();
-    expect(handlers.onSelect).toHaveBeenCalledWith('mid');
+    const link = [...container.querySelectorAll('a')].find((a) => a.textContent === 'Mid Alp');
+    expect(link.getAttribute('href')).toBe('#/resort/mid');
+    expect(link.className).toContain('font-semibold');
+    expect([...container.querySelectorAll('button')].some((b) => b.textContent === 'Mid Alp')).toBe(false);
   });
 
   it('checkbox toggles by id after ranking', () => {
@@ -129,7 +130,7 @@ describe('renderTable', () => {
     document.body.innerHTML = '';
     container = document.createElement('div');
     document.body.append(container);
-    handlers = { onSelect: vi.fn(), onToggleCompare: vi.fn() };
+    handlers = { resortHref: (id) => '#/resort/' + id, onToggleCompare: vi.fn() };
   });
 
   it('headers include all original columns + "#" + "Score"', () => {
@@ -171,13 +172,18 @@ describe('renderTable', () => {
     expect(sel[0].textContent).toContain('Mid Alp');
   });
 
-  it('checkbox/select behaviour kept', () => {
+  it('checkbox behaviour kept', () => {
     renderTable(container, state({ compareIds: ['near', 'far'] }), handlers);
     expect(container.querySelector('input[aria-label="Compare Mid Alp"]').disabled).toBe(true);
     container.querySelector('input[aria-label="Compare Far Peak"]').click();
     expect(handlers.onToggleCompare).toHaveBeenCalledWith('far');
-    [...container.querySelectorAll('button')].find((b) => b.textContent === 'Near Hill').click();
-    expect(handlers.onSelect).toHaveBeenCalledWith('near');
+  });
+
+  it('resort name is a link to resortHref(id)', () => {
+    renderTable(container, state(), handlers);
+    const link = [...container.querySelectorAll('tbody a')].find((a) => a.textContent === 'Near Hill');
+    expect(link.getAttribute('href')).toBe('#/resort/near');
+    expect(container.querySelectorAll('tbody button')).toHaveLength(0);
   });
 
   it('keeps the loading / empty texts', () => {
@@ -201,15 +207,15 @@ describe('OpenSkiMap link and resort facts', () => {
     return r;
   };
   let container;
-  const handlers = { onSelect: vi.fn(), onToggleCompare: vi.fn() };
+  const handlers = { resortHref: (id) => '#/resort/' + id, onToggleCompare: vi.fn() };
   beforeEach(() => {
     document.body.innerHTML = '';
     container = document.createElement('ol');
     document.body.append(container);
-    handlers.onSelect.mockClear();
+    handlers.onToggleCompare.mockClear();
   });
 
-  it('card has an id link beside (not inside) the name button; name click still selects', () => {
+  it('card has an OpenSkiMap link beside (not inside) the name link', () => {
     renderResortCards(container, state({ rows: [withResort()] }), handlers);
     const link = container.querySelector('a[data-testid="openskimap-link"]');
     expect(link.getAttribute('href')).toBe(`https://openskimap.org/?obj=${ID}`);
@@ -218,9 +224,11 @@ describe('OpenSkiMap link and resort facts', () => {
     expect(link.getAttribute('aria-label')).toBe('View Near Hill on OpenSkiMap (opens in a new tab)');
     expect(link.dataset.linkKind).toBe('area');
     expect(link.closest('button')).toBeNull();
-    const btn = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Near Hill');
-    btn.click();
-    expect(handlers.onSelect).toHaveBeenCalledWith(ID);
+    expect(link.closest('a')).toBe(link);
+    const name = [...container.querySelectorAll('a')].find((a) => a.textContent === 'Near Hill');
+    expect(name.getAttribute('href')).toBe(`#/resort/${ID}`);
+    expect(name.contains(link)).toBe(false);
+    expect(name.closest('button')).toBeNull();
   });
 
   it('card shows lifts, runs and country; zero is kept', () => {
@@ -235,13 +243,13 @@ describe('OpenSkiMap link and resort facts', () => {
   it('Overpass card gets a map link and no stats', () => {
     renderResortCards(container, state({ rows: [osmRow()] }), handlers);
     expect(container.querySelector('a[data-testid="openskimap-link"]').dataset.linkKind).toBe('map');
-    expect(container.querySelector('a').getAttribute('href')).toBe('https://openskimap.org/#13/47.5/11.5');
+    expect(container.querySelector('a[data-testid="openskimap-link"]').getAttribute('href')).toBe('https://openskimap.org/#13/47.5/11.5');
     for (const w of ['Lifts', 'Runs', 'Country', 'undefined']) expect(container.textContent).not.toContain(w);
   });
 
   it('no link when there is no usable URL', () => {
     renderResortCards(container, state(), handlers);
-    expect(container.querySelector('a')).toBeNull();
+    expect(container.querySelector('a[data-testid="openskimap-link"]')).toBeNull();
   });
 
   it('table name cell has the link and the header is unchanged', () => {

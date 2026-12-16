@@ -23,7 +23,7 @@ function message(...children) {
 
 /**
  * Ranked resort cards (shown below `lg`). `state.rows` is already ranked; ids key every action.
- * `handlers`: onSelect(id), onToggleCompare(id).
+ * `handlers`: resortHref(id) gives the resort-detail link of a name, onToggleCompare(id).
  */
 export function renderResortCards(container, state, handlers) {
   const { rows, loading, compareIds, selectedResortId } = state;
@@ -77,7 +77,7 @@ export function renderResortCards(container, state, handlers) {
                 h(
                   'div',
                   { className: 'flex flex-wrap items-center gap-2' },
-                  h('button', { type: 'button', className: 'text-left text-base font-semibold text-navy-900 hover:underline', onClick: () => handlers.onSelect(resort.id) }, resort.name),
+                  h('a', { href: handlers.resortHref(resort.id), className: 'text-left text-base font-semibold text-navy-900 hover:underline' }, resort.name),
                   openSkiMapLink(resort),
                   !loading.weather && powderAlarm ? powderBadge({ size: 'sm' }) : null,
                 ),

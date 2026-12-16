@@ -163,13 +163,48 @@ describe('renderDecisionCard', () => {
     document.body.innerHTML = '';
     container = document.createElement('section');
     document.body.append(container);
-    handlers = { onShowList: vi.fn() };
+    handlers = { resortsHref: '#/resorts?lat=47&lon=11' };
   });
 
-  it('empty state', () => {
-    renderDecisionCard(container, state(), handlers);
-    expect(container.querySelector('h2').textContent).toBe('Your ski day');
-    expect(container.textContent).toContain('Select a resort in the list to see why it gets its badge.');
+  it('loading placeholder: focusable h2#decision-title "Loading resort…"', () => {
+    for (const loading of [{ resorts: true }, { weather: true }]) {
+      renderDecisionCard(container, state({ selectedResortId: 'a', loading: { ...state().loading, ...loading } }), handlers);
+      const title = container.querySelector('h2#decision-title');
+      expect(title.textContent).toBe('Loading resort…');
+      expect(title.getAttribute('tabindex')).toBe('-1');
+      expect(container.textContent).not.toContain('Select a resort in the list');
+    }
+  });
+
+  it('not-found placeholder: focusable h2#decision-title "Resort not found"', () => {
+    renderDecisionCard(container, state({ rows: [makeRow('a', 'A', day())], selectedResortId: 'zzz' }), handlers);
+    const title = container.querySelector('h2#decision-title');
+    expect(title.textContent).toBe('Resort not found');
+    expect(title.getAttribute('tabindex')).toBe('-1');
+    expect(container.textContent).not.toContain('Select a resort in the list');
+    expect(container.textContent).not.toContain('Loading resort');
+  });
+
+  it('keeps #decision-title focus across a re-render (placeholder to card and card to card)', () => {
+    const rows = [makeRow('a', 'A', day())];
+    const loading = { ...state().loading, weather: true };
+    renderDecisionCard(container, state({ selectedResortId: 'a', loading }), handlers);
+    container.querySelector('#decision-title').focus();
+    renderDecisionCard(container, state({ rows, selectedResortId: 'a' }), handlers);
+    expect(document.activeElement).toBe(container.querySelector('#decision-title'));
+    expect(document.activeElement.textContent).toBe('A');
+    renderDecisionCard(container, state({ rows, selectedResortId: 'a' }), handlers);
+    expect(document.activeElement).toBe(container.querySelector('#decision-title'));
+  });
+
+  it('does not steal focus for #decision-title when it was not focused', () => {
+    const rows = [makeRow('a', 'A', day())];
+    const other = document.createElement('button');
+    document.body.append(other);
+    other.focus();
+    renderDecisionCard(container, state({ rows, selectedResortId: 'a' }), handlers);
+    renderDecisionCard(container, state({ rows, selectedResortId: 'a' }), handlers);
+    expect(document.activeElement).toBe(other);
   });
 
   it('banner title and location line sit on their own backing that reaches 4.5:1 over snow', () => {
@@ -182,7 +217,7 @@ describe('renderDecisionCard', () => {
     expect(contrastOverSnow(`${backing.className} ${line.className}`)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('shows ring, score, three tiles, summary, hint and compare button', () => {
+  it('shows ring, score, three tiles, summary, hint and the "All resorts" link', () => {
     const row = makeRow('a', 'Nordkette', day());
     renderDecisionCard(container, state({ rows: [row], selectedResortId: 'a' }), handlers);
 
@@ -210,10 +245,11 @@ describe('renderDecisionCard', () => {
     expect(container.querySelector('[data-testid="decision-summary"]').textContent).toBe('Fresh snow, a solid snow base, light winds and comfortable temperatures.');
     expect(container.textContent).toContain('Check official lift status before leaving.');
 
-    const btn = [...container.querySelectorAll('button')].find((b) => b.textContent.includes('Compare resorts'));
-    expect(btn.type).toBe('button');
-    btn.click();
-    expect(handlers.onShowList).toHaveBeenCalledTimes(1);
+    const link = [...container.querySelectorAll('a')].find((a) => a.textContent.includes('All resorts'));
+    expect(link.getAttribute('href')).toBe('#/resorts?lat=47&lon=11');
+    expect(link.className).toContain('rounded-full');
+    expect(container.textContent).not.toContain('Compare resorts');
+    expect([...container.querySelectorAll('button')].some((b) => b.textContent.includes('resorts'))).toBe(false);
   });
 
   it('details contain all six values, reasons and the golden ski day', () => {
@@ -398,6 +434,15 @@ describe('renderSnowsureCard', () => {
     renderSnowsureCard(container, state({ snowsure: { source: 'snowsure', note: 'n', markdown: 'x' } }));
     expect(container.textContent).toContain('SnowSure AI');
   });
+
+  it('renders a SnowSure answer without images, forms or styles and with a safe link', () => {
+    const container = document.createElement('section');
+    const markdown = '<img src="https://evil/x.png">\n\n<form><input></form>\n\n<style>p{}</style>\n\n[ok](https://e.com)';
+    renderSnowsureCard(container, state({ snowsure: { source: 'snowsure', note: 'n', markdown } }));
+    const body = container.querySelector('.prose-lite');
+    expect(body.querySelector('img, form, input, style')).toBeNull();
+    expect(body.querySelectorAll('a[target="_blank"][rel="noopener noreferrer"]')).toHaveLength(1);
+  });
 });
 
 describe('renderDecisionCard OpenSkiMap facts', () => {
@@ -411,13 +456,14 @@ describe('renderDecisionCard OpenSkiMap facts', () => {
     return container;
   };
 
-  it('shows facts and link after the location line, title stays plain', () => {
+  it('shows country and link after the location line, no lift/run counts; title stays plain', () => {
     const c = render({ source: 'openskimap', id: ID, country: 'AT', lifts: 12, runs: 34 });
     const title = c.querySelector('#decision-title');
     const facts = c.querySelector('[data-testid="resort-facts"]');
     expect(facts.parentElement).toBe(title.parentElement);
     expect(facts.previousElementSibling).toBe(title.nextElementSibling);
-    for (const t of ['Austria', '12 lifts', '34 runs']) expect(facts.textContent).toContain(t);
+    for (const t of ['Austria']) expect(facts.textContent).toContain(t);
+    expect(facts.textContent).not.toMatch(/\d+ (lifts?|runs?)/);
     const link = facts.querySelector('a');
     expect(link.textContent).toBe('View on OpenSkiMap');
     expect(link.getAttribute('href')).toBe(`https://openskimap.org/?obj=${ID}`);

@@ -73,6 +73,16 @@ describe('normalizeForecastResponse', () => {
     expect(() => normalizeForecastResponse({ hourly: {} }, 1)).toThrow(WeatherParseError);
     expect(() => normalizeForecastResponse(null, 1)).toThrow(WeatherParseError);
   });
+
+  it('throws WeatherParseError when a forecast has no hourly samples', () => {
+    const empty = { hourly: { time: [] } };
+    expect(() => normalizeForecastResponse(empty, 1)).toThrow(WeatherParseError);
+    expect(() => normalizeForecastResponse(Array.from({ length: 12 }, () => empty), 12)).toThrow(WeatherParseError);
+  });
+
+  it('throws WeatherParseError when one forecast of a batch is empty', () => {
+    expect(() => normalizeForecastResponse([fixture, { hourly: { time: [] } }], 2)).toThrow(WeatherParseError);
+  });
 });
 
 const synthDay = (date, hours, fields) => ({

@@ -11,8 +11,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const html = readFileSync(join(root, 'index.html'), 'utf8');
 const css = readFileSync(join(root, 'src', 'style.css'), 'utf8');
 
-const KEPT = ['location-form', 'location-input', 'location-status', 'search-button', 'geolocate-button', 'current-location', 'date-input', 'level-select', 'compare-button', 'alerts', 'notices', 'decision-card', 'snowsure-card', 'resort-source', 'table-container', 'modal-root'];
-const NEW = ['brand-mark', 'hero', 'hero-art', 'hero-title', 'day-today', 'day-tomorrow', 'resorts', 'resorts-title', 'resort-cards', 'geolocate-hint', 'toasts'];
+const KEPT = ['location-form', 'location-input', 'location-status', 'search-button', 'geolocate-button', 'current-location', 'date-input', 'level-select', 'compare-button', 'alerts', 'notices', 'decision-card', 'snowsure-card', 'resort-source', 'table-container', 'modal-root', 'brand-mark', 'hero', 'hero-art', 'hero-title', 'day-today', 'day-tomorrow', 'resorts', 'resorts-title', 'resort-cards', 'road-alerts', 'week-timeline', 'geolocate-hint', 'toasts'];
+const NEW = ['home-link', 'step-bar', 'step-nav', 'search-summary', 'step-status', 'main', 'step-search', 'step-resorts', 'step-resort', 'back-to-resorts', 'resort-profile'];
+const $ = (id) => document.getElementById(id);
+const precedes = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 const LOADING = { location: false, resorts: false, weather: false, snowsure: false, geocode: false };
 const state = (over = {}) => ({
@@ -37,27 +39,99 @@ describe('layout shell', () => {
     for (const id of [...KEPT, ...NEW]) expect(document.querySelectorAll(`#${id}`).length, id).toBe(1);
   });
 
-  it('road alerts come first in <main>; the 7-day outlook sits between the decision card and the list', () => {
-    const ids = [...document.querySelector('main').children].map((el) => el.id);
-    expect(ids[0]).toBe('road-alerts');
-    expect(ids[1]).toBe('alerts');
-    expect(ids.indexOf('week-timeline')).toBe(ids.indexOf('decision-card') + 1);
-    expect(ids.indexOf('resorts')).toBe(ids.indexOf('week-timeline') + 1);
-    expect(document.getElementById('road-alerts').hidden).toBe(true);
-    expect(document.getElementById('week-timeline').getAttribute('aria-label')).toBe('7-day outlook');
+  it('<main> holds exactly the three steps in order; only the search step is visible at first', () => {
+    const main = document.querySelector('main');
+    expect(main.id).toBe('main');
+    const children = [...main.children];
+    expect(children.map((el) => el.dataset.step)).toEqual(['search', 'resorts', 'resort']);
+    expect(children.map((el) => el.id)).toEqual(['step-search', 'step-resorts', 'step-resort']);
+    expect(children.map((el) => el.tagName)).toEqual(['SECTION', 'SECTION', 'SECTION']);
+    expect(children.map((el) => el.hidden)).toEqual([false, true, true]);
+    expect(document.querySelectorAll('[data-step]')).toHaveLength(3);
   });
 
-  it('header shows brand and tagline', () => {
+  it('#notices and #step-status sit outside and before <main>', () => {
+    const main = document.querySelector('main');
+    for (const id of ['notices', 'step-status']) {
+      expect(main.contains($(id)), id).toBe(false);
+      expect(precedes($(id), main), id).toBe(true);
+    }
+    expect($('notices').getAttribute('aria-label')).toBe('Notices');
+  });
+
+  it('#step-status is a polite, visually hidden live region', () => {
+    const status = $('step-status');
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    expect(status.classList.contains('sr-only')).toBe(true);
+  });
+
+  it('the step bar holds the only <nav>: an ordered Search / Resorts / Resort list, plus the search summary', () => {
+    const bar = $('step-bar');
+    expect(bar.hidden).toBe(true);
+    expect(document.querySelectorAll('nav')).toHaveLength(1);
+    const nav = $('step-nav');
+    expect(nav.tagName).toBe('NAV');
+    expect(nav.getAttribute('aria-label')).toBe('Steps');
+    expect(bar.contains(nav)).toBe(true);
+    const items = [...nav.querySelectorAll('ol > li')];
+    expect(items.map((li) => li.textContent.trim())).toEqual(['Search', 'Resorts', 'Resort']);
+    expect(items[0].querySelector('a')).not.toBeNull();
+    expect(items[1].querySelector('a')).not.toBeNull();
+    expect(bar.contains($('search-summary'))).toBe(true);
+    for (const word of ['Explore', 'Saved', 'Profile']) expect(document.body.textContent).not.toContain(word);
+  });
+
+  it('each step is labelled by its heading; the step headings take focus programmatically', () => {
+    expect($('step-search').getAttribute('aria-labelledby')).toBe('hero-title');
+    expect($('step-resorts').getAttribute('aria-labelledby')).toBe('resorts-title');
+    expect($('step-resort').getAttribute('aria-labelledby')).toBe('decision-title');
+    expect($('hero-title').getAttribute('tabindex')).toBe('-1');
+    expect($('resorts-title').getAttribute('tabindex')).toBe('-1');
+    expect($('resorts-title').textContent.trim()).toBe('Resorts');
+  });
+
+  it('the search step holds the hero; the resorts step holds the alerts, the list and the compare button', () => {
+    expect($('step-search').contains($('hero'))).toBe(true);
+    expect($('step-search').className).toContain('mx-auto');
+    expect($('step-search').className).toContain('max-w-2xl');
+    for (const id of ['alerts', 'resorts', 'compare-button']) expect($('step-resorts').contains($(id)), id).toBe(true);
+  });
+
+  it('the resort step: back link, main column road alerts > decision > outlook, profile and SnowSure in an aside', () => {
+    const step = $('step-resort');
+    const back = $('back-to-resorts');
+    expect(back.tagName).toBe('A');
+    expect(back.getAttribute('href')).toBe('#/resorts');
+    expect(back.textContent.trim()).toBe('All resorts');
+    expect(back.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
+    expect(step.contains(back)).toBe(true);
+    const column = $('decision-card').parentElement;
+    expect([...column.children].map((el) => el.id)).toEqual(['road-alerts', 'decision-card', 'week-timeline']);
+    expect(step.contains(column)).toBe(true);
+    const aside = $('resort-profile').closest('aside');
+    expect(aside).not.toBeNull();
+    expect(aside.getAttribute('aria-label')).toBe('About this resort');
+    expect(step.contains(aside)).toBe(true);
+    expect(aside.contains($('snowsure-card'))).toBe(true);
+    expect($('resort-profile').tagName).toBe('SECTION');
+    expect($('resort-profile').getAttribute('aria-labelledby')).toBe('profile-title');
+    expect($('road-alerts').hidden).toBe(true);
+    expect($('week-timeline').hidden).toBe(true);
+    expect($('week-timeline').getAttribute('aria-label')).toBe('7-day outlook');
+  });
+
+  it('header shows brand and tagline; the brand is a home link', () => {
     const header = document.querySelector('header');
     expect(header.querySelector('h1').textContent.trim()).toBe('Snow Seer');
     expect(header.textContent).toContain('Less forecasting. More skiing.');
     expect(header.querySelector('#brand-mark')).not.toBeNull();
     expect(header.querySelector('#resort-source')).not.toBeNull();
-  });
-
-  it('has no bottom navigation or extra screens', () => {
-    expect(document.querySelector('nav')).toBeNull();
-    for (const word of ['Explore', 'Saved', 'Profile']) expect(document.body.textContent).not.toContain(word);
+    const home = $('home-link');
+    expect(home.tagName).toBe('A');
+    expect(home.getAttribute('href')).toBe('#/');
+    expect(header.contains(home)).toBe(true);
+    expect(home.contains($('brand-mark'))).toBe(true);
   });
 
   it('hero holds the controls with the right labels', () => {
@@ -90,10 +164,14 @@ describe('layout shell', () => {
     expect(list.textContent).toContain('Tick two resorts to compare them.');
   });
 
-  it('keeps a mobile-first single column and a desktop grid', () => {
-    const grid = document.getElementById('hero').parentElement.parentElement;
-    expect(grid.className).toContain('grid-cols-1');
-    expect(grid.className).toContain('lg:grid-cols-[26rem_1fr]');
+  it('drops the old sidebar grid; the resort step grid is one column on mobile, two from lg', () => {
+    expect(html).not.toContain('lg:grid-cols-[26rem_1fr]');
+    expect(html).not.toContain('lg:sticky');
+    const grid = $('decision-card').parentElement.parentElement;
+    expect($('step-resort').contains(grid)).toBe(true);
+    expect(grid.classList.contains('grid')).toBe(true);
+    expect(grid.classList.contains('grid-cols-1')).toBe(true);
+    expect(grid.classList.contains('lg:grid-cols-[minmax(0,1fr)_22rem]')).toBe(true);
   });
 
   it('controls on white surfaces inside the hero sit in an .on-light container', () => {
@@ -224,6 +302,14 @@ describe('controls', () => {
       ['expert', 'Expert'],
       ['powder', 'Powder Chaser'],
     ]);
+  });
+
+  it('the geocode error wraps a long unbroken query instead of overflowing', () => {
+    const geocodeError = `No place found for "${'x'.repeat(45)}".`;
+    renderSidebar(null, state({ geocodeError }), {});
+    const message = document.querySelector('#location-status [role="status"]');
+    expect(message.textContent).toBe(geocodeError);
+    expect([...message.classList]).toEqual(expect.arrayContaining(['wrap-anywhere', 'max-w-full']));
   });
 
   it('with no location and not locating, #current-location is empty (no endless "Locating…")', () => {

@@ -90,7 +90,7 @@ export function renderSidebar(_container, state, handlers) {
   if (state.loading.geocode) {
     status.replaceChildren(h('span', { className: 'text-white/90' }, h('span', { className: 'spinner mr-1', 'aria-hidden': 'true' }), 'Searching…'));
   } else if (state.geocodeError) {
-    status.replaceChildren(h('span', { className: 'inline-block rounded-xl bg-red-50 px-3 py-1.5 text-red-800', role: 'status' }, state.geocodeError));
+    status.replaceChildren(h('span', { className: 'inline-block max-w-full wrap-anywhere rounded-xl bg-red-50 px-3 py-1.5 text-red-800', role: 'status' }, state.geocodeError));
   } else if (state.locationPreview) {
     status.replaceChildren(
       h(

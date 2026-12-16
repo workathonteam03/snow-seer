@@ -9,19 +9,35 @@
   <body class="min-h-screen bg-ice-50 font-sans text-navy-900 antialiased">
     <header class="border-b border-ice-200 bg-white/90">
       <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <div class="flex items-center gap-3">
+        <a id="home-link" href="#/" class="flex items-center gap-3 rounded-xl">
           <span id="brand-mark" class="flex h-10 w-10 shrink-0" aria-hidden="true"></span>
           <div>
             <h1 class="text-xl font-extrabold tracking-tight text-navy-900">Snow Seer</h1>
             <p class="text-sm text-slate-600">Less forecasting. More skiing.</p>
           </div>
-        </div>
+        </a>
         <span id="resort-source" hidden></span>
       </div>
     </header>
 
-    <div class="mx-auto grid max-w-7xl grid-cols-1 gap-6 p-4 lg:grid-cols-[26rem_1fr]">
-      <div class="lg:sticky lg:top-4 lg:self-start">
+    <div id="step-bar" hidden>
+      <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 pt-4">
+        <nav id="step-nav" aria-label="Steps">
+          <ol class="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-600">
+            <li><a href="#/" class="rounded-full px-3 py-1 hover:bg-ice-100 aria-[current=step]:bg-navy-900 aria-[current=step]:text-white">Search</a></li>
+            <li><a href="#/resorts" class="rounded-full px-3 py-1 hover:bg-ice-100 aria-[current=step]:bg-navy-900 aria-[current=step]:text-white">Resorts</a></li>
+            <li><span class="rounded-full px-3 py-1 aria-[current=step]:bg-navy-900 aria-[current=step]:text-white">Resort</span></li>
+          </ol>
+        </nav>
+        <div id="search-summary" class="min-w-0 text-sm text-slate-600"></div>
+      </div>
+    </div>
+
+    <section id="notices" class="mx-auto max-w-7xl space-y-2 px-4 pt-4 empty:hidden" aria-label="Notices"></section>
+    <p id="step-status" class="sr-only" role="status" aria-live="polite"></p>
+
+    <main id="main" class="min-w-0">
+      <section id="step-search" data-step="search" class="mx-auto max-w-2xl p-4" aria-labelledby="hero-title">
         <section
           id="hero"
           class="on-dark relative isolate overflow-hidden rounded-3xl bg-navy-900 text-white shadow-lg"
@@ -32,7 +48,7 @@
 
           <div class="space-y-4 p-5 sm:p-6">
             <div>
-              <h2 id="hero-title" class="text-3xl font-extrabold tracking-tight text-white">Is today a ski day?</h2>
+              <h2 id="hero-title" tabindex="-1" class="text-3xl font-extrabold tracking-tight text-white">Is today a ski day?</h2>
               <p class="mt-1 text-base text-white/90">Get clear, simple recommendations based on real conditions.</p>
             </div>
 
@@ -119,21 +135,15 @@
             </form>
           </div>
         </section>
-      </div>
+      </section>
 
-      <main class="min-w-0 space-y-6">
-        <section id="road-alerts" class="space-y-2" hidden aria-label="Road safety warnings"></section>
+      <section id="step-resorts" data-step="resorts" class="mx-auto max-w-7xl space-y-6 p-4" aria-labelledby="resorts-title" hidden>
         <section id="alerts" hidden aria-label="Severe weather alerts"></section>
-        <section id="notices" class="space-y-2" aria-label="Notices"></section>
-
-        <section id="decision-card" aria-label="Decision"></section>
-
-        <section id="week-timeline" hidden aria-label="7-day outlook"></section>
 
         <section id="resorts" class="space-y-3" aria-labelledby="resorts-title">
           <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 id="resorts-title" tabindex="-1" class="text-xl font-bold text-navy-900">Ranked resorts</h2>
+              <h2 id="resorts-title" tabindex="-1" class="text-xl font-bold text-navy-900">Resorts</h2>
               <p class="text-sm text-slate-600">Tick two resorts to compare them.</p>
             </div>
             <button
@@ -148,10 +158,31 @@
           <ol id="resort-cards" class="space-y-3 lg:hidden"></ol>
           <div id="table-container" class="hidden overflow-x-auto rounded-3xl bg-white shadow-sm ring-1 ring-ice-200 lg:block"></div>
         </section>
+      </section>
 
-        <section id="snowsure-card" aria-label="Ask SnowSure"></section>
-      </main>
-    </div>
+      <section id="step-resort" data-step="resort" class="mx-auto max-w-7xl space-y-4 p-4" aria-labelledby="decision-title" hidden>
+        <a id="back-to-resorts" href="#/resorts" class="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold text-navy-800 hover:bg-ice-100">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <line x1="20" y1="12" x2="4" y2="12" />
+            <path d="M10 6l-6 6 6 6" />
+          </svg>
+          All resorts
+        </a>
+
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <div class="min-w-0 space-y-6">
+            <section id="road-alerts" class="space-y-2" hidden aria-label="Road safety warnings"></section>
+            <section id="decision-card" aria-label="Decision"></section>
+            <section id="week-timeline" hidden aria-label="7-day outlook"></section>
+          </div>
+
+          <aside class="min-w-0 space-y-6" aria-label="About this resort">
+            <section id="resort-profile" aria-labelledby="profile-title"></section>
+            <section id="snowsure-card" aria-label="Ask SnowSure"></section>
+          </aside>
+        </div>
+      </section>
+    </main>
 
     <footer id="data-licence" class="mx-auto max-w-7xl px-4 pb-6 text-xs text-slate-600">&copy; OpenStreetMap contributors, ODbL, via OpenSkiMap</footer>
 

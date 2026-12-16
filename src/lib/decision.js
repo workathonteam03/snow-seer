@@ -220,7 +220,7 @@ export function evaluateConditions(conditions, level = DEFAULT_LEVEL) {
   const raw = matchScore(conditions, p);
   const result = (status, reasons) => {
     const all = optionalMissing.length
-      ? [...reasons, reason('PARTIAL_DATA', 'data', 'info', `Partial data: no forecast for ${optionalMissing.join(', ')}; scored as neutral`)]
+      ? [...reasons, reason('PARTIAL_DATA', 'data', 'info', `Partial data: no forecast for ${optionalMissing.join(', ')}; visibility, rain and gusts score neutral, snow depth falls back to fresh snow only and feels-like to air temperature`)]
       : reasons;
     return { status, level, score: clampScoreToStatus(raw, status), rawScore: raw, confidence, reasons: all, alerts };
   };

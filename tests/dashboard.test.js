@@ -58,6 +58,21 @@ describe('loadDashboard', () => {
     expect(rows.every((r) => r.decision.status === 'UNKNOWN' && r.conditions === null && r.goldenDay === null && r.road === null && r.powderAlarm === false && r.week.length === 0 && r.hourly === null)).toBe(true);
   });
 
+  it('an empty forecast (200 with no hourly samples) sets weatherError and rows are UNKNOWN', async () => {
+    const empty = (url) => new URL(url).searchParams.get('latitude').split(',').map(() => ({ hourly: { time: [] } }));
+    const fetchImpl = routedFetch({
+      overpass: () => jsonResponse(manyResorts),
+      meteo: (url) => jsonResponse(empty(url)),
+    });
+    const res = await loadDashboard(ORIGIN, { fetchImpl, loadSkiAreas: noDataset });
+    expect(fetchImpl.count('meteo')).toBe(1);
+    expect(res.forecasts).toBeNull();
+    expect(res.weatherError).toBe('Weather forecast unavailable (invalid response).');
+    const rows = buildRows(res.resorts, res.forecasts, '2026-12-15', 'intermediate');
+    expect(rows).toHaveLength(12);
+    expect(rows.every((r) => r.decision.status === 'UNKNOWN' && r.conditions === null && r.goldenDay === null && r.road === null && r.powderAlarm === false && r.week.length === 0 && r.hourly === null)).toBe(true);
+  });
+
   it('an all-mirrors-failed load returns no resorts, the error notice and makes no forecast call', async () => {
     const fetchImpl = routedFetch({
       overpass: () => jsonResponse('busy', 429),

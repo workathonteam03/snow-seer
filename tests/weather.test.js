@@ -10,7 +10,6 @@ import {
   WeatherParseError,
 } from '../src/lib/weather.js';
 import { SKI_HOURS, CHART_HOURS } from '../src/config.js';
-import { evaluateConditions, STATUS } from '../src/lib/decision.js';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/forecast-2days.json', import.meta.url), 'utf8'));
 
@@ -30,7 +29,15 @@ describe('buildForecastUrl', () => {
     const hourly = url.searchParams.get('hourly').split(',');
     expect(hourly).toHaveLength(10);
     expect(url.searchParams.get('hourly').endsWith('weather_code,apparent_temperature,wind_gusts_10m')).toBe(true);
-    for (const v of ['temperature_2m', 'snowfall', 'precipitation', 'rain', 'wind_speed_10m', 'visibility', 'snow_depth']) {
+    for (const v of [
+      'temperature_2m',
+      'snowfall',
+      'precipitation',
+      'rain',
+      'wind_speed_10m',
+      'visibility',
+      'snow_depth',
+    ]) {
       expect(hourly).toContain(v);
     }
     expect(url.searchParams.get('timezone')).toBe('auto');
@@ -40,7 +47,15 @@ describe('buildForecastUrl', () => {
   });
 
   it('honours pastDays: 0 and uses one URL for several points', () => {
-    const u = new URL(buildForecastUrl([{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }], { pastDays: 0 }));
+    const u = new URL(
+      buildForecastUrl(
+        [
+          { lat: 1, lon: 2 },
+          { lat: 3, lon: 4 },
+        ],
+        { pastDays: 0 },
+      ),
+    );
     expect(u.searchParams.get('past_days')).toBe('0');
     expect(u.searchParams.get('latitude')).toBe('1,3');
   });
@@ -51,7 +66,15 @@ describe('buildForecastUrl', () => {
   });
 
   it('adds an aligned, rounded elevation list in point order', () => {
-    const u = new URL(buildForecastUrl([{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }], { elevations: [1568, 2000.4] }));
+    const u = new URL(
+      buildForecastUrl(
+        [
+          { lat: 1, lon: 2 },
+          { lat: 3, lon: 4 },
+        ],
+        { elevations: [1568, 2000.4] },
+      ),
+    );
     expect(u.searchParams.get('elevation')).toBe('1568,2000');
   });
 
@@ -59,11 +82,21 @@ describe('buildForecastUrl', () => {
     expect(url.searchParams.has('elevation')).toBe(false);
   });
 
-  it.each([[[1568]], [[1568, 2000, 2100]], [[1568, NaN]], [[1568, undefined]], [[1568, '2000']], [1568]])('refuses elevations %j', (elevations) => {
-    const build = () => buildForecastUrl([{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }], { elevations });
-    expect(build).toThrow(TypeError);
-    expect(build).toThrow('elevations must be finite metres aligned with points');
-  });
+  it.each([[[1568]], [[1568, 2000, 2100]], [[1568, NaN]], [[1568, undefined]], [[1568, '2000']], [1568]])(
+    'refuses elevations %j',
+    (elevations) => {
+      const build = () =>
+        buildForecastUrl(
+          [
+            { lat: 1, lon: 2 },
+            { lat: 3, lon: 4 },
+          ],
+          { elevations },
+        );
+      expect(build).toThrow(TypeError);
+      expect(build).toThrow('elevations must be finite metres aligned with points');
+    },
+  );
 
   it('honours the days option', () => {
     const u = new URL(buildForecastUrl([{ lat: 1, lon: 2 }], { days: 3 }));
@@ -93,7 +126,12 @@ describe('normalizeForecastResponse', () => {
   it('throws WeatherParseError when a forecast has no hourly samples', () => {
     const empty = { hourly: { time: [] } };
     expect(() => normalizeForecastResponse(empty, 1)).toThrow(WeatherParseError);
-    expect(() => normalizeForecastResponse(Array.from({ length: 12 }, () => empty), 12)).toThrow(WeatherParseError);
+    expect(() =>
+      normalizeForecastResponse(
+        Array.from({ length: 12 }, () => empty),
+        12,
+      ),
+    ).toThrow(WeatherParseError);
   });
 
   it('throws WeatherParseError when one forecast of a batch is empty', () => {
@@ -164,7 +202,10 @@ describe('summarizeDay', () => {
   });
 
   it('wind and gusts take the 2nd-highest ski hour', () => {
-    const a = synthDay('2026-12-15', SKI, { wind_speed_10m: [10, 10, 10, 10, 10, 10, 10, 60], wind_gusts_10m: [20, 20, 20, 20, 20, 20, 80, 90] });
+    const a = synthDay('2026-12-15', SKI, {
+      wind_speed_10m: [10, 10, 10, 10, 10, 10, 10, 60],
+      wind_gusts_10m: [20, 20, 20, 20, 20, 20, 80, 90],
+    });
     expect(summarizeDay(a, '2026-12-15').windKmh).toBe(10);
     expect(summarizeDay(a, '2026-12-15').gustKmh).toBe(80);
     const b = synthDay('2026-12-15', SKI, { wind_speed_10m: [10, 10, 10, 10, 10, 10, 55, 60] });
@@ -250,7 +291,16 @@ describe('summarizeWeek', () => {
 
 describe('sliceDayHours', () => {
   const at = (t) => fixture.hourly.time.indexOf(t);
-  const synth = (time, over = {}) => ({ hourly: { time, temperature_2m: time.map(() => -5), snowfall: time.map(() => 0), wind_speed_10m: time.map(() => 10), visibility: time.map(() => 5000), ...over } });
+  const synth = (time, over = {}) => ({
+    hourly: {
+      time,
+      temperature_2m: time.map(() => -5),
+      snowfall: time.map(() => 0),
+      wind_speed_10m: time.map(() => 10),
+      visibility: time.map(() => 5000),
+      ...over,
+    },
+  });
   const dayTimes = (date, hours) => hours.map((h) => `${date}T${String(h).padStart(2, '0')}:00`);
   const allHours = Array.from({ length: 24 }, (_, i) => i);
 
@@ -260,12 +310,23 @@ describe('sliceDayHours', () => {
     expect(hours.map((x) => x.hour)).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
     expect(hours[0].time).toBe('2026-12-15T08:00');
     expect(hours[9].time).toBe('2026-12-15T17:00');
-    expect(Object.keys(hours[0]).sort()).toEqual(['hour', 'snowfallCm', 'temperatureC', 'time', 'visibilityM', 'windKmh']);
+    expect(Object.keys(hours[0]).sort()).toEqual([
+      'hour',
+      'snowfallCm',
+      'temperatureC',
+      'time',
+      'visibilityM',
+      'windKmh',
+    ]);
   });
 
   it('carries the raw fixture values (no rounding)', () => {
     const hours = sliceDayHours(fixture, '2026-12-16');
-    for (const [i, t] of [[0, '2026-12-16T08:00'], [4, '2026-12-16T12:00'], [9, '2026-12-16T17:00']]) {
+    for (const [i, t] of [
+      [0, '2026-12-16T08:00'],
+      [4, '2026-12-16T12:00'],
+      [9, '2026-12-16T17:00'],
+    ]) {
       const k = at(t);
       expect(hours[i].temperatureC).toBe(fixture.hourly.temperature_2m[k] ?? null);
       expect(hours[i].snowfallCm).toBe(fixture.hourly.snowfall[k] ?? null);
@@ -292,10 +353,22 @@ describe('sliceDayHours', () => {
   });
 
   it('a missing hour gives an all-null entry for that hour', () => {
-    const f = synth(dayTimes('2026-12-15', allHours.filter((x) => x !== 12)));
+    const f = synth(
+      dayTimes(
+        '2026-12-15',
+        allHours.filter((x) => x !== 12),
+      ),
+    );
     const hours = sliceDayHours(f, '2026-12-15');
     expect(hours).toHaveLength(10);
-    expect(hours[4]).toEqual({ hour: 12, time: '2026-12-15T12:00', temperatureC: null, snowfallCm: null, windKmh: null, visibilityM: null });
+    expect(hours[4]).toEqual({
+      hour: 12,
+      time: '2026-12-15T12:00',
+      temperatureC: null,
+      snowfallCm: null,
+      windKmh: null,
+      visibilityM: null,
+    });
     expect(hours[5].windKmh).toBe(10);
   });
 
@@ -325,7 +398,10 @@ describe('sliceDayHours', () => {
 
 describe('forecastElevationOf', () => {
   it('reports mid-mountain for a resort with elevationM, rounded from the response', () => {
-    expect(forecastElevationOf({ elevationM: 1568 }, { elevation: 1567.6 })).toEqual({ m: 1568, basis: 'mid-mountain' });
+    expect(forecastElevationOf({ elevationM: 1568 }, { elevation: 1567.6 })).toEqual({
+      m: 1568,
+      basis: 'mid-mountain',
+    });
   });
 
   it('reports the resort location for a resort without elevationM', () => {

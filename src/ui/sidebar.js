@@ -26,7 +26,8 @@ export function initSidebar(handlers) {
 
   const dateInput = $('date-input');
   dateInput.addEventListener('change', () => {
-    if (dateInput.value && dateInput.min <= dateInput.value && dateInput.value <= dateInput.max) handlers.onDate(dateInput.value);
+    if (dateInput.value && dateInput.min <= dateInput.value && dateInput.value <= dateInput.max)
+      handlers.onDate(dateInput.value);
   });
   // Today / Tomorrow read the date at click time (no stale value across midnight); both lie in the window.
   $('day-today').addEventListener('click', () => handlers.onDate(todayISO()));
@@ -47,7 +48,11 @@ function renderGeolocateButton(button, locating) {
   if (locating) {
     button.setAttribute('aria-busy', 'true');
     if (svg) svg.setAttribute('hidden', '');
-    if (!spinner) button.insertBefore(h('span', { className: 'spinner', 'aria-hidden': 'true', 'data-geo-spinner': '' }), svg ?? button.firstChild);
+    if (!spinner)
+      button.insertBefore(
+        h('span', { className: 'spinner', 'aria-hidden': 'true', 'data-geo-spinner': '' }),
+        svg ?? button.firstChild,
+      );
   } else {
     button.removeAttribute('aria-busy');
     if (svg) svg.removeAttribute('hidden');
@@ -74,7 +79,11 @@ function placeButton(place, handlers, extraClass = '') {
 function placeMatches({ query, places }, handlers) {
   if (places.length === 1) return [placeButton(places[0], handlers)];
   return [
-    h('p', { className: 'max-w-full wrap-anywhere text-white/90' }, `${places.length} places match "${query}". Pick one:`),
+    h(
+      'p',
+      { className: 'max-w-full wrap-anywhere text-white/90' },
+      `${places.length} places match "${query}". Pick one:`,
+    ),
     h(
       'ul',
       { className: 'mt-1 space-y-1', 'aria-label': 'Matching places' },
@@ -119,9 +128,25 @@ export function renderSidebar(_container, state, handlers) {
 
   const status = $('location-status');
   if (state.loading.geocode) {
-    status.replaceChildren(h('span', { className: 'text-white/90' }, h('span', { className: 'spinner mr-1', 'aria-hidden': 'true' }), 'Searching…'));
+    status.replaceChildren(
+      h(
+        'span',
+        { className: 'text-white/90' },
+        h('span', { className: 'spinner mr-1', 'aria-hidden': 'true' }),
+        'Searching…',
+      ),
+    );
   } else if (state.geocodeError) {
-    status.replaceChildren(h('span', { className: 'inline-block max-w-full wrap-anywhere rounded-xl bg-red-50 px-3 py-1.5 text-red-800', role: 'status' }, state.geocodeError));
+    status.replaceChildren(
+      h(
+        'span',
+        {
+          className: 'inline-block max-w-full wrap-anywhere rounded-xl bg-red-50 px-3 py-1.5 text-red-800',
+          role: 'status',
+        },
+        state.geocodeError,
+      ),
+    );
   } else if (state.locationMatches) {
     status.replaceChildren(...placeMatches(state.locationMatches, handlers));
   } else {

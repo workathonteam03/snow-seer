@@ -65,7 +65,10 @@ describe('matchScore', () => {
     const p = P.intermediate;
     const c = day({ snowDepthCm: null, freshSnowCm: 6 });
     expect(snowFactor(c, p)).toBeCloseTo(1 - Math.exp(-6 / p.match.freshK), 10);
-    expect(snowFactor(day({ snowDepthCm: null, freshSnowCm: null, snowfallCm: 6 }), p)).toBeCloseTo(1 - Math.exp(-6 / p.match.freshK), 10);
+    expect(snowFactor(day({ snowDepthCm: null, freshSnowCm: null, snowfallCm: 6 }), p)).toBeCloseTo(
+      1 - Math.exp(-6 / p.match.freshK),
+      10,
+    );
     expect(snowFactor(day({ snowfallCm: null, freshSnowCm: null, snowDepthCm: 50 }), p)).toBe(0.5);
     expect(snowFactor(day({ snowfallCm: null, freshSnowCm: null, snowDepthCm: null }), p)).toBeNull();
   });
@@ -77,14 +80,24 @@ describe('matchScore', () => {
   ])('a missing %s scores neutral 0.5 for an otherwise perfect day', (field, weight) => {
     expect(NEUTRAL).toBe(0.5);
     for (const level of SKIER_LEVELS) {
-      const perfect = day({ snowfallCm: 30, freshSnowCm: 30, snowDepthCm: 200, windKmh: 0, gustKmh: 0, feelsLikeC: -6, temperatureC: -6, rainMmH: 0, visibilityM: 10000 });
+      const perfect = day({
+        snowfallCm: 30,
+        freshSnowCm: 30,
+        snowDepthCm: 200,
+        windKmh: 0,
+        gustKmh: 0,
+        feelsLikeC: -6,
+        temperatureC: -6,
+        rainMmH: 0,
+        visibilityM: 10000,
+      });
       const w = P[level].match.weights;
       const sum = Object.values(w).reduce((a, b) => a + b, 0);
       // snow factor of this day is not exactly 1; compare against the score with the optional value at 0.5-equivalent.
       const full = score(perfect, level);
       const missing = score({ ...perfect, [field]: null }, level);
       const snowF = snowFactor(perfect, P[level]);
-      const expected = Math.round(100 * ((sum - w[weight] - w.snow) + w.snow * snowF + w[weight] * 0.5) / sum);
+      const expected = Math.round((100 * (sum - w[weight] - w.snow + w.snow * snowF + w[weight] * 0.5)) / sum);
       expect(missing).toBe(expected);
       expect(missing).toBeLessThanOrEqual(full);
     }
@@ -92,12 +105,24 @@ describe('matchScore', () => {
 
   it('uses feels-like over air temperature: −20 scores lower than −8; null feels-like falls back to air', () => {
     expect(score(day({ feelsLikeC: -20 }))).toBeLessThan(score(day({ feelsLikeC: -8 })));
-    expect(score(day({ feelsLikeC: null, temperatureC: -20 }))).toBe(score(day({ feelsLikeC: -20, temperatureC: -20 })));
+    expect(score(day({ feelsLikeC: null, temperatureC: -20 }))).toBe(
+      score(day({ feelsLikeC: -20, temperatureC: -20 })),
+    );
   });
 
   it('null conditions → null; all core factors unknown → 0', () => {
     expect(matchScore(null, P.intermediate)).toBeNull();
-    const none = { temperatureC: null, feelsLikeC: null, snowfallCm: null, freshSnowCm: null, snowDepthCm: null, windKmh: null, gustKmh: null, visibilityM: 10000, rainMmH: 0 };
+    const none = {
+      temperatureC: null,
+      feelsLikeC: null,
+      snowfallCm: null,
+      freshSnowCm: null,
+      snowDepthCm: null,
+      windKmh: null,
+      gustKmh: null,
+      visibilityM: 10000,
+      rainMmH: 0,
+    };
     expect(matchScore(none, P.intermediate)).toBe(0);
   });
 
@@ -108,7 +133,20 @@ describe('matchScore', () => {
           for (const freshSnowCm of [0, 2, 15.1, 60, null])
             for (const gustKmh of [0, 70, 150, null])
               for (const snowDepthCm of [0, 50, 300, null]) {
-                const s = matchScore({ temperatureC: feelsLikeC, feelsLikeC, windKmh, freshSnowCm, snowfallCm: freshSnowCm, gustKmh, snowDepthCm, rainMmH: 10, visibilityM: 300 }, P[level]);
+                const s = matchScore(
+                  {
+                    temperatureC: feelsLikeC,
+                    feelsLikeC,
+                    windKmh,
+                    freshSnowCm,
+                    snowfallCm: freshSnowCm,
+                    gustKmh,
+                    snowDepthCm,
+                    rainMmH: 10,
+                    visibilityM: 300,
+                  },
+                  P[level],
+                );
                 expect(Number.isInteger(s)).toBe(true);
                 expect(s).toBeGreaterThanOrEqual(0);
                 expect(s).toBeLessThanOrEqual(100);
@@ -140,7 +178,12 @@ describe('hasPowderAlarm', () => {
 
 describe('matchFactors', () => {
   const recombine = ({ totalWeight, parts }) =>
-    parts.length ? Math.min(100, Math.max(0, Math.round((100 * parts.reduce((sum, x) => sum + x.weight * x.factor, 0)) / totalWeight))) : 0;
+    parts.length
+      ? Math.min(
+          100,
+          Math.max(0, Math.round((100 * parts.reduce((sum, x) => sum + x.weight * x.factor, 0)) / totalWeight)),
+        )
+      : 0;
 
   it('reproduces matchScore for every level over a grid of conditions', () => {
     const grid = [];
@@ -148,7 +191,17 @@ describe('matchFactors', () => {
       for (const temperatureC of [-25, -12, -6, 4, null]) {
         for (const snowfallCm of [0, 3, 12, 40, null]) {
           for (const rainMmH of [0, 0.5, 5, null]) {
-            grid.push(day({ windKmh, temperatureC, feelsLikeC: temperatureC === null ? null : temperatureC - 3, snowfallCm, freshSnowCm: snowfallCm, rainMmH, visibilityM: rainMmH === null ? null : 800 }));
+            grid.push(
+              day({
+                windKmh,
+                temperatureC,
+                feelsLikeC: temperatureC === null ? null : temperatureC - 3,
+                snowfallCm,
+                freshSnowCm: snowfallCm,
+                rainMmH,
+                visibilityM: rainMmH === null ? null : 800,
+              }),
+            );
           }
         }
       }
@@ -168,7 +221,14 @@ describe('matchFactors', () => {
   });
 
   it('no core factor gives empty parts', () => {
-    const none = day({ snowfallCm: null, freshSnowCm: null, snowDepthCm: null, windKmh: null, temperatureC: null, feelsLikeC: null });
+    const none = day({
+      snowfallCm: null,
+      freshSnowCm: null,
+      snowDepthCm: null,
+      windKmh: null,
+      temperatureC: null,
+      feelsLikeC: null,
+    });
     expect(matchFactors(none, P.intermediate).parts).toEqual([]);
     expect(matchScore(none, P.intermediate)).toBe(0);
   });

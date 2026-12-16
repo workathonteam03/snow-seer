@@ -19,7 +19,8 @@ const TOAST_KIND = {
 };
 
 const BANNER = 'flex items-start justify-between gap-3 rounded-2xl px-4 py-3 text-sm ring-1';
-const TOAST = 'on-light pointer-events-auto flex items-start justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-sm text-navy-900 shadow-lg ring-1';
+const TOAST =
+  'on-light pointer-events-auto flex items-start justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-sm text-navy-900 shadow-lg ring-1';
 
 const kindOf = (n) => (KIND[n.kind] ? n.kind : 'info');
 
@@ -46,7 +47,12 @@ function noticeNode(n, getHandlers, { classesFor, toneFor }) {
     h('span', { className: 'flex items-start gap-2' }, iconSlot, text),
     h(
       'button',
-      { type: 'button', className: 'shrink-0 rounded-full p-1 hover:bg-black/5', 'aria-label': 'Dismiss notice', onClick: () => getHandlers().onDismiss(n.id) },
+      {
+        type: 'button',
+        className: 'shrink-0 rounded-full p-1 hover:bg-black/5',
+        'aria-label': 'Dismiss notice',
+        onClick: () => getHandlers().onDismiss(n.id),
+      },
       icon('x', { className: 'h-4 w-4' }),
     ),
   );
@@ -86,7 +92,8 @@ export function renderNotices(container, state, handlers) {
     .filter((n) => noticePlacement(n) === 'inline')
     .map((n) => {
       let node = existing.get(n.id);
-      if (!node) node = noticeNode(n, getHandlers, { classesFor: (k) => `${BANNER} ${KIND[k].classes}`, toneFor: () => '' });
+      if (!node)
+        node = noticeNode(n, getHandlers, { classesFor: (k) => `${BANNER} ${KIND[k].classes}`, toneFor: () => '' });
       else node.paint(n);
       return node;
     });
@@ -98,12 +105,18 @@ export function renderNotices(container, state, handlers) {
       node = h(
         'div',
         { className: `${BANNER} items-center ${KIND.error.classes}`, role: 'alert', 'data-weather-error': '' },
-        h('span', { className: 'flex items-start gap-2' }, h('span', { className: 'mt-0.5 shrink-0' }, icon(KIND.error.icon, { className: 'h-4 w-4' })), text),
+        h(
+          'span',
+          { className: 'flex items-start gap-2' },
+          h('span', { className: 'mt-0.5 shrink-0' }, icon(KIND.error.icon, { className: 'h-4 w-4' })),
+          text,
+        ),
         h(
           'button',
           {
             type: 'button',
-            className: 'shrink-0 rounded-full bg-red-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-50',
+            className:
+              'shrink-0 rounded-full bg-red-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-50',
             'data-retry': '',
             onClick: () => getHandlers().onRetry(),
           },
@@ -138,7 +151,10 @@ export function renderToasts(container, notices, handlers) {
     .map((n) => {
       let node = existing.get(n.id);
       if (!node) {
-        node = noticeNode(n, getHandlers, { classesFor: (k) => `${TOAST} ${TOAST_KIND[k].ring}`, toneFor: (k) => TOAST_KIND[k].tone });
+        node = noticeNode(n, getHandlers, {
+          classesFor: (k) => `${TOAST} ${TOAST_KIND[k].ring}`,
+          toneFor: (k) => TOAST_KIND[k].tone,
+        });
         node.dataset.pulse = String(n.pulse);
         const id = n.id;
         node.addEventListener('mouseenter', () => getHandlers().onPause(id, 'hover'));

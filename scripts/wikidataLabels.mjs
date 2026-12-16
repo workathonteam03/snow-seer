@@ -56,7 +56,11 @@ const byKey = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Writes the labels with sorted keys, 2-space indent and a trailing newline (deterministic diffs). */
 export async function writeLabelCache(path, labels) {
-  const sorted = Object.fromEntries(Object.keys(labels).sort(byKey).map((k) => [k, labels[k]]));
+  const sorted = Object.fromEntries(
+    Object.keys(labels)
+      .sort(byKey)
+      .map((k) => [k, labels[k]]),
+  );
   await writeFile(path, `${JSON.stringify(sorted, null, 2)}\n`);
 }
 

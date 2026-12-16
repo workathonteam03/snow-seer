@@ -67,9 +67,14 @@ describe('page routes', () => {
 
   it('omits from=search and writes rid only for a resort origin', () => {
     expect(formatRoute({ step: 'legal', resortId: null, search: EMPTY_SEARCH, from: FROM_SEARCH })).toBe('#/legal');
-    expect(formatRoute({ step: 'changelog', resortId: null, search: EMPTY_SEARCH, from: { step: 'resorts', resortId: 'x' } })).toBe(
-      '#/changelog?from=resorts',
-    );
+    expect(
+      formatRoute({
+        step: 'changelog',
+        resortId: null,
+        search: EMPTY_SEARCH,
+        from: { step: 'resorts', resortId: 'x' },
+      }),
+    ).toBe('#/changelog?from=resorts');
   });
 
   it.each([
@@ -84,9 +89,9 @@ describe('page routes', () => {
     for (const hash of ['#/', `#/resorts?${QUERY}`, `#/resort/x?${QUERY}&from=resorts`]) {
       expect(parseRoute(hash)).not.toHaveProperty('from');
     }
-    expect(formatRoute({ step: 'resorts', resortId: null, search: SEARCH, from: { step: 'resort', resortId: 'x' } })).toBe(
-      `#/resorts?${QUERY}`,
-    );
+    expect(
+      formatRoute({ step: 'resorts', resortId: null, search: SEARCH, from: { step: 'resort', resortId: 'x' } }),
+    ).toBe(`#/resorts?${QUERY}`);
   });
 });
 
@@ -100,13 +105,21 @@ describe('toPage and backFrom', () => {
 
   it.each(flowRoutes)('toPage from $step records the origin and copies the search', (route) => {
     const page = toPage(route, 'legal');
-    expect(page).toEqual({ step: 'legal', resortId: null, search, from: { step: route.step, resortId: route.resortId } });
+    expect(page).toEqual({
+      step: 'legal',
+      resortId: null,
+      search,
+      from: { step: route.step, resortId: route.resortId },
+    });
     page.search.location.label = 'Changed';
     expect(route.search.location.label).toBe('Munich');
   });
 
   it('drops a stray resortId on a non-resort origin', () => {
-    expect(toPage({ step: 'resorts', resortId: 'x', search }, 'privacy').from).toEqual({ step: 'resorts', resortId: null });
+    expect(toPage({ step: 'resorts', resortId: 'x', search }, 'privacy').from).toEqual({
+      step: 'resorts',
+      resortId: null,
+    });
   });
 
   it('keeps the original origin when moving page to page, so Back lands on the flow step', () => {
@@ -220,9 +233,7 @@ describe('formatRoute', () => {
   it('formats each step without params when the search is empty', () => {
     expect(formatRoute({ step: 'search', resortId: null, search: EMPTY_SEARCH })).toBe('#/');
     expect(formatRoute({ step: 'resorts', resortId: null, search: EMPTY_SEARCH })).toBe('#/resorts');
-    expect(formatRoute({ step: 'resort', resortId: 'osm/way 1', search: EMPTY_SEARCH })).toBe(
-      '#/resort/osm%2Fway%201',
-    );
+    expect(formatRoute({ step: 'resort', resortId: 'osm/way 1', search: EMPTY_SEARCH })).toBe('#/resort/osm%2Fway%201');
   });
 
   it('uses the fixed parameter order and toFixed(4)', () => {
@@ -235,14 +246,18 @@ describe('formatRoute', () => {
   });
 
   it('emits only the set fields', () => {
-    expect(formatRoute({ step: 'resorts', resortId: null, search: { location: null, date: '2026-12-17', level: null } })).toBe(
-      '#/resorts?date=2026-12-17',
-    );
+    expect(
+      formatRoute({ step: 'resorts', resortId: null, search: { location: null, date: '2026-12-17', level: null } }),
+    ).toBe('#/resorts?date=2026-12-17');
   });
 
   it('encodes labels with spaces, commas, umlauts and & so they round-trip', () => {
     const label = 'Garmisch-Partenkirchen, Bayern & Österreich';
-    const route = { step: 'resorts', resortId: null, search: { location: { label, lat: 47.5, lon: 11.1 }, date: null, level: null } };
+    const route = {
+      step: 'resorts',
+      resortId: null,
+      search: { location: { label, lat: 47.5, lon: 11.1 }, date: null, level: null },
+    };
     const hash = formatRoute(route);
     expect(hash).not.toMatch(/[ ,Ö]/);
     expect(hash.split('?')[1].split('&')).toHaveLength(3);
@@ -251,7 +266,11 @@ describe('formatRoute', () => {
 });
 
 describe('round trip', () => {
-  const search = { location: { label: 'München, Zentrum & Co', lat: 48.1374, lon: 11.5755 }, date: '2026-12-17', level: 'expert' };
+  const search = {
+    location: { label: 'München, Zentrum & Co', lat: 48.1374, lon: 11.5755 },
+    date: '2026-12-17',
+    level: 'expert',
+  };
   it.each([
     { step: 'search', resortId: null, search },
     { step: 'resorts', resortId: null, search },
@@ -263,7 +282,11 @@ describe('round trip', () => {
 });
 
 describe('withStep', () => {
-  const base = { step: 'resorts', resortId: null, search: { location: { ...MUNICH }, date: '2026-12-17', level: 'expert' } };
+  const base = {
+    step: 'resorts',
+    resortId: null,
+    search: { location: { ...MUNICH }, date: '2026-12-17', level: 'expert' },
+  };
 
   it('keeps the search and changes only step and id', () => {
     expect(withStep(base, 'resort', 'osm-way-123')).toEqual({ ...base, step: 'resort', resortId: 'osm-way-123' });

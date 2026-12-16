@@ -36,11 +36,28 @@ describe('centroidOf', () => {
   });
 
   it('averages LineString vertices', () => {
-    expect(centroidOf({ type: 'LineString', coordinates: [[8, 45], [9, 46]] })).toEqual({ lat: 45.5, lon: 8.5 });
+    expect(
+      centroidOf({
+        type: 'LineString',
+        coordinates: [
+          [8, 45],
+          [9, 46],
+        ],
+      }),
+    ).toEqual({ lat: 45.5, lon: 8.5 });
   });
 
   it('averages MultiLineString vertices', () => {
-    const c = centroidOf({ type: 'MultiLineString', coordinates: [[[0, 0], [2, 2]], [[4, 4]]] });
+    const c = centroidOf({
+      type: 'MultiLineString',
+      coordinates: [
+        [
+          [0, 0],
+          [2, 2],
+        ],
+        [[4, 4]],
+      ],
+    });
     expect(c).toEqual({ lat: 2, lon: 2 });
   });
 
@@ -48,8 +65,19 @@ describe('centroidOf', () => {
     const c = centroidOf({
       type: 'Polygon',
       coordinates: [
-        [[10, 46], [12, 46], [12, 48], [10, 48], [10, 46]],
-        [[50, 50], [51, 50], [51, 51], [50, 50]],
+        [
+          [10, 46],
+          [12, 46],
+          [12, 48],
+          [10, 48],
+          [10, 46],
+        ],
+        [
+          [50, 50],
+          [51, 50],
+          [51, 51],
+          [50, 50],
+        ],
       ],
     });
     expect(c).toEqual({ lat: 47, lon: 11 });
@@ -58,7 +86,24 @@ describe('centroidOf', () => {
   it('averages the outer rings of a MultiPolygon', () => {
     const c = centroidOf({
       type: 'MultiPolygon',
-      coordinates: [[[[0, 0], [2, 0], [2, 2], [0, 0]]], [[[4, 0], [6, 0], [6, 2], [4, 0]]]],
+      coordinates: [
+        [
+          [
+            [0, 0],
+            [2, 0],
+            [2, 2],
+            [0, 0],
+          ],
+        ],
+        [
+          [
+            [4, 0],
+            [6, 0],
+            [6, 2],
+            [4, 0],
+          ],
+        ],
+      ],
     });
     expect(c.lon).toBeCloseTo(20 / 6, 10);
     expect(c.lat).toBeCloseTo(4 / 6, 10);
@@ -172,7 +217,17 @@ describe('toSkiArea', () => {
       return name === 'Point Peak' ? { display: 'Peak Display', original: 'Пик' } : { display: name, original: null };
     };
     const b = toSkiArea(byId('b-point'), { nameOf });
-    expect(b).toEqual({ id: 'b-point', name: 'Peak Display', lat: 47.98765, lon: 11.12346, country: 'AT', lifts: 3, runs: 5, elevationM: 1620, originalName: 'Пик' });
+    expect(b).toEqual({
+      id: 'b-point',
+      name: 'Peak Display',
+      lat: 47.98765,
+      lon: 11.12346,
+      country: 'AT',
+      lifts: 3,
+      runs: 5,
+      elevationM: 1620,
+      originalName: 'Пик',
+    });
     expect(Object.keys(b).at(-1)).toBe('originalName');
     expect(toSkiArea(byId('a-polygon'), { nameOf })).not.toHaveProperty('originalName');
     expect(calls).toEqual([
@@ -248,11 +303,16 @@ describe('toSkiAreaProfile', () => {
   });
 
   it('ignores nordic runs and sums nothing across activities', () => {
-    expect(toSkiAreaProfile(byId('c-multipolygon'))).toEqual({ runsKm: { intermediate: 5 }, runs: { intermediate: 3 } });
+    expect(toSkiAreaProfile(byId('c-multipolygon'))).toEqual({
+      runsKm: { intermediate: 5 },
+      runs: { intermediate: 3 },
+    });
   });
 
   it('drops lift types with a zero or missing count', () => {
-    const p = toSkiAreaProfile(withStats({ lifts: { byType: { platter: { count: 0 }, t_bar: {}, gondola: { count: 2 } } } }));
+    const p = toSkiAreaProfile(
+      withStats({ lifts: { byType: { platter: { count: 0 }, t_bar: {}, gondola: { count: 2 } } } }),
+    );
     expect(p).toEqual({ lifts: { gondola: 2 } });
   });
 
@@ -274,18 +334,27 @@ describe('toSkiAreaProfile', () => {
   });
 
   it('drops the elevation pair when min > max', () => {
-    const p = toSkiAreaProfile(withStats({ minElevation: 2000, maxElevation: 1000, lifts: { byType: { gondola: { count: 1 } } } }));
+    const p = toSkiAreaProfile(
+      withStats({ minElevation: 2000, maxElevation: 1000, lifts: { byType: { gondola: { count: 1 } } } }),
+    );
     expect(p).toEqual({ lifts: { gondola: 1 } });
   });
 
   const withPlaces = (feature, places) => ({ ...feature, properties: { ...feature.properties, places } });
-  const enRegion = (region, code = 'AT') => ({ iso3166_1Alpha2: code, localized: { en: { country: 'Austria', locality: null, region } } });
+  const enRegion = (region, code = 'AT') => ({
+    iso3166_1Alpha2: code,
+    localized: { en: { country: 'Austria', locality: null, region } },
+  });
 
   it('toSkiAreaProfile adds the English region from places[].localized.en, first', () => {
-    const p = toSkiAreaProfile(withPlaces(byId('b-point'), [{ iso3166_1Alpha2: 'AT' }, enRegion('  Tyrol '), enRegion('Salzburg')]));
+    const p = toSkiAreaProfile(
+      withPlaces(byId('b-point'), [{ iso3166_1Alpha2: 'AT' }, enRegion('  Tyrol '), enRegion('Salzburg')]),
+    );
     expect(p).toEqual({ region: 'Tyrol', ...toSkiAreaProfile(byId('b-point')) });
     expect(Object.keys(p)[0]).toBe('region');
-    expect(toSkiAreaProfile(withPlaces(byId('b-point'), [enRegion('   '), enRegion(null)]))).not.toHaveProperty('region');
+    expect(toSkiAreaProfile(withPlaces(byId('b-point'), [enRegion('   '), enRegion(null)]))).not.toHaveProperty(
+      'region',
+    );
   });
 
   it('toSkiAreaProfile returns {region} when statistics are missing', () => {
@@ -299,7 +368,9 @@ describe('toSkiAreaProfile', () => {
     expect(toSkiAreaProfile(byId('f-abandoned'))).toBeNull();
     expect(toSkiAreaProfile(withStats(undefined))).toBeNull();
     expect(toSkiAreaProfile(byId('a-polygon'))).toBeNull();
-    expect(toSkiAreaProfile(withStats({ lifts: { byType: { platter: { count: 0 } } }, runs: { byActivity: {} } }))).toBeNull();
+    expect(
+      toSkiAreaProfile(withStats({ lifts: { byType: { platter: { count: 0 } } }, runs: { byActivity: {} } })),
+    ).toBeNull();
     expect(toSkiAreaProfile(null)).toBeNull();
     const dead = withStats({ minElevation: 1000, maxElevation: 2000 });
     expect(toSkiAreaProfile({ ...dead, properties: { ...dead.properties, status: 'disused' } })).toBeNull();
@@ -318,7 +389,10 @@ describe('transformSkiAreaProfiles', () => {
 
   it('dedupes by id, first wins', () => {
     const first = fixture.features.find((f) => f.properties.id === 'b-point');
-    const dup = { ...first, properties: { ...first.properties, statistics: { lifts: { byType: { gondola: { count: 9 } } } } } };
+    const dup = {
+      ...first,
+      properties: { ...first.properties, statistics: { lifts: { byType: { gondola: { count: 9 } } } } },
+    };
     expect(transformSkiAreaProfiles({ features: [first, dup] })['b-point']).toEqual(toSkiAreaProfile(first));
     expect(transformSkiAreaProfiles({ features: [dup, first] })['b-point']).toEqual({ lifts: { gondola: 9 } });
   });
@@ -399,9 +473,15 @@ describe('nearestSkiAreas', () => {
 describe('client bundle', () => {
   it('no src module imports englishName.js, pinyin-pro or scripts/', () => {
     const srcDir = join(dir, '..', 'src');
-    const files = readdirSync(srcDir, { recursive: true }).filter((f) => f.endsWith('.js') && !f.endsWith('englishName.js'));
+    const files = readdirSync(srcDir, { recursive: true }).filter(
+      (f) => f.endsWith('.js') && !f.endsWith('englishName.js'),
+    );
     expect(files.length).toBeGreaterThan(10);
-    const offenders = files.filter((f) => /from\s+['"][^'"]*(englishName|pinyin-pro|scripts\/)[^'"]*['"]|import\(\s*['"][^'"]*(englishName|pinyin-pro)/.test(readFileSync(join(srcDir, f), 'utf8')));
+    const offenders = files.filter((f) =>
+      /from\s+['"][^'"]*(englishName|pinyin-pro|scripts\/)[^'"]*['"]|import\(\s*['"][^'"]*(englishName|pinyin-pro)/.test(
+        readFileSync(join(srcDir, f), 'utf8'),
+      ),
+    );
     expect(offenders).toEqual([]);
   });
 });
@@ -431,7 +511,9 @@ describe('bundled dataset src/data/skiAreas.json', () => {
   it('every originalName is non-Latin and its area name is Latin', () => {
     const withOriginal = dataset.filter((a) => 'originalName' in a);
     expect(withOriginal.length).toBeGreaterThan(900);
-    const bad = withOriginal.filter((a) => typeof a.originalName !== 'string' || isLatinText(a.originalName) || !isLatinText(a.name));
+    const bad = withOriginal.filter(
+      (a) => typeof a.originalName !== 'string' || isLatinText(a.originalName) || !isLatinText(a.name),
+    );
     expect(bad).toEqual([]);
   });
 
@@ -513,9 +595,24 @@ describe('scripts/update-resorts.mjs', () => {
     try {
       const out = join(tmp, 'out.json');
       const profilesOut = join(tmp, 'profiles.json');
-      execFileSync(process.execPath, [SCRIPT_PATH, '--input', FIXTURE_PATH, '--output', out, '--profiles-output', profilesOut, '--no-wikidata', '--wikidata-cache', join(tmp, 'labels.json')], {
-        stdio: 'pipe',
-      });
+      execFileSync(
+        process.execPath,
+        [
+          SCRIPT_PATH,
+          '--input',
+          FIXTURE_PATH,
+          '--output',
+          out,
+          '--profiles-output',
+          profilesOut,
+          '--no-wikidata',
+          '--wikidata-cache',
+          join(tmp, 'labels.json'),
+        ],
+        {
+          stdio: 'pipe',
+        },
+      );
       const text = readFileSync(out, 'utf8');
       expect(text.endsWith('\n')).toBe(true);
       expect(JSON.parse(text)).toEqual(transformSkiAreas(fixture));
@@ -529,7 +626,10 @@ describe('scripts/update-resorts.mjs', () => {
   it('writes English names, originalName, region and prints coverage and size, offline with --no-wikidata', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'ski-areas-'));
     try {
-      const place = (code, region) => ({ iso3166_1Alpha2: code, localized: { en: { country: code, locality: null, region } } });
+      const place = (code, region) => ({
+        iso3166_1Alpha2: code,
+        localized: { en: { country: code, locality: null, region } },
+      });
       const feature = (id, name, places, extra = {}) => ({
         type: 'Feature',
         properties: { id, name, status: 'operating', activities: ['downhill'], places, ...extra },
@@ -554,10 +654,32 @@ describe('scripts/update-resorts.mjs', () => {
       writeFileSync(cache, cacheText);
       writeFileSync(out, '[]\n');
       const run = () =>
-        spawnSync(process.execPath, [SCRIPT_PATH, '--input', input, '--output', out, '--profiles-output', profilesOut, '--no-wikidata', '--wikidata-cache', cache], {
-          encoding: 'utf8',
-          env: { ...process.env, NODE_USE_ENV_PROXY: '', HTTPS_PROXY: '', https_proxy: '', HTTP_PROXY: '', http_proxy: '' },
-        });
+        spawnSync(
+          process.execPath,
+          [
+            SCRIPT_PATH,
+            '--input',
+            input,
+            '--output',
+            out,
+            '--profiles-output',
+            profilesOut,
+            '--no-wikidata',
+            '--wikidata-cache',
+            cache,
+          ],
+          {
+            encoding: 'utf8',
+            env: {
+              ...process.env,
+              NODE_USE_ENV_PROXY: '',
+              HTTPS_PROXY: '',
+              https_proxy: '',
+              HTTP_PROXY: '',
+              http_proxy: '',
+            },
+          },
+        );
       const res = run();
       expect(res.stderr).toBe('');
       expect(res.status).toBe(0);
@@ -575,7 +697,9 @@ describe('scripts/update-resorts.mjs', () => {
       expect(profiles['e-at']).toEqual({ region: 'Tyrol' });
       expect(res.stdout).toMatch(/Wrote 5 ski areas \(\d+ bytes, \+\d+ vs previous\)/);
       expect(res.stdout).toMatch(/Wrote 5 ski-area profiles \(\d+ bytes, no previous file\)/);
-      expect(res.stdout).toMatch(/Names: 5 areas, 3 shown in English\/Latin with the original kept, 1 kept in the original script/);
+      expect(res.stdout).toMatch(
+        /Names: 5 areas, 3 shown in English\/Latin with the original kept, 1 kept in the original script/,
+      );
       expect(res.stdout).toMatch(/Kept non-Latin by country: JP 1/);
       expect(res.stdout).toMatch(/Wikidata: 2 ids needed, 1 labels found \(0 fetched now\)/);
       expect(readFileSync(cache, 'utf8')).toBe(cacheText);
@@ -593,7 +717,18 @@ describe('scripts/update-resorts.mjs', () => {
       const cache = join(tmp, 'labels.json');
       const res = spawnSync(
         process.execPath,
-        [SCRIPT_PATH, '--input', FIXTURE_PATH, '--output', join(tmp, 'o.json'), '--profiles-output', join(tmp, 'p.json'), '--no-wikidata', '--wikidata-cache', cache],
+        [
+          SCRIPT_PATH,
+          '--input',
+          FIXTURE_PATH,
+          '--output',
+          join(tmp, 'o.json'),
+          '--profiles-output',
+          join(tmp, 'p.json'),
+          '--no-wikidata',
+          '--wikidata-cache',
+          cache,
+        ],
         { encoding: 'utf8' },
       );
       expect(res.status).toBe(0);
@@ -607,7 +742,16 @@ describe('scripts/update-resorts.mjs', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'ski-areas-'));
     try {
       const difficulties = ['novice', 'easy', 'intermediate', 'advanced', 'expert', 'freeride', 'extreme', 'other'];
-      const liftTypes = ['chair_lift', 'gondola', 'cable_car', 't-bar', 'platter', 'rope_tow', 'magic_carpet', 'funicular'];
+      const liftTypes = [
+        'chair_lift',
+        'gondola',
+        'cable_car',
+        't-bar',
+        'platter',
+        'rope_tow',
+        'magic_carpet',
+        'funicular',
+      ];
       const features = Array.from({ length: 4000 }, (_, i) => ({
         type: 'Feature',
         properties: {
@@ -619,7 +763,9 @@ describe('scripts/update-resorts.mjs', () => {
             lifts: { byType: Object.fromEntries(liftTypes.map((t) => [t, { count: 12 }])) },
             runs: {
               byActivity: {
-                downhill: { byDifficulty: Object.fromEntries(difficulties.map((d) => [d, { count: 12, lengthInKm: 12.34 }])) },
+                downhill: {
+                  byDifficulty: Object.fromEntries(difficulties.map((d) => [d, { count: 12, lengthInKm: 12.34 }])),
+                },
               },
             },
           },
@@ -630,9 +776,24 @@ describe('scripts/update-resorts.mjs', () => {
       writeFileSync(input, JSON.stringify({ type: 'FeatureCollection', features }));
       const out = join(tmp, 'out.json');
       const profilesOut = join(tmp, 'profiles.json');
-      const res = spawnSync(process.execPath, [SCRIPT_PATH, '--input', input, '--output', out, '--profiles-output', profilesOut, '--no-wikidata', '--wikidata-cache', join(tmp, 'labels.json')], {
-        encoding: 'utf8',
-      });
+      const res = spawnSync(
+        process.execPath,
+        [
+          SCRIPT_PATH,
+          '--input',
+          input,
+          '--output',
+          out,
+          '--profiles-output',
+          profilesOut,
+          '--no-wikidata',
+          '--wikidata-cache',
+          join(tmp, 'labels.json'),
+        ],
+        {
+          encoding: 'utf8',
+        },
+      );
       expect(res.status).toBe(1);
       expect(res.stderr).toMatch(/skiAreaProfiles\.json is \d+ bytes, over the 1\.2 MB budget/);
       expect(() => statSync(profilesOut)).toThrow();

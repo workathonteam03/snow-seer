@@ -80,7 +80,12 @@ describe('sameNamePlaces', () => {
   it('keeps only exact-name matches when there are any', () => {
     const places = [place(1, 'Vail', 0, 0), place(2, 'Vailoa', 0, 0), place(3, 'Vailly', 0, 0), place(4, 'Vail', 1, 1)];
     expect(ids(sameNamePlaces(places, 'vail'))).toEqual([1, 4]);
-    const anton = [place(1, 'St. Anton', 0, 0), place(2, 'St. Antoni', 0, 0), place(3, 'Saint Anton', 0, 0), place(4, 'St Anton Heliport', 0, 0)];
+    const anton = [
+      place(1, 'St. Anton', 0, 0),
+      place(2, 'St. Antoni', 0, 0),
+      place(3, 'Saint Anton', 0, 0),
+      place(4, 'St Anton Heliport', 0, 0),
+    ];
     expect(ids(sameNamePlaces(anton, 'St. Anton'))).toEqual([1, 3]);
   });
 
@@ -143,14 +148,23 @@ describe('searchOutcome', () => {
   const b = { label: 'B', lat: 3, lon: 4 };
 
   it('no place: the not-found error', () => {
-    expect(searchOutcome('xyz', [])).toEqual({ patch: { locationMatches: null, geocodeError: 'No place found for "xyz".' }, single: null });
+    expect(searchOutcome('xyz', [])).toEqual({
+      patch: { locationMatches: null, geocodeError: 'No place found for "xyz".' },
+      single: null,
+    });
   });
 
   it('one place: listed and single', () => {
-    expect(searchOutcome('a', [a])).toEqual({ patch: { locationMatches: { query: 'a', places: [a] }, geocodeError: null }, single: a });
+    expect(searchOutcome('a', [a])).toEqual({
+      patch: { locationMatches: { query: 'a', places: [a] }, geocodeError: null },
+      single: a,
+    });
   });
 
   it('two places: listed, nothing single', () => {
-    expect(searchOutcome('a', [a, b])).toEqual({ patch: { locationMatches: { query: 'a', places: [a, b] }, geocodeError: null }, single: null });
+    expect(searchOutcome('a', [a, b])).toEqual({
+      patch: { locationMatches: { query: 'a', places: [a, b] }, geocodeError: null },
+      single: null,
+    });
   });
 });

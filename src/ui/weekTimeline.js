@@ -25,9 +25,24 @@ function trend(week) {
   const label = week.map((d) => `${formatDayLabel(d.date)} ${isNum(d.score) ? d.score : 'no data'}`).join(', ');
   return svgEl(
     'svg',
-    { viewBox: '0 0 700 60', role: 'img', 'aria-label': `Match Score trend: ${label}`, 'data-testid': 'score-trend', class: 'h-14 w-full', preserveAspectRatio: 'none' },
+    {
+      viewBox: '0 0 700 60',
+      role: 'img',
+      'aria-label': `Match Score trend: ${label}`,
+      'data-testid': 'score-trend',
+      class: 'h-14 w-full',
+      preserveAspectRatio: 'none',
+    },
     ...runs.map((points) =>
-      svgEl('polyline', { points: points.join(' '), fill: 'none', stroke: PALETTE['navy-700'], 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }),
+      svgEl('polyline', {
+        points: points.join(' '),
+        fill: 'none',
+        stroke: PALETTE['navy-700'],
+        'stroke-width': 3,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+        'vector-effect': 'non-scaling-stroke',
+      }),
     ),
   );
 }
@@ -59,7 +74,11 @@ export function renderWeekTimeline(container, state, handlers = {}) {
           dataset: { date: d.date },
           'aria-pressed': selected ? 'true' : 'false',
           className: `flex h-full w-32 flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-center text-navy-900 ring-1 hover:bg-ice-50 ${
-            selected ? 'bg-ice-100 ring-2 ring-navy-800' : golden ? 'bg-white ring-2 ring-amber-400' : 'bg-white ring-ice-200'
+            selected
+              ? 'bg-ice-100 ring-2 ring-navy-800'
+              : golden
+                ? 'bg-white ring-2 ring-amber-400'
+                : 'bg-white ring-ice-200'
           }`,
           onClick: () => handlers.onDate?.(d.date),
         },
@@ -68,7 +87,15 @@ export function renderWeekTimeline(container, state, handlers = {}) {
         h('span', { className: 'text-sm font-bold tabular-nums' }, isNum(d.score) ? `${d.score}/100` : '—'),
         d.powderAlarm ? powderBadge({ size: 'sm' }) : null,
         golden
-          ? h('span', { 'data-testid': 'golden-day', className: 'rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold tracking-wide text-amber-900 ring-1 ring-amber-300' }, `GOLDEN SKI DAY ${TROPHY}`)
+          ? h(
+              'span',
+              {
+                'data-testid': 'golden-day',
+                className:
+                  'rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold tracking-wide text-amber-900 ring-1 ring-amber-300',
+              },
+              `GOLDEN SKI DAY ${TROPHY}`,
+            )
           : null,
       ),
     );

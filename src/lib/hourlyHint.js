@@ -43,7 +43,8 @@ function classify(known) {
 
 function windText(kind, finding, badFrom, p) {
   const peak = Math.max(...badFrom.map((k) => k.value));
-  const limit = peak > p.noGoWind ? `above the ${p.noGoWind} km/h ${p.label} limit` : `${p.label} limit ${p.cautionWind}`;
+  const limit =
+    peak > p.noGoWind ? `above the ${p.noGoWind} km/h ${p.label} limit` : `${p.label} limit ${p.cautionWind}`;
   const up = Math.round(peak);
   if (kind === 'onset') return `Wind picks up after ${hh(finding.after)} (up to ${up} km/h; ${limit}).`;
   if (kind === 'clears') return `Wind eases by ${hh(finding.hour)}.`;
@@ -74,9 +75,14 @@ function temperatureText(kind, finding, known, p) {
   else sample = known[0];
   const warm = sample.value > p.idealMaxTemp;
   if (kind === 'onset') {
-    return warm ? `Warms above ${p.idealMaxTemp} °C after ${hh(finding.after)} - softer snow later.` : `Turns colder than ${p.noGoCold} °C after ${hh(finding.after)}.`;
+    return warm
+      ? `Warms above ${p.idealMaxTemp} °C after ${hh(finding.after)} - softer snow later.`
+      : `Turns colder than ${p.noGoCold} °C after ${hh(finding.after)}.`;
   }
-  if (kind === 'clears') return warm ? `Cools below ${p.idealMaxTemp} °C by ${hh(finding.hour)}.` : `Colder than ${p.noGoCold} °C until ${hh(finding.hour)}.`;
+  if (kind === 'clears')
+    return warm
+      ? `Cools below ${p.idealMaxTemp} °C by ${hh(finding.hour)}.`
+      : `Colder than ${p.noGoCold} °C until ${hh(finding.hour)}.`;
   return warm ? `Above ${p.idealMaxTemp} °C all day.` : `Colder than ${p.noGoCold} °C all day.`;
 }
 
@@ -107,5 +113,10 @@ export function deriveHourlyHint(hours, level = DEFAULT_LEVEL) {
     else text = temperatureText(kind, finding, known, p);
     return { factor, kind, hour, text };
   }
-  return { factor: null, kind: 'calm', hour: null, text: `Steady conditions from ${hh(CHART_HOURS.from)} to ${hh(CHART_HOURS.to)}.` };
+  return {
+    factor: null,
+    kind: 'calm',
+    hour: null,
+    text: `Steady conditions from ${hh(CHART_HOURS.from)} to ${hh(CHART_HOURS.to)}.`,
+  };
 }

@@ -10,7 +10,10 @@ const has = (id) => notices().some((n) => n.id === id);
 beforeEach(() => {
   vi.useFakeTimers();
   store = createStore({ notices: [] });
-  center = createNoticeCenter({ getNotices: () => store.getState().notices, setNotices: (n) => store.setState({ notices: n }) });
+  center = createNoticeCenter({
+    getNotices: () => store.getState().notices,
+    setNotices: (n) => store.setState({ notices: n }),
+  });
 });
 afterEach(() => {
   center.dispose();

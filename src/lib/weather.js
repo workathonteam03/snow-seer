@@ -30,7 +30,10 @@ const round1 = (n) => (n === null ? null : Math.round(n * 10) / 10);
  * same as omitting the parameter.
  */
 export function buildForecastUrl(points, { days = FORECAST_DAYS, pastDays = PAST_DAYS, elevations } = {}) {
-  if (elevations !== undefined && !(Array.isArray(elevations) && elevations.length === points.length && elevations.every(Number.isFinite))) {
+  if (
+    elevations !== undefined &&
+    !(Array.isArray(elevations) && elevations.length === points.length && elevations.every(Number.isFinite))
+  ) {
     throw new TypeError('elevations must be finite metres aligned with points');
   }
   const params = new URLSearchParams({
@@ -52,7 +55,10 @@ export function buildForecastUrl(points, { days = FORECAST_DAYS, pastDays = PAST
  */
 export function forecastElevationOf(resort, forecast) {
   if (!forecast || !Number.isFinite(forecast.elevation)) return null;
-  return { m: Math.round(forecast.elevation), basis: Number.isFinite(resort?.elevationM) ? 'mid-mountain' : 'location' };
+  return {
+    m: Math.round(forecast.elevation),
+    basis: Number.isFinite(resort?.elevationM) ? 'mid-mountain' : 'location',
+  };
 }
 
 /** Open-Meteo returns an object for one location and an array for several; always return an array. A forecast without hourly samples is an invalid response. */
@@ -206,5 +212,8 @@ export function summarizeWeek(forecast, { pastDays = PAST_DAYS } = {}) {
     const d = typeof t === 'string' ? t.slice(0, 10) : null;
     if (d && !dates.includes(d)) dates.push(d);
   }
-  return dates.slice(pastDays).map((d) => summarizeDay(forecast, d)).filter(Boolean);
+  return dates
+    .slice(pastDays)
+    .map((d) => summarizeDay(forecast, d))
+    .filter(Boolean);
 }

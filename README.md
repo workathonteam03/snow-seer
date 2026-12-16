@@ -29,6 +29,8 @@ npm install
 npm run dev              # http://localhost:5173
 PORT=3000 npm run dev    # any port; when PORT is set, a busy port fails instead of moving
 npm test                 # unit tests (Vitest)
+npm run lint             # ESLint and Prettier check; fails on any finding
+npm run format           # rewrite the JS with Prettier
 npm run build            # production build in dist/
 npm run preview          # serve dist/
 npm run update-resorts   # refresh the OpenSkiMap resort dataset and resort profiles

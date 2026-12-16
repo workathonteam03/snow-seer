@@ -19,7 +19,11 @@ function stat(iconName, label, value) {
 }
 
 function message(...children) {
-  return h('li', { className: 'rounded-3xl bg-white p-6 text-sm text-slate-600 shadow-sm ring-1 ring-ice-200' }, ...children);
+  return h(
+    'li',
+    { className: 'rounded-3xl bg-white p-6 text-sm text-slate-600 shadow-sm ring-1 ring-ice-200' },
+    ...children,
+  );
 }
 
 /**
@@ -30,7 +34,9 @@ export function renderResortCards(container, state, handlers) {
   const { rows, loading, compareIds, selectedResortId } = state;
 
   if (loading.resorts && rows.length === 0) {
-    container.replaceChildren(message(h('span', { className: 'spinner mr-2', 'aria-hidden': 'true' }), 'Finding ski resorts nearby…'));
+    container.replaceChildren(
+      message(h('span', { className: 'spinner mr-2', 'aria-hidden': 'true' }), 'Finding ski resorts nearby…'),
+    );
     return;
   }
   if (rows.length === 0) {
@@ -63,7 +69,11 @@ export function renderResortCards(container, state, handlers) {
             mountainScene({ variant: 'thumb', seed: resort.id }),
             h(
               'span',
-              { 'aria-label': `Rank ${i + 1}`, className: 'absolute left-1.5 top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-white px-1.5 text-xs font-bold text-navy-900 shadow' },
+              {
+                'aria-label': `Rank ${i + 1}`,
+                className:
+                  'absolute left-1.5 top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-white px-1.5 text-xs font-bold text-navy-900 shadow',
+              },
               String(i + 1),
             ),
           ),
@@ -79,14 +89,23 @@ export function renderResortCards(container, state, handlers) {
                 h(
                   'div',
                   { className: 'flex flex-wrap items-center gap-2' },
-                  h('a', { href: handlers.resortHref(resort.id), className: 'text-left text-base font-semibold text-navy-900 hover:underline' }, resort.name),
+                  h(
+                    'a',
+                    {
+                      href: handlers.resortHref(resort.id),
+                      className: 'text-left text-base font-semibold text-navy-900 hover:underline',
+                    },
+                    resort.name,
+                  ),
                   openSkiMapLink(resort),
                   !loading.weather && powderAlarm ? powderBadge({ size: 'sm' }) : null,
                 ),
                 resort.originalName ? h('p', { className: 'text-xs text-slate-600' }, resort.originalName) : null,
                 h('p', { className: 'text-xs text-slate-600' }, fmtDistance(resort.distanceKm)),
               ),
-              loading.weather ? h('span', { className: 'spinner', 'aria-label': 'Loading weather' }) : scoreRing(score, decision.status, { size: 'sm' }),
+              loading.weather
+                ? h('span', { className: 'spinner', 'aria-label': 'Loading weather' })
+                : scoreRing(score, decision.status, { size: 'sm' }),
             ),
             h(
               'div',
@@ -107,14 +126,20 @@ export function renderResortCards(container, state, handlers) {
           goldenDay
             ? h(
                 'span',
-                { className: 'inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-800 ring-1 ring-indigo-200' },
+                {
+                  className:
+                    'inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-800 ring-1 ring-indigo-200',
+                },
                 icon('star', { className: 'h-3.5 w-3.5' }),
                 `Golden ski day ${formatDayLabel(goldenDay.date)}`,
               )
             : h('span', { className: 'text-xs text-slate-600' }, 'Golden ski day: —'),
           h(
             'label',
-            { className: 'inline-flex cursor-pointer items-center gap-2 rounded-full px-2 py-1 text-xs font-medium text-navy-900 hover:bg-ice-50' },
+            {
+              className:
+                'inline-flex cursor-pointer items-center gap-2 rounded-full px-2 py-1 text-xs font-medium text-navy-900 hover:bg-ice-50',
+            },
             h('input', {
               type: 'checkbox',
               className: 'h-4 w-4 accent-navy-800',

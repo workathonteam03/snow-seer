@@ -51,7 +51,14 @@ function factsLine(resort) {
     openSkiMapLink(resort, { variant: 'text' }),
   ].filter(Boolean);
   if (items.length === 0) return null;
-  return h('p', { 'data-testid': 'resort-facts', className: 'mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/90' }, ...items);
+  return h(
+    'p',
+    {
+      'data-testid': 'resort-facts',
+      className: 'mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/90',
+    },
+    ...items,
+  );
 }
 
 function details(row, state) {
@@ -61,7 +68,10 @@ function details(row, state) {
     { id: 'decision-details', className: 'group border-t border-ice-200 px-5 py-3' },
     h(
       'summary',
-      { className: 'flex list-none items-center justify-between rounded-lg py-1 text-sm font-semibold text-navy-900 [&::-webkit-details-marker]:hidden' },
+      {
+        className:
+          'flex list-none items-center justify-between rounded-lg py-1 text-sm font-semibold text-navy-900 [&::-webkit-details-marker]:hidden',
+      },
       'Details',
       icon('chevronDown', { className: 'h-4 w-4 transition-transform group-open:rotate-180' }),
     ),
@@ -73,7 +83,12 @@ function details(row, state) {
         { className: 'space-y-1.5 text-sm text-navy-900' },
         ...decision.reasons.map((r) => {
           const [name, tone] = SEVERITY_ICON[r.severity] ?? SEVERITY_ICON.info;
-          return h('li', { className: 'flex items-start gap-2' }, h('span', { className: `mt-0.5 ${tone}` }, icon(name, { className: 'h-4 w-4' })), r.message);
+          return h(
+            'li',
+            { className: 'flex items-start gap-2' },
+            h('span', { className: `mt-0.5 ${tone}` }, icon(name, { className: 'h-4 w-4' })),
+            r.message,
+          );
         }),
       ),
       h(
@@ -88,13 +103,23 @@ function details(row, state) {
           ['Gusts', fmtValue(c?.gustKmh, 0, 'km/h')],
           ['Visibility', fmtValue(c?.visibilityM, 0, 'm')],
           ['Rain', fmtValue(c?.rainMmH, 1, 'mm/h')],
-        ].flatMap(([k, v]) => [h('dt', { className: 'text-slate-600' }, k), h('dd', { className: 'tabular-nums text-navy-900' }, v)]),
+        ].flatMap(([k, v]) => [
+          h('dt', { className: 'text-slate-600' }, k),
+          h('dd', { className: 'tabular-nums text-navy-900' }, v),
+        ]),
       ),
-      h('p', { className: 'text-xs text-slate-600' }, `${fmtDistance(resort.distanceKm)} · level ${SKIER_PROFILES[decision.level]?.label ?? decision.level} · ${formatDayLabel(state.date)}`),
+      h(
+        'p',
+        { className: 'text-xs text-slate-600' },
+        `${fmtDistance(resort.distanceKm)} · level ${SKIER_PROFILES[decision.level]?.label ?? decision.level} · ${formatDayLabel(state.date)}`,
+      ),
       goldenDay
         ? h(
             'p',
-            { className: 'inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-800 ring-1 ring-indigo-200' },
+            {
+              className:
+                'inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-800 ring-1 ring-indigo-200',
+            },
             icon('star', { className: 'h-3.5 w-3.5' }),
             `Golden ski day: ${formatDayLabel(goldenDay.date)} (Match Score ${goldenDay.score}, ${fmtValue(goldenDay.snowfallCm, 1, 'cm')} snow)`,
           )
@@ -132,7 +157,9 @@ export function renderDecisionCard(container, state, handlers = {}) {
     delete container.dataset.chartDate;
     // No location yet (null or missing): ask for one instead of pointing at an empty list.
     if (state.location == null) {
-      container.replaceChildren(emptyLocationPanel({ onFocusLocation: handlers.onFocusLocation, locating: Boolean(state.loading?.location) }));
+      container.replaceChildren(
+        emptyLocationPanel({ onFocusLocation: handlers.onFocusLocation, locating: Boolean(state.loading?.location) }),
+      );
       return;
     }
     container.replaceChildren(
@@ -160,8 +187,15 @@ export function renderDecisionCard(container, state, handlers = {}) {
     if (hour === null) delete container.dataset.chartHour;
     else container.dataset.chartHour = String(hour);
   };
-  const chart = hourlyChart(hourly, { level: state.level, hint: deriveHourlyHint(hourly, state.level), activeHour, onActiveHour });
-  const where = state.location?.label ? `${fmtDistance(resort.distanceKm)} from ${state.location.label}` : fmtDistance(resort.distanceKm);
+  const chart = hourlyChart(hourly, {
+    level: state.level,
+    hint: deriveHourlyHint(hourly, state.level),
+    activeHour,
+    onActiveHour,
+  });
+  const where = state.location?.label
+    ? `${fmtDistance(resort.distanceKm)} from ${state.location.label}`
+    : fmtDistance(resort.distanceKm);
 
   const banner = h(
     'div',
@@ -175,10 +209,21 @@ export function renderDecisionCard(container, state, handlers = {}) {
       h(
         'div',
         { className: 'w-fit max-w-full rounded-2xl bg-navy-950/75 px-3 py-2' },
-        h('h2', { id: 'decision-title', tabindex: '-1', className: 'text-2xl font-bold tracking-tight text-white' }, resort.name),
-        resort.originalName ? h('p', { 'data-testid': 'original-name', className: 'text-sm text-white/90' }, resort.originalName) : null,
+        h(
+          'h2',
+          { id: 'decision-title', tabindex: '-1', className: 'text-2xl font-bold tracking-tight text-white' },
+          resort.name,
+        ),
+        resort.originalName
+          ? h('p', { 'data-testid': 'original-name', className: 'text-sm text-white/90' }, resort.originalName)
+          : null,
         powderAlarm ? powderBadge() : null,
-        h('p', { className: 'mt-1 flex items-center gap-1.5 text-sm text-white/90' }, icon('pin', { className: 'h-4 w-4 shrink-0' }), `${where} · ${formatDayLabel(state.date)}`),
+        h(
+          'p',
+          { className: 'mt-1 flex items-center gap-1.5 text-sm text-white/90' },
+          icon('pin', { className: 'h-4 w-4 shrink-0' }),
+          `${where} · ${formatDayLabel(state.date)}`,
+        ),
         factsLine(resort),
       ),
     ),
@@ -195,7 +240,11 @@ export function renderDecisionCard(container, state, handlers = {}) {
         'div',
         { className: 'flex flex-col items-center gap-1' },
         scoreRing(score, status, { size: 'lg' }),
-        h('p', { 'data-testid': 'score-line', className: 'text-sm font-semibold tabular-nums text-slate-600' }, hasScore ? `${score} / 100` : '– · No data'),
+        h(
+          'p',
+          { 'data-testid': 'score-line', className: 'text-sm font-semibold tabular-nums text-slate-600' },
+          hasScore ? `${score} / 100` : '– · No data',
+        ),
       ),
       h(
         'div',
@@ -204,10 +253,19 @@ export function renderDecisionCard(container, state, handlers = {}) {
         tile('wind', 'Wind', fmtValue(c?.windKmh, 0, 'km/h')),
         tile('snow', 'Fresh snow', fmtValue(c?.snowfallCm, 1, 'cm')),
       ),
-      elevationText ? h('p', { 'data-testid': 'forecast-elevation', className: 'text-center text-xs text-slate-600' }, elevationText) : null,
+      elevationText
+        ? h(
+            'p',
+            { 'data-testid': 'forecast-elevation', className: 'text-center text-xs text-slate-600' },
+            elevationText,
+          )
+        : null,
       h(
         'p',
-        { 'data-testid': 'decision-summary', className: `flex items-start gap-2 rounded-2xl px-4 py-3 text-sm font-medium ring-1 ${tint}` },
+        {
+          'data-testid': 'decision-summary',
+          className: `flex items-start gap-2 rounded-2xl px-4 py-3 text-sm font-medium ring-1 ${tint}`,
+        },
         icon(tintIcon, { className: 'mt-0.5 h-4 w-4 shrink-0' }),
         summarizeDecision(decision),
       ),
@@ -216,12 +274,18 @@ export function renderDecisionCard(container, state, handlers = {}) {
         'a',
         {
           href: handlers.resortsHref,
-          className: 'flex w-full items-center justify-center gap-2 rounded-full bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800',
+          className:
+            'flex w-full items-center justify-center gap-2 rounded-full bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800',
         },
         'All resorts',
         icon('arrowRight', { className: 'h-4 w-4' }),
       ),
-      h('p', { className: 'flex items-center justify-center gap-1.5 text-xs text-slate-600' }, icon('info', { className: 'h-4 w-4' }), 'Check official lift status before leaving.'),
+      h(
+        'p',
+        { className: 'flex items-center justify-center gap-1.5 text-xs text-slate-600' },
+        icon('info', { className: 'h-4 w-4' }),
+        'Check official lift status before leaving.',
+      ),
     ),
     details(row, state),
   );

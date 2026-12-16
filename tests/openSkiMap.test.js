@@ -8,7 +8,9 @@ describe('openSkiMapUrl', () => {
     expect(openSkiMapUrl({ id: ID, source: 'openskimap', lat: 1, lon: 2 })).toBe(`https://openskimap.org/?obj=${ID}`);
   });
   it('encodes the id', () => {
-    expect(openSkiMapUrl({ id: 'a b&c/#?', source: 'openskimap' })).toBe('https://openskimap.org/?obj=a%20b%26c%2F%23%3F');
+    expect(openSkiMapUrl({ id: 'a b&c/#?', source: 'openskimap' })).toBe(
+      'https://openskimap.org/?obj=a%20b%26c%2F%23%3F',
+    );
   });
   it('uses coordinates for Overpass resorts, never obj=', () => {
     const url = openSkiMapUrl({ id: 'osm-way-123', source: 'osm', lat: 47.123456789, lon: -0.000001 });
@@ -20,7 +22,15 @@ describe('openSkiMapUrl', () => {
     expect(openSkiMapUrl({ id: ' ', source: 'openskimap', lat: 1, lon: 2 })).toBe('https://openskimap.org/#13/1/2');
   });
   it('returns null for bad input', () => {
-    for (const r of [null, undefined, {}, { lat: '1', lon: 2 }, { lat: NaN, lon: 2 }, { lat: 91, lon: 2 }, { lat: 1, lon: 181 }]) {
+    for (const r of [
+      null,
+      undefined,
+      {},
+      { lat: '1', lon: 2 },
+      { lat: NaN, lon: 2 },
+      { lat: 91, lon: 2 },
+      { lat: 1, lon: 181 },
+    ]) {
       expect(openSkiMapUrl(r)).toBeNull();
     }
   });

@@ -76,7 +76,10 @@ describe('renderStepNav', () => {
   });
 
   it.each([
-    ['no resort selected', { step: 'resorts', selectedResortId: null, rows: [{ resort: { id: 'r1', name: 'Vitosha' } }] }],
+    [
+      'no resort selected',
+      { step: 'resorts', selectedResortId: null, rows: [{ resort: { id: 'r1', name: 'Vitosha' } }] },
+    ],
     ['the resort row is unknown', { step: 'resort', selectedResortId: 'r9', rows: [] }],
   ])('keeps the label "Resort" when %s', (_n, state) => {
     renderStepNav(bar, state, HREFS);

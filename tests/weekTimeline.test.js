@@ -9,7 +9,14 @@ const LOADING = { location: false, resorts: false, weather: false, geocode: fals
 const DATES = ['2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21'];
 const STATUSES = ['GO', 'NO-GO', 'CAUTION', 'GO', 'UNKNOWN', 'CAUTION', 'GO'];
 const SCORES = [82, 40, 70, 95, null, 60, 77];
-const week = DATES.map((date, i) => ({ date, status: STATUSES[i], score: SCORES[i], snowfallCm: i === 3 ? 18 : 2, windKmh: 10, powderAlarm: i === 3 }));
+const week = DATES.map((date, i) => ({
+  date,
+  status: STATUSES[i],
+  score: SCORES[i],
+  snowfallCm: i === 3 ? 18 : 2,
+  windKmh: 10,
+  powderAlarm: i === 3,
+}));
 const row = (over = {}) => ({
   resort: { id: 'r', name: 'Nordkette', distanceKm: 5 },
   conditions: null,
@@ -21,7 +28,15 @@ const row = (over = {}) => ({
   ...over,
 });
 // A missing location now means "no location yet", so the default state carries one.
-const state = (over = {}) => ({ rows: [row()], location: { label: 'X', lat: 0, lon: 0 }, selectedResortId: 'r', date: '2026-12-15', loading: LOADING, compareIds: [], ...over });
+const state = (over = {}) => ({
+  rows: [row()],
+  location: { label: 'X', lat: 0, lon: 0 },
+  selectedResortId: 'r',
+  date: '2026-12-15',
+  loading: LOADING,
+  compareIds: [],
+  ...over,
+});
 
 describe('renderWeekTimeline', () => {
   let container;
@@ -91,7 +106,9 @@ describe('renderWeekTimeline', () => {
   it('clicking a day calls onDate with its date; aria-pressed marks state.date', () => {
     renderWeekTimeline(container, state({ date: '2026-12-17' }), handlers);
     const buttons = [...container.querySelectorAll('button[data-date]')];
-    expect(buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.date)).toEqual(['2026-12-17']);
+    expect(buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.date)).toEqual([
+      '2026-12-17',
+    ]);
     buttons[5].click();
     expect(handlers.onDate).toHaveBeenCalledWith('2026-12-20');
   });

@@ -139,7 +139,8 @@ async function selectLocation(loc, { force = false } = {}) {
   try {
     const result = await loadDashboard(loc, { signal: ticket.signal });
     if (!ticket.isCurrent()) return;
-    if (result.notice) notices.add({ ...result.notice, scope: 'load', origin: 'system', key: `load-${result.notice.kind}` });
+    if (result.notice)
+      notices.add({ ...result.notice, scope: 'load', origin: 'system', key: `load-${result.notice.kind}` });
     const state = store.getState();
     const rows = rankRows(buildRows(result.resorts, result.forecasts, state.date, state.level, result.roadForecasts));
     store.setState({
@@ -234,7 +235,10 @@ async function onLocationCommit(text) {
 
 function rebuildRows(patch) {
   const next = { ...store.getState(), ...patch };
-  store.setState({ ...patch, rows: rankRows(buildRows(next.resorts, next.forecasts, next.date, next.level, next.roadForecasts)) });
+  store.setState({
+    ...patch,
+    rows: rankRows(buildRows(next.resorts, next.forecasts, next.date, next.level, next.roadForecasts)),
+  });
 }
 
 /** Loads the offline profile of the shown resort; a newer id wins over an older answer. */
@@ -320,7 +324,8 @@ function onRoute(route, options) {
   // A search still running belongs to the screen being left.
   placeSearch.reset();
   // Never overwrite a draft the user is typing.
-  if (res.location && res.step === 'search' && els.locationInput.value === '') els.locationInput.value = res.location.label;
+  if (res.location && res.step === 'search' && els.locationInput.value === '')
+    els.locationInput.value = res.location.label;
 
   const isPage = PAGES.includes(res.step);
   pageFrom = isPage ? res.from : null;
@@ -420,7 +425,8 @@ function render(state) {
     changelog: formatRoute(toPage(current, 'changelog')),
   });
   const backHref = formatRoute(backFrom(current));
-  for (const back of Object.values(els.pageBack)) if (back.getAttribute('href') !== backHref) back.setAttribute('href', backHref);
+  for (const back of Object.values(els.pageBack))
+    if (back.getAttribute('href') !== backHref) back.setAttribute('href', backHref);
   const resortsTitle = hasSearch ? `Resorts near ${state.location.label}` : 'Resorts';
   if (els.resortsTitle.textContent !== resortsTitle) els.resortsTitle.textContent = resortsTitle;
   const status = stepStatusText(state);
@@ -444,7 +450,12 @@ initSidebar({
   onCompare: openCompare,
 });
 
-mountFooter(els.footer, { company: COMPANY, build: BUILD_INFO, year: new Date().getFullYear(), urls: ATTRIBUTION_URLS });
+mountFooter(els.footer, {
+  company: COMPANY,
+  build: BUILD_INFO,
+  year: new Date().getFullYear(),
+  urls: ATTRIBUTION_URLS,
+});
 console.info(`Snow Seer ${formatVersion(BUILD_INFO)}`);
 
 render(store.getState());

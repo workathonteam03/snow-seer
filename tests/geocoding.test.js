@@ -8,8 +8,23 @@ describe('geocodePlaces', () => {
   it('encodes the name, asks for 10 results and maps every one in order', async () => {
     const fetchImpl = answering({
       results: [
-        { id: 2867714, name: 'Munich', admin1: 'Bavaria', admin2: 'Upper Bavaria', country: 'Germany', latitude: 48.1374, longitude: 11.5755 },
-        { id: 5059071, name: 'Munich', admin1: 'North Dakota', country: 'United States', latitude: 48.67, longitude: -98.83 },
+        {
+          id: 2867714,
+          name: 'Munich',
+          admin1: 'Bavaria',
+          admin2: 'Upper Bavaria',
+          country: 'Germany',
+          latitude: 48.1374,
+          longitude: 11.5755,
+        },
+        {
+          id: 5059071,
+          name: 'Munich',
+          admin1: 'North Dakota',
+          country: 'United States',
+          latitude: 48.67,
+          longitude: -98.83,
+        },
       ],
     });
     const res = await geocodePlaces('München', { fetchImpl });
@@ -20,8 +35,26 @@ describe('geocodePlaces', () => {
     expect(url.searchParams.get('language')).toBe('en');
     expect(url.searchParams.get('format')).toBe('json');
     expect(res).toEqual([
-      { id: 2867714, name: 'Munich', label: 'Munich, Bavaria, Germany', admin1: 'Bavaria', admin2: 'Upper Bavaria', country: 'Germany', lat: 48.1374, lon: 11.5755 },
-      { id: 5059071, name: 'Munich', label: 'Munich, North Dakota, United States', admin1: 'North Dakota', admin2: null, country: 'United States', lat: 48.67, lon: -98.83 },
+      {
+        id: 2867714,
+        name: 'Munich',
+        label: 'Munich, Bavaria, Germany',
+        admin1: 'Bavaria',
+        admin2: 'Upper Bavaria',
+        country: 'Germany',
+        lat: 48.1374,
+        lon: 11.5755,
+      },
+      {
+        id: 5059071,
+        name: 'Munich',
+        label: 'Munich, North Dakota, United States',
+        admin1: 'North Dakota',
+        admin2: null,
+        country: 'United States',
+        lat: 48.67,
+        lon: -98.83,
+      },
     ]);
   });
 
@@ -32,9 +65,20 @@ describe('geocodePlaces', () => {
   });
 
   it('filters empty label parts and maps them to null', async () => {
-    const fetchImpl = answering({ results: [{ name: 'Vaduz', admin1: '', country: 'Liechtenstein', latitude: 47.14, longitude: 9.52 }] });
+    const fetchImpl = answering({
+      results: [{ name: 'Vaduz', admin1: '', country: 'Liechtenstein', latitude: 47.14, longitude: 9.52 }],
+    });
     expect(await geocodePlaces('Vaduz', { fetchImpl })).toEqual([
-      { id: null, name: 'Vaduz', label: 'Vaduz, Liechtenstein', admin1: null, admin2: null, country: 'Liechtenstein', lat: 47.14, lon: 9.52 },
+      {
+        id: null,
+        name: 'Vaduz',
+        label: 'Vaduz, Liechtenstein',
+        admin1: null,
+        admin2: null,
+        country: 'Liechtenstein',
+        lat: 47.14,
+        lon: 9.52,
+      },
     ]);
   });
 

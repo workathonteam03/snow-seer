@@ -2,7 +2,16 @@ import { describe, it, expect } from 'vitest';
 import { buildWeek, findGoldenDay } from '../src/lib/goldenDay.js';
 import { evaluateConditions } from '../src/lib/decision.js';
 
-const wd = (date, score, over = {}) => ({ date, status: 'GO', score, rawScore: score, snowfallCm: 5, windKmh: 10, powderAlarm: false, ...over });
+const wd = (date, score, over = {}) => ({
+  date,
+  status: 'GO',
+  score,
+  rawScore: score,
+  snowfallCm: 5,
+  windKmh: 10,
+  powderAlarm: false,
+  ...over,
+});
 
 describe('findGoldenDay', () => {
   it('the highest score wins', () => {
@@ -11,29 +20,47 @@ describe('findGoldenDay', () => {
   });
 
   it('a score tie goes to more snow, then less wind, then the earlier date', () => {
-    expect(findGoldenDay([wd('2026-12-15', 80, { snowfallCm: 3 }), wd('2026-12-16', 80, { snowfallCm: 8 })]).date).toBe('2026-12-16');
-    expect(findGoldenDay([wd('2026-12-15', 80, { windKmh: 20 }), wd('2026-12-16', 80, { windKmh: 5 })]).date).toBe('2026-12-16');
+    expect(findGoldenDay([wd('2026-12-15', 80, { snowfallCm: 3 }), wd('2026-12-16', 80, { snowfallCm: 8 })]).date).toBe(
+      '2026-12-16',
+    );
+    expect(findGoldenDay([wd('2026-12-15', 80, { windKmh: 20 }), wd('2026-12-16', 80, { windKmh: 5 })]).date).toBe(
+      '2026-12-16',
+    );
     expect(findGoldenDay([wd('2026-12-16', 80), wd('2026-12-15', 80)]).date).toBe('2026-12-15');
   });
 
   it('two CAUTION days capped at 74: the higher rawScore is golden', () => {
-    const week = [wd('2026-12-15', 74, { status: 'CAUTION', rawScore: 76 }), wd('2026-12-16', 74, { status: 'CAUTION', rawScore: 91 })];
+    const week = [
+      wd('2026-12-15', 74, { status: 'CAUTION', rawScore: 76 }),
+      wd('2026-12-16', 74, { status: 'CAUTION', rawScore: 91 }),
+    ];
     expect(findGoldenDay(week).date).toBe('2026-12-16');
   });
 
   it('null snow counts as −∞ and null wind as +∞', () => {
-    expect(findGoldenDay([wd('2026-12-15', 80, { snowfallCm: null }), wd('2026-12-16', 80, { snowfallCm: 0 })]).date).toBe('2026-12-16');
-    expect(findGoldenDay([wd('2026-12-15', 80, { windKmh: null }), wd('2026-12-16', 80, { windKmh: 60 })]).date).toBe('2026-12-16');
+    expect(
+      findGoldenDay([wd('2026-12-15', 80, { snowfallCm: null }), wd('2026-12-16', 80, { snowfallCm: 0 })]).date,
+    ).toBe('2026-12-16');
+    expect(findGoldenDay([wd('2026-12-15', 80, { windKmh: null }), wd('2026-12-16', 80, { windKmh: 60 })]).date).toBe(
+      '2026-12-16',
+    );
   });
 
   it('compares snow after round1', () => {
     // 2.04 and 1.96 both show as 2.0 cm: the tie falls through to wind.
-    const week = [wd('2026-12-15', 80, { snowfallCm: 2.04, windKmh: 20 }), wd('2026-12-16', 80, { snowfallCm: 1.96, windKmh: 10 })];
+    const week = [
+      wd('2026-12-15', 80, { snowfallCm: 2.04, windKmh: 20 }),
+      wd('2026-12-16', 80, { snowfallCm: 1.96, windKmh: 10 }),
+    ];
     expect(findGoldenDay(week).date).toBe('2026-12-16');
   });
 
   it('NO-GO and UNKNOWN days are ineligible; all ineligible → null', () => {
-    const week = [wd('2026-12-15', 44, { status: 'NO-GO' }), wd('2026-12-16', 20, { status: 'CAUTION' }), wd('2026-12-17', null, { status: 'UNKNOWN' })];
+    const week = [
+      wd('2026-12-15', 44, { status: 'NO-GO' }),
+      wd('2026-12-16', 20, { status: 'CAUTION' }),
+      wd('2026-12-17', null, { status: 'UNKNOWN' }),
+    ];
     expect(findGoldenDay(week).date).toBe('2026-12-16');
     expect(findGoldenDay([week[0], week[2]])).toBeNull();
   });
@@ -63,7 +90,15 @@ describe('buildWeek', () => {
       expect(week.map((d) => d.date)).toEqual(['2026-12-15', '2026-12-16']);
       week.forEach((w, i) => {
         const d = evaluateConditions(days[i], level);
-        expect(w).toEqual({ date: days[i].date, status: d.status, score: d.score, rawScore: d.rawScore, snowfallCm: days[i].snowfallCm, windKmh: days[i].windKmh, powderAlarm: i === 0 });
+        expect(w).toEqual({
+          date: days[i].date,
+          status: d.status,
+          score: d.score,
+          rawScore: d.rawScore,
+          snowfallCm: days[i].snowfallCm,
+          windKmh: days[i].windKmh,
+          powderAlarm: i === 0,
+        });
       });
     }
     expect(buildWeek(days, 'powder')[1].status).toBe('NO-GO');

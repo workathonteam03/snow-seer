@@ -22,7 +22,12 @@ function miniCard(r) {
     h(
       'div',
       { className: 'flex items-center justify-between gap-2 p-3' },
-      h('div', { className: 'min-w-0 space-y-1' }, h('p', { className: 'truncate font-semibold text-navy-900' }, r.resort.name), statusBadge(r.decision.status)),
+      h(
+        'div',
+        { className: 'min-w-0 space-y-1' },
+        h('p', { className: 'truncate font-semibold text-navy-900' }, r.resort.name),
+        statusBadge(r.decision.status),
+      ),
       scoreRing(r.score, r.decision.status, { size: 'sm' }),
     ),
   );
@@ -40,7 +45,11 @@ export function openCompareModal(root, rows, { date, returnFocusTo }) {
     ['Country', (r) => resortFacts(r.resort).country?.name ?? '—', (r) => resortFacts(r.resort).country !== undefined],
     ['Lifts', (r) => String(resortFacts(r.resort).lifts ?? '—'), (r) => resortFacts(r.resort).lifts !== undefined],
     ['Runs', (r) => String(resortFacts(r.resort).runs ?? '—'), (r) => resortFacts(r.resort).runs !== undefined],
-    ['Forecast elevation', (r) => (r.forecastElevation ? fmtMetres(r.forecastElevation.m) : '—'), (r) => r.forecastElevation != null],
+    [
+      'Forecast elevation',
+      (r) => (r.forecastElevation ? fmtMetres(r.forecastElevation.m) : '—'),
+      (r) => r.forecastElevation != null,
+    ],
     ['Temperature', (r) => fmtValue(r.conditions?.temperatureC, 1, '°C')],
     ['Snow 24 h', (r) => fmtValue(r.conditions?.snowfallCm, 1, 'cm')],
     ['Snow depth', (r) => fmtValue(r.conditions?.snowDepthCm, 0, 'cm')],
@@ -63,12 +72,24 @@ export function openCompareModal(root, rows, { date, returnFocusTo }) {
     h(
       'thead',
       {},
-      h('tr', {}, h('th', { className: 'w-1/3 py-2 text-left text-slate-600', scope: 'col' }, ''), ...rows.map((r) => h('th', { className: 'py-2 text-left font-semibold', scope: 'col' }, r.resort.name))),
+      h(
+        'tr',
+        {},
+        h('th', { className: 'w-1/3 py-2 text-left text-slate-600', scope: 'col' }, ''),
+        ...rows.map((r) => h('th', { className: 'py-2 text-left font-semibold', scope: 'col' }, r.resort.name)),
+      ),
     ),
     h(
       'tbody',
       { className: 'divide-y divide-ice-100' },
-      ...lines.map(([label, get]) => h('tr', {}, h('th', { className: 'py-1.5 text-left font-normal text-slate-600', scope: 'row' }, label), ...rows.map((r) => h('td', { className: 'py-1.5 tabular-nums' }, get(r))))),
+      ...lines.map(([label, get]) =>
+        h(
+          'tr',
+          {},
+          h('th', { className: 'py-1.5 text-left font-normal text-slate-600', scope: 'row' }, label),
+          ...rows.map((r) => h('td', { className: 'py-1.5 tabular-nums' }, get(r))),
+        ),
+      ),
     ),
   );
 
@@ -84,13 +105,22 @@ export function openCompareModal(root, rows, { date, returnFocusTo }) {
     h(
       'div',
       { className: 'mb-4 flex items-center justify-between gap-2' },
-      h('h2', { id: 'compare-title', className: 'flex items-center gap-2 text-lg font-bold text-navy-900' }, icon('compare'), `Compare resorts – ${formatDayLabel(date)}`),
+      h(
+        'h2',
+        { id: 'compare-title', className: 'flex items-center gap-2 text-lg font-bold text-navy-900' },
+        icon('compare'),
+        `Compare resorts – ${formatDayLabel(date)}`,
+      ),
       closeBtn,
     ),
     h('div', { className: 'mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2' }, ...rows.map(miniCard)),
     h('div', { className: 'overflow-x-auto' }, table),
   );
-  const backdrop = h('div', { className: 'fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-2 sm:p-4' }, dialog);
+  const backdrop = h(
+    'div',
+    { className: 'fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-2 sm:p-4' },
+    dialog,
+  );
 
   const onKey = (e) => {
     if (e.key === 'Escape') closeCompareModal();

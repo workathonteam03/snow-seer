@@ -14,7 +14,12 @@ const STATUS_CLASSES = {
 const STATUS_ICON = { GO: 'checkCircle', CAUTION: 'alertTriangle', 'NO-GO': 'xCircle', UNKNOWN: 'info' };
 
 /** Tailwind text colour per status (-800 shades, AA on white and on the -50/-100 tints). */
-export const STATUS_TEXT = { GO: 'text-green-800', CAUTION: 'text-amber-800', 'NO-GO': 'text-red-800', UNKNOWN: 'text-slate-700' };
+export const STATUS_TEXT = {
+  GO: 'text-green-800',
+  CAUTION: 'text-amber-800',
+  'NO-GO': 'text-red-800',
+  UNKNOWN: 'text-slate-700',
+};
 
 const known = (status) => (status in STATUS_CLASSES ? status : 'UNKNOWN');
 
@@ -23,7 +28,9 @@ export function statusBadge(status) {
   const s = known(status);
   return h(
     'span',
-    { className: `inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${STATUS_CLASSES[s]}` },
+    {
+      className: `inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${STATUS_CLASSES[s]}`,
+    },
     icon(STATUS_ICON[s], { className: 'h-3.5 w-3.5' }),
     statusLabel(status),
   );
@@ -51,7 +58,12 @@ export function scoreRing(score, status, { size = 'lg' } = {}) {
 
   const svg = svgEl(
     'svg',
-    { viewBox: `0 0 ${cfg.box} ${cfg.box}`, class: 'absolute inset-0 h-full w-full -rotate-90', 'aria-hidden': 'true', focusable: 'false' },
+    {
+      viewBox: `0 0 ${cfg.box} ${cfg.box}`,
+      class: 'absolute inset-0 h-full w-full -rotate-90',
+      'aria-hidden': 'true',
+      focusable: 'false',
+    },
     svgEl('circle', { cx: c, cy: c, r, fill: 'none', stroke: PALETTE['ice-200'], 'stroke-width': cfg.stroke }),
     svgEl('circle', {
       cx: c,

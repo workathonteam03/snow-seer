@@ -87,7 +87,10 @@ function pine(x, base, size, fill) {
     const half = size * (0.22 + i * 0.07);
     return `M${r1(x)} ${r1(top)} L${r1(x + half)} ${r1(top + size * 0.42)} L${r1(x - half)} ${r1(top + size * 0.42)} Z`;
   });
-  return svgEl('path', { d: `${tiers.join(' ')} M${r1(x - size * 0.04)} ${r1(base - size * 0.02)} h${r1(size * 0.08)} v${r1(size * 0.12)} h${r1(-size * 0.08)} Z`, fill });
+  return svgEl('path', {
+    d: `${tiers.join(' ')} M${r1(x - size * 0.04)} ${r1(base - size * 0.02)} h${r1(size * 0.08)} v${r1(size * 0.12)} h${r1(-size * 0.08)} Z`,
+    fill,
+  });
 }
 
 /** Mountain scene for the hero, the decision banner or a list thumb. */
@@ -136,7 +139,12 @@ export function mountainScene({ variant = 'banner', seed = '' } = {}) {
   });
 
   // Snowy foreground.
-  svg.append(svgEl('path', { d: `M0 ${r1(h * 0.93)} Q${r1(w * 0.3)} ${r1(h * 0.88)} ${r1(w * 0.55)} ${r1(h * 0.92)} T${w} ${r1(h * 0.9)} V${h} H0 Z`, fill: PALETTE.snow }));
+  svg.append(
+    svgEl('path', {
+      d: `M0 ${r1(h * 0.93)} Q${r1(w * 0.3)} ${r1(h * 0.88)} ${r1(w * 0.55)} ${r1(h * 0.92)} T${w} ${r1(h * 0.9)} V${h} H0 Z`,
+      fill: PALETTE.snow,
+    }),
+  );
 
   for (let i = 0; i < v.pines; i++) {
     const x = (w / v.pines) * (i + 0.5) + (rand() - 0.5) * (w / v.pines) * 0.6;
@@ -145,7 +153,15 @@ export function mountainScene({ variant = 'banner', seed = '' } = {}) {
   }
 
   for (let i = 0; i < v.dots; i++) {
-    svg.append(svgEl('circle', { cx: r1(rand() * w), cy: r1(rand() * h * 0.85), r: r1(0.8 + rand() * 1.6), fill: PALETTE.white, 'fill-opacity': r1(0.35 + rand() * 0.5) }));
+    svg.append(
+      svgEl('circle', {
+        cx: r1(rand() * w),
+        cy: r1(rand() * h * 0.85),
+        r: r1(0.8 + rand() * 1.6),
+        fill: PALETTE.white,
+        'fill-opacity': r1(0.35 + rand() * 0.5),
+      }),
+    );
   }
   return svg;
 }

@@ -66,7 +66,14 @@ export function matchScore(conditions, p) {
  */
 export function matchFactors(conditions, p) {
   if (!conditions) return null;
-  const { temperatureC: t, feelsLikeC: feels, windKmh: wind, visibilityM: vis, rainMmH: rain, gustKmh: gust } = conditions;
+  const {
+    temperatureC: t,
+    feelsLikeC: feels,
+    windKmh: wind,
+    visibilityM: vis,
+    rainMmH: rain,
+    gustKmh: gust,
+  } = conditions;
   const w = p.match.weights;
   const part = (key, factor, known = true) => ({ key, weight: w[key], factor: clamp01(factor), known });
   const optional = (key, value, factor) => (isNum(value) ? part(key, factor(value)) : part(key, NEUTRAL, false));

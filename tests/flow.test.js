@@ -304,12 +304,12 @@ describe('stepStatusText', () => {
   });
 
   it('counts the loaded resorts by status', () => {
-    expect(stepStatusText(state({ step: 'resorts', rows: twelve() }))).toBe('12 resorts near Munich: 4 GO, 5 CAUTION, 3 NO-GO.');
+    expect(stepStatusText(state({ step: 'resorts', rows: twelve() }))).toBe('12 resorts near Munich: 4 GO, 5 MAYBE, 3 NO-GO.');
   });
 
   it('adds the resorts without data only when there are any', () => {
     const rows = [...twelve(), row('u1', 'U1', 'UNKNOWN'), row('u2', 'U2', 'UNKNOWN')];
-    expect(stepStatusText(state({ step: 'resorts', rows }))).toBe('14 resorts near Munich: 4 GO, 5 CAUTION, 3 NO-GO, 2 without data.');
+    expect(stepStatusText(state({ step: 'resorts', rows }))).toBe('14 resorts near Munich: 4 GO, 5 MAYBE, 3 NO-GO, 2 without data.');
   });
 
   it('announces the selected resort', () => {

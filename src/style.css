@@ -75,6 +75,10 @@
   color: var(--color-navy-700);
   text-decoration: underline;
 }
+.prose-lite a:not([href]) {
+  color: inherit;
+  text-decoration: none;
+}
 .prose-lite code {
   font-family: ui-monospace, monospace;
   font-size: 0.85em;

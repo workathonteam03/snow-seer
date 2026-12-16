@@ -24,13 +24,14 @@ describe('buildMockExplanation', () => {
   it('contains the status, the resort, every reason message and the snow depth', () => {
     const inp = input();
     const md = buildMockExplanation(inp);
-    expect(md).toMatch(/^### 🟡 CAUTION – Nordkette \(Thu 17 Dec\)/);
+    expect(md).toMatch(/^### 🟡 MAYBE – Nordkette \(Thu 17 Dec\)/);
     for (const r of inp.decision.reasons) expect(md).toContain(r.message);
-    expect(md).toContain('**Why this is a CAUTION:**');
+    expect(md).toContain('**Why this is a MAYBE:**');
     expect(md).toContain('workable for your Intermediate level');
     expect(md).toContain('No road-safety data – check road reports for your route.');
     expect(md).toContain('**Snow:**');
     expect(md).toContain('**Conditions:**');
+    expect(md).not.toMatch(/wind up to|visibility down to|rain up to/);
     expect(md).toContain('92');
     expect(md).toContain('Intermediate');
   });
@@ -59,7 +60,7 @@ describe('buildMockExplanation', () => {
   });
 
   it('a score-only NO-GO says not worth the trip; the NO-GO tip points to the golden ski day', () => {
-    const inp = input({ conditions: { temperatureC: -2, snowfallCm: 0, windKmh: 30, visibilityM: 10000 }, level: 'powder' });
+    const inp = input({ conditions: { temperatureC: 3, snowfallCm: 0, windKmh: 55, visibilityM: 3000 }, level: 'powder' });
     const md = buildMockExplanation(inp);
     expect(md).toContain('**Why this is a NO-GO:**');
     expect(md).toContain(`Match Score ${inp.decision.score}/100 – not worth the trip for your Powder Chaser level`);

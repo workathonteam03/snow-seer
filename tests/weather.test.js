@@ -25,15 +25,23 @@ describe('buildForecastUrl', () => {
     expect(`${url.origin}${url.pathname}`).toBe('https://api.open-meteo.com/v1/forecast');
   });
 
-  it('requests all 8 hourly variables, timezone=auto, 7 days, km/h', () => {
+  it('requests the 10 hourly variables in order, timezone=auto, 7 days, 2 past days, km/h', () => {
     const hourly = url.searchParams.get('hourly').split(',');
-    expect(hourly).toHaveLength(8);
-    for (const v of ['temperature_2m', 'snowfall', 'precipitation', 'rain', 'wind_speed_10m', 'visibility', 'snow_depth', 'weather_code']) {
+    expect(hourly).toHaveLength(10);
+    expect(url.searchParams.get('hourly').endsWith('weather_code,apparent_temperature,wind_gusts_10m')).toBe(true);
+    for (const v of ['temperature_2m', 'snowfall', 'precipitation', 'rain', 'wind_speed_10m', 'visibility', 'snow_depth']) {
       expect(hourly).toContain(v);
     }
     expect(url.searchParams.get('timezone')).toBe('auto');
     expect(url.searchParams.get('forecast_days')).toBe('7');
+    expect(url.searchParams.get('past_days')).toBe('2');
     expect(url.searchParams.get('wind_speed_unit')).toBe('kmh');
+  });
+
+  it('honours pastDays: 0 and uses one URL for several points', () => {
+    const u = new URL(buildForecastUrl([{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }], { pastDays: 0 }));
+    expect(u.searchParams.get('past_days')).toBe('0');
+    expect(u.searchParams.get('latitude')).toBe('1,3');
   });
 
   it('comma-joins coordinates rounded to 4 decimals', () => {
@@ -65,23 +73,126 @@ describe('normalizeForecastResponse', () => {
     expect(() => normalizeForecastResponse({ hourly: {} }, 1)).toThrow(WeatherParseError);
     expect(() => normalizeForecastResponse(null, 1)).toThrow(WeatherParseError);
   });
+
+  it('throws WeatherParseError when a forecast has no hourly samples', () => {
+    const empty = { hourly: { time: [] } };
+    expect(() => normalizeForecastResponse(empty, 1)).toThrow(WeatherParseError);
+    expect(() => normalizeForecastResponse(Array.from({ length: 12 }, () => empty), 12)).toThrow(WeatherParseError);
+  });
+
+  it('throws WeatherParseError when one forecast of a batch is empty', () => {
+    expect(() => normalizeForecastResponse([fixture, { hourly: { time: [] } }], 2)).toThrow(WeatherParseError);
+  });
 });
+
+const synthDay = (date, hours, fields) => ({
+  hourly: {
+    time: hours.map((h) => `${date}T${String(h).padStart(2, '0')}:00`),
+    ...fields,
+  },
+});
+const SKI = [9, 10, 11, 12, 13, 14, 15, 16];
 
 describe('summarizeDay', () => {
   const day1 = summarizeDay(fixture, '2026-12-15');
   const day2 = summarizeDay(fixture, '2026-12-16');
 
-  it('sums snowfall over all 24 hours, including hours outside ski hours', () => {
-    expect(day1.snowfallCm).toBe(3);
+  it('sums snowfall over the 16:00-to-16:00 window (prev 17-23 + day 00-16)', () => {
+    expect(day1.snowfallCm).toBe(2.5);
+    expect(day2.snowfallCm).toBe(3.5);
   });
 
-  it('takes the ski-hours max wind, ignoring a 70 km/h spike at 03:00', () => {
-    expect(day1.windKmh).toBe(20);
+  it('keeps the old calendar-day sum as snowfallDayCm', () => {
+    expect(day1.snowfallDayCm).toBe(3);
+    expect(day2.snowfallDayCm).toBe(2);
   });
 
-  it('takes the ski-hours min visibility, max rain, sum precipitation and mean temperature', () => {
-    expect(day1.visibilityM).toBe(800);
-    expect(day1.rainMmH).toBe(0.3);
+  it('counts 16:00 of the previous day for that day, 17:00 for today', () => {
+    const times = ['2026-12-14T16:00', '2026-12-14T17:00', '2026-12-15T09:00'];
+    const f = { hourly: { time: times, snowfall: [5, 3, 0] } };
+    expect(summarizeDay(f, '2026-12-15').snowfallCm).toBe(3);
+    const g = { hourly: { time: ['2026-12-15T16:00', '2026-12-15T17:00'], snowfall: [5, 3] } };
+    expect(summarizeDay(g, '2026-12-15').snowfallCm).toBe(5);
+  });
+
+  it('freshSnowCm = w(D) + 0.5 w(D-1) + 0.25 w(D-2) on the fixture', () => {
+    // w(15)=2.5, w(14)=2.0+4.0=6.0, w(13)=0 -> 2.5+3+0
+    expect(day1.freshSnowCm).toBe(5.5);
+    // w(16)=3.5, w(15)=2.5, w(14)=6.0 -> 3.5+1.25+1.5=6.25 -> 6.3
+    expect(day2.freshSnowCm).toBe(6.3);
+  });
+
+  it('freshSnowCm on a synthetic 3-day forecast: 10, 20, 8 -> 22', () => {
+    const time = [];
+    const snowfall = [];
+    for (const d of ['2026-12-10', '2026-12-11', '2026-12-12']) {
+      for (let h = 0; h < 24; h += 1) {
+        time.push(`${d}T${String(h).padStart(2, '0')}:00`);
+        snowfall.push(0);
+      }
+    }
+    snowfall[time.indexOf('2026-12-12T10:00')] = 10;
+    snowfall[time.indexOf('2026-12-11T10:00')] = 20;
+    snowfall[time.indexOf('2026-12-10T10:00')] = 8;
+    expect(summarizeDay({ hourly: { time, snowfall } }, '2026-12-12').freshSnowCm).toBe(22);
+  });
+
+  it('freshSnowCm is null when today has no snowfall sample; a missing history date adds 0', () => {
+    const none = synthDay('2026-12-15', SKI, { snowfall: SKI.map(() => null) });
+    expect(summarizeDay(none, '2026-12-15').snowfallCm).toBeNull();
+    expect(summarizeDay(none, '2026-12-15').freshSnowCm).toBeNull();
+    const one = synthDay('2026-12-15', SKI, { snowfall: SKI.map(() => 2) });
+    const r = summarizeDay(one, '2026-12-15');
+    expect(r.snowfallCm).toBe(16);
+    expect(r.freshSnowCm).toBe(16);
+  });
+
+  it('wind and gusts take the 2nd-highest ski hour', () => {
+    const a = synthDay('2026-12-15', SKI, { wind_speed_10m: [10, 10, 10, 10, 10, 10, 10, 60], wind_gusts_10m: [20, 20, 20, 20, 20, 20, 80, 90] });
+    expect(summarizeDay(a, '2026-12-15').windKmh).toBe(10);
+    expect(summarizeDay(a, '2026-12-15').gustKmh).toBe(80);
+    const b = synthDay('2026-12-15', SKI, { wind_speed_10m: [10, 10, 10, 10, 10, 10, 55, 60] });
+    expect(summarizeDay(b, '2026-12-15').windKmh).toBe(55);
+  });
+
+  it('visibility takes the 2nd-lowest and rain the 2nd-highest ski hour', () => {
+    const f = synthDay('2026-12-15', SKI, {
+      visibility: [200, 8000, 8000, 8000, 8000, 8000, 8000, 8000],
+      rain: [5, 0, 0, 0, 0, 0, 0, 0],
+    });
+    const r = summarizeDay(f, '2026-12-15');
+    expect(r.visibilityM).toBe(8000);
+    expect(r.rainMmH).toBe(0);
+  });
+
+  it('a single ski sample is returned as is', () => {
+    const f = synthDay('2026-12-15', SKI, {
+      wind_speed_10m: [null, null, null, 42, null, null, null, null],
+      visibility: [null, null, null, null, 300, null, null, null],
+    });
+    const r = summarizeDay(f, '2026-12-15');
+    expect(r.windKmh).toBe(42);
+    expect(r.visibilityM).toBe(300);
+  });
+
+  it('feelsLikeC is the mean apparent temperature, gustKmh the 2nd-highest gust; null when absent', () => {
+    expect(day1.feelsLikeC).toBe(-7.5);
+    expect(day1.temperatureC).toBe(-4.5);
+    expect(day1.gustKmh).toBe(28.8); // winds 20,18 -> 2nd highest 18 x 1.6
+    const bare = synthDay('2026-12-15', SKI, { temperature_2m: SKI.map(() => -5) });
+    const r = summarizeDay(bare, '2026-12-15');
+    expect(r.feelsLikeC).toBeNull();
+    expect(r.gustKmh).toBeNull();
+    expect(r.temperatureC).toBe(-5);
+  });
+
+  it('takes the ski-hours 2nd-highest wind, ignoring a 70 km/h spike at 03:00', () => {
+    expect(day1.windKmh).toBe(18);
+  });
+
+  it('takes the 2nd-lowest visibility, 2nd-highest rain, sum precipitation and mean temperature', () => {
+    expect(day1.visibilityM).toBe(20000);
+    expect(day1.rainMmH).toBe(0);
     expect(day1.precipitationMm).toBe(0.8);
     expect(day1.temperatureC).toBe(-4.5);
   });
@@ -95,13 +206,9 @@ describe('summarizeDay', () => {
     expect(day2.snowDepthCm).toBeNull();
   });
 
-  it('rounds 0.6 + 0.7 + 0.7 (1.9999… as a float sum) to exactly 2, so the engine sees "not > 2"', () => {
-    // Guard on the fixture order: summed left to right these samples are NOT exactly 2.
+  it('rounds 0.6 + 0.7 + 0.7 (1.9999… as a float sum) to exactly 2 for the day sum', () => {
     expect(0.6 + 0.7 + 0.7).not.toBe(2);
-    expect(day2.snowfallCm).toBe(2);
-    const decision = evaluateConditions({ ...day2, temperatureC: -5, windKmh: 10, rainMmH: 0, visibilityM: 10000 });
-    expect(decision.status).toBe(STATUS.CAUTION);
-    expect(decision.reasons.map((r) => r.code)).toContain('NOT_IDEAL');
+    expect(day2.snowfallDayCm).toBe(2);
   });
 
   it('carries the date', () => {
@@ -114,10 +221,14 @@ describe('summarizeDay', () => {
 });
 
 describe('summarizeWeek', () => {
-  it('returns one entry per date in order', () => {
+  it('drops the history dates and returns one entry per forecast date in order', () => {
     const week = summarizeWeek(fixture);
     expect(week.map((d) => d.date)).toEqual(['2026-12-15', '2026-12-16']);
     expect(week[0]).toEqual(summarizeDay(fixture, '2026-12-15'));
+  });
+
+  it('pastDays: 0 keeps every date', () => {
+    expect(summarizeWeek(fixture, { pastDays: 0 })).toHaveLength(4);
   });
 });
 

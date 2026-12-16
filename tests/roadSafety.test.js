@@ -93,10 +93,10 @@ describe('assessRoadSafety – snow chains', () => {
     expect(at(20).snowChains).toBe(true);
   });
 
-  it('chains snowfall equals summarizeDay snowfall (one snowfall truth)', () => {
+  it('chains snowfall equals summarizeDay snowfallDayCm', () => {
     const f = forecast({ 1: { snowfall: 7.3 }, 12: { snowfall: 6.6 }, 23: { snowfall: 6.2 } });
-    expect(assessRoadSafety(f, DATE).snowfallCm).toBe(summarizeDay(f, DATE).snowfallCm);
-    expect(assessRoadSafety(forecastFixture, '2026-12-16').snowfallCm).toBe(summarizeDay(forecastFixture, '2026-12-16').snowfallCm);
+    expect(assessRoadSafety(f, DATE).snowfallCm).toBe(summarizeDay(f, DATE).snowfallDayCm);
+    expect(assessRoadSafety(forecastFixture, '2026-12-16').snowfallCm).toBe(summarizeDay(forecastFixture, '2026-12-16').snowfallDayCm);
   });
 });
 

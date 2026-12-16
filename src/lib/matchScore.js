@@ -1,8 +1,10 @@
 // Pure per-level Match Score (0–100). It receives the level profile as an argument and never
 // imports decision.js, so the two modules cannot form an import cycle (Invariant I1).
 
-/** Fresh snow strictly above this (cm / 24 h) raises the powder alarm and the powder bonus. */
+/** Fresh snow strictly above this (cm / 24 h) raises the powder alarm. */
 export const POWDER_CM = 15;
+/** Score of an optional factor whose forecast value is missing. */
+export const NEUTRAL = 0.5;
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -14,33 +16,58 @@ export function hasPowderAlarm(conditions) {
 }
 
 /**
- * Match Score for one day and one level profile `p` (README "Match Score"):
- * base = 100 × weighted mean of the known factors (each clamped to [0,1]; unknown factors are
- * dropped and the weights renormalised; none known → 0), plus the powder bonus above POWDER_CM,
- * minus the level's wind and cold penalties. Integer, clamped to 0–100. Null conditions → null.
+ * Snow factor in [0,1]: fresh snow (3-day weighted, falling back to the 24 h snowfall) gives a
+ * diminishing-returns curve 1 − exp(−fresh / freshK), capped at the avalanche limit; the base
+ * depth gives depth / baseFullCm. Both known → blended by `freshShare`. Null when both unknown.
+ */
+export function snowFactor(conditions, p) {
+  const { freshSnowCm, snowfallCm, snowDepthCm } = conditions;
+  const fresh = isNum(freshSnowCm) ? freshSnowCm : snowfallCm;
+  const { freshShare, freshK, baseFullCm } = p.match;
+  const freshF = isNum(fresh) ? 1 - Math.exp(-Math.min(Math.max(fresh, 0), p.avalancheSnow) / freshK) : null;
+  const baseF = isNum(snowDepthCm) ? clamp01(snowDepthCm / baseFullCm) : null;
+  if (freshF !== null && baseF !== null) return clamp01(freshShare * freshF + (1 - freshShare) * baseF);
+  if (freshF !== null) return clamp01(freshF);
+  return baseF;
+}
+
+const windFactor = (wind, p) => (wind <= p.comfortWind ? 1 : 1 - (wind - p.comfortWind) / (p.noGoWind - p.comfortWind));
+
+function tempFactor(tf, p) {
+  if (tf >= p.idealMinTemp && tf <= p.idealMaxTemp) return 1;
+  if (tf < p.idealMinTemp) return 1 - (p.idealMinTemp - tf) / (p.idealMinTemp - p.noGoCold);
+  return 1 - (tf - p.idealMaxTemp) / p.warmSpanC;
+}
+
+const gustFactor = (gust, p) => (gust <= p.cautionGust ? 1 : 1 - (gust - p.cautionGust) / (p.noGoGust - p.cautionGust));
+
+/**
+ * Match Score for one day and one level profile `p` (README "Match Score"): 100 × the weighted
+ * mean of six factors, each clamped to [0,1]. Snow, wind and temperature (feels-like when known)
+ * are core: a missing one is dropped and the weights renormalised (the decision then caps at
+ * CAUTION). Visibility, rain and gusts are optional: a missing one scores NEUTRAL. Wind and
+ * temperature plateau over their comfort ranges. No core factor known → 0. Integer 0–100; null
+ * conditions → null.
  */
 export function matchScore(conditions, p) {
   if (!conditions) return null;
-  const { temperatureC: t, snowfallCm: snow, windKmh: wind, visibilityM: vis, rainMmH: rain } = conditions;
-  const { weights: w, fullSnowCm, powderBonus, windPenalty, coldPenalty } = p.match;
+  const { temperatureC: t, feelsLikeC: feels, windKmh: wind, visibilityM: vis, rainMmH: rain, gustKmh: gust } = conditions;
+  const w = p.match.weights;
+  const optional = (value, weight, factor) => [weight, isNum(value) ? factor(value) : NEUTRAL];
 
   const parts = [];
-  if (isNum(snow)) parts.push([w.snow, snow / fullSnowCm]);
-  if (isNum(wind)) parts.push([w.wind, 1 - wind / p.noGoWind]);
-  if (isNum(t)) {
-    const outside = t < p.idealMinTemp ? p.idealMinTemp - t : t > p.idealMaxTemp ? t - p.idealMaxTemp : 0;
-    parts.push([w.temp, 1 - outside / 8]);
-  }
-  if (isNum(vis)) parts.push([w.vis, vis / 5000]);
-  if (isNum(rain)) parts.push([w.rain, 1 - rain / p.heavyRain]);
+  const snow = snowFactor(conditions, p);
+  if (snow !== null) parts.push([w.snow, snow]);
+  if (isNum(wind)) parts.push([w.wind, windFactor(wind, p)]);
+  const tf = isNum(feels) ? feels : t;
+  if (isNum(tf)) parts.push([w.temp, tempFactor(tf, p)]);
+  if (!parts.length) return 0;
+
+  parts.push(optional(vis, w.vis, (v) => v / 5000));
+  parts.push(optional(rain, w.rain, (r) => 1 - r / p.heavyRain));
+  parts.push(optional(gust, w.gust, (g) => gustFactor(g, p)));
 
   const weight = parts.reduce((sum, [wt]) => sum + wt, 0);
-  const base = weight > 0 ? (100 * parts.reduce((sum, [wt, f]) => sum + wt * clamp01(f), 0)) / weight : 0;
-  const bonus = isNum(snow) && snow > POWDER_CM ? powderBonus : 0;
-
-  let penalty = 0;
-  if (windPenalty && isNum(wind)) penalty += Math.min(windPenalty.max, windPenalty.perKmh * Math.max(0, wind - windPenalty.fromKmh));
-  if (coldPenalty && isNum(t)) penalty += Math.min(coldPenalty.max, coldPenalty.perDeg * Math.max(0, coldPenalty.belowC - t));
-
-  return Math.min(100, Math.max(0, Math.round(base + bonus - penalty)));
+  const raw = (100 * parts.reduce((sum, [wt, f]) => sum + wt * clamp01(f), 0)) / weight;
+  return Math.min(100, Math.max(0, Math.round(raw)));
 }

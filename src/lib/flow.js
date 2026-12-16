@@ -162,7 +162,7 @@ export function stepStatusText(state) {
   if (state.step === 'resorts') {
     const { rows } = state;
     const unknown = countStatus(rows, STATUS.UNKNOWN);
-    const counts = `${countStatus(rows, STATUS.GO)} GO, ${countStatus(rows, STATUS.CAUTION)} CAUTION, ${countStatus(rows, STATUS.NO_GO)} NO-GO`;
+    const counts = `${countStatus(rows, STATUS.GO)} GO, ${countStatus(rows, STATUS.CAUTION)} MAYBE, ${countStatus(rows, STATUS.NO_GO)} NO-GO`;
     const withoutData = unknown > 0 ? `, ${unknown} without data` : '';
     return `${rows.length} resorts near ${label}: ${counts}${withoutData}.`;
   }

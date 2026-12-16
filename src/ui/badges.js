@@ -1,6 +1,7 @@
 import { h } from './dom.js';
 import { icon, svgEl } from './icons.js';
 import { PALETTE } from './palette.js';
+import { statusLabel } from '../lib/statusLabel.js';
 
 // Complete literal class names so Tailwind keeps them in the build.
 const STATUS_CLASSES = {
@@ -24,7 +25,7 @@ export function statusBadge(status) {
     'span',
     { className: `inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${STATUS_CLASSES[s]}` },
     icon(STATUS_ICON[s], { className: 'h-3.5 w-3.5' }),
-    status ?? 'UNKNOWN',
+    statusLabel(status),
   );
 }
 
@@ -64,12 +65,12 @@ export function scoreRing(score, status, { size = 'lg' } = {}) {
       'stroke-dashoffset': offset,
     }),
   );
-  const label = size === 'sm' ? (hasScore ? String(value) : '–') : s === 'UNKNOWN' ? '–' : s;
+  const label = size === 'sm' ? (hasScore ? String(value) : '–') : s === 'UNKNOWN' ? '–' : statusLabel(s);
   return h(
     'div',
     {
       role: 'img',
-      'aria-label': hasScore ? `${s}, score ${value} out of 100` : 'No data',
+      'aria-label': hasScore ? `${statusLabel(s)}, score ${value} out of 100` : 'No data',
       className: `relative inline-flex shrink-0 items-center justify-center ${cfg.className}`,
     },
     svg,

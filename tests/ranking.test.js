@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { STATUS_ORDER, compareRows, rankRows, pickSelection } from '../src/lib/ranking.js';
 
-const row = (id, status, score, distanceKm = 10, name = id) => ({ resort: { id, name, distanceKm }, decision: { status }, score });
+const row = (id, status, score, distanceKm = 10, name = id, rawScore) => ({
+  resort: { id, name, distanceKm },
+  decision: { status },
+  score,
+  ...(rawScore === undefined ? {} : { rawScore }),
+});
 const ids = (rows) => rows.map((r) => r.resort.id);
 
 describe('rankRows', () => {
@@ -17,6 +22,16 @@ describe('rankRows', () => {
 
   it('same status → higher score first', () => {
     expect(ids(rankRows([row('a', 'GO', 75, 1), row('b', 'GO', 90, 30)]))).toEqual(['b', 'a']);
+  });
+
+  it('same status → higher rawScore first even when displayed scores tie', () => {
+    const rows = [row('low', 'CAUTION', 74, 1, 'low', 76), row('high', 'CAUTION', 74, 50, 'high', 90)];
+    expect(ids(rankRows(rows))).toEqual(['high', 'low']);
+  });
+
+  it('rawScore missing → falls back to score', () => {
+    expect(ids(rankRows([row('a', 'GO', 75, 1), row('b', 'GO', 90, 30)]))).toEqual(['b', 'a']);
+    expect(ids(rankRows([row('a', 'GO', 75, 1, 'a', null), row('b', 'GO', 90, 30, 'b', null)]))).toEqual(['b', 'a']);
   });
 
   it('same status and score → nearer first, non-finite distance last', () => {

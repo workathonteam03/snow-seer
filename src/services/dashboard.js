@@ -45,6 +45,7 @@ export function buildRows(resorts, forecasts, date, level) {
       conditions,
       decision,
       score: decision.score,
+      rawScore: decision.rawScore,
       powderAlarm: hasPowderAlarm(conditions),
       road: forecast ? assessRoadSafety(forecast, date) : null,
       week,

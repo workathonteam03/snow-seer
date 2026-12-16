@@ -18,6 +18,9 @@ export const CHART_HOURS = Object.freeze({ from: 8, to: 17 });
 /** Forecast window: today … today + (FORECAST_DAYS - 1) (D5). */
 export const FORECAST_DAYS = 7;
 
+/** Days of history requested only as input to the fresh-snow sum; never shown. */
+export const PAST_DAYS = 2;
+
 export const GEO_TIMEOUT_MS = 8000;
 
 /** How long a notice that closes by itself stays (ms). Errors and system warnings persist. */

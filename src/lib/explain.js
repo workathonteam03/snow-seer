@@ -1,6 +1,7 @@
 import { formatDayLabel } from './dates.js';
 import { SKIER_PROFILES } from './decision.js';
 import { hasPowderAlarm } from './matchScore.js';
+import { statusLabel } from './statusLabel.js';
 
 export const STATUS_EMOJI = Object.freeze({ GO: '🟢', CAUTION: '🟡', 'NO-GO': '🔴', UNKNOWN: '⚪' });
 
@@ -62,9 +63,9 @@ export function buildMockExplanation({ resort, date, conditions, decision, powde
   const levelLabel = levelLabelOf(decision);
   const powder = powderAlarm ?? hasPowderAlarm(conditions);
   const facts = [`${val(c.snowfallCm, 'cm')} fresh ${powder ? 'powder' : 'snow'}`, scorePhrase(decision, levelLabel)].filter(Boolean);
-  const why = status === 'UNKNOWN' ? '**Why there is no verdict:**' : `**Why this is a ${status}:**`;
+  const why = status === 'UNKNOWN' ? '**Why there is no verdict:**' : `**Why this is a ${statusLabel(status)}:**`;
   const lines = [
-    `### ${STATUS_EMOJI[status] ?? '⚪'} ${status} – ${name} (${formatDayLabel(date)})`,
+    `### ${STATUS_EMOJI[status] ?? '⚪'} ${statusLabel(status)} – ${name} (${formatDayLabel(date)})`,
     '',
     VERDICT[status] ?? VERDICT.UNKNOWN,
     '',
@@ -75,7 +76,7 @@ export function buildMockExplanation({ resort, date, conditions, decision, powde
     ...(powder ? ['❄️ POWDER ALARM: more than 15 cm of fresh snow.', ''] : []),
     `**Snow:** fresh snow ${val(c.snowfallCm, 'cm')} in 24 h; snow depth ${val(c.snowDepthCm, 'cm', 0)}.`,
     '',
-    `**Conditions:** temperature ${val(c.temperatureC, '°C')}, wind up to ${val(c.windKmh, 'km/h', 0)}, visibility down to ${val(c.visibilityM, 'm', 0)}, rain up to ${val(c.rainMmH, 'mm/h')} (ski hours 09–16).`,
+    `**Conditions:** temperature ${val(c.temperatureC, '°C')}, wind (2nd-highest ski hour) ${val(c.windKmh, 'km/h', 0)}, visibility (2nd-lowest) ${val(c.visibilityM, 'm', 0)}, rain (2nd-highest) ${val(c.rainMmH, 'mm/h')} (ski hours 09–16).`,
     '',
     roadsLine(road),
     '',

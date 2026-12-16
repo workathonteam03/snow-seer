@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,13 +21,19 @@ describe('docs/specification.md', () => {
     expect(spec.indexOf('Release 9')).toBeLessThan(spec.indexOf('### Later'));
   });
 
-  it('describes Release 10 with the English resort names story US18, and numbers later stories from US19', () => {
+  it('describes Release 10 with the English resort names story US18, and numbers later stories from US20', () => {
     expect(spec).toContain('### Release 10: English resort names (US18)');
     expect(spec).toContain('**US18 English resort names.**');
-    expect(spec).toContain('US19 or later');
+    expect(spec).toContain('US20 or later');
+    expect(spec).not.toContain('US19 or later');
     expect(spec).not.toContain('US18 or later');
     expect(spec.indexOf('Release 9')).toBeLessThan(spec.indexOf('Release 10'));
     expect(spec.indexOf('Release 10')).toBeLessThan(spec.indexOf('### Later'));
+  });
+
+  it('Release 5 is replaced by the score hint (US19)', () => {
+    expect(spec).toContain('replaced by the score hint (US19)');
+    expect(spec).toContain('**US19 Score hint.**');
   });
 
   it('no longer calls the app a Single Page Application', () => {
@@ -58,8 +65,32 @@ describe('README.md', () => {
     }
   });
 
+  it('documents the "Why this score?" hint instead of Ask SnowSure', () => {
+    expect(readme).toContain('## Why this score?');
+    expect(readme).toContain('No AI');
+    expect(readme).not.toContain('VITE_SNOWSURE_API_KEY');
+  });
+
   it('keeps CRLF line endings (a scripted edit that flattened them fails here)', () => {
     expect(readme).toContain('\r\n');
     expect(readme).not.toMatch(/[^\r]\n/);
+  });
+});
+
+describe('removed features', () => {
+  // Built from parts, so this file never matches its own pattern (it is also skipped by name).
+  const removed = new RegExp('snow' + 'sure', 'i');
+  const self = 'tests/docs.test.js';
+
+  const walk = (dir) =>
+    readdirSync(join(root, dir)).flatMap((name) => {
+      const path = `${dir}/${name}`;
+      return statSync(join(root, path)).isDirectory() ? walk(path) : [path];
+    });
+
+  it('leaves nothing of the old AI service outside the history (CHANGELOG, spec)', () => {
+    const files = [...walk('src'), ...walk('tests'), 'index.html', 'README.md', 'package.json'].filter((path) => path !== self);
+    const hits = files.filter((path) => !/\.(png|jpe?g|gif|webp|ico)$/i.test(path) && removed.test(read(path)));
+    expect(hits).toEqual([]);
   });
 });

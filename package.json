@@ -1,9 +1,9 @@
 {
   "name": "snow-seer",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
-  "description": "Snow Seer – ski resort dashboard with forecasts, GO/MAYBE/NO-GO decisions and SnowSure explanations",
+  "description": "Snow Seer – ski resort dashboard with forecasts, GO/MAYBE/NO-GO decisions and a rule-based score hint",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

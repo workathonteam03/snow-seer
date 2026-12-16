@@ -59,7 +59,6 @@ export function renderPrivacy(el, { company }) {
       list(
         'Open-Meteo: the coordinates of the resorts for the forecasts, and the place name you type for the search.',
         'Overpass (OpenStreetMap mirrors): the search coordinates, only as a fallback when the bundled resort list cannot be loaded.',
-        'SnowSure: the selected resort\'s name, coordinates and weather, only on the resort step and only when the optional AI explanations are enabled.',
       ),
       h('p', {}, 'OpenSkiMap is only a link; nothing is fetched from it.'),
     ),

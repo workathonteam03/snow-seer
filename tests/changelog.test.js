@@ -16,12 +16,23 @@ describe('CHANGELOG.md (release gate)', () => {
     ).toBe(true);
   });
 
-  it('1.1.0 adds the English resort names and keeps [Unreleased] empty above it', () => {
+  it('1.2.0 adds the score hint and removes the old AI card, [Unreleased] empty above it', () => {
     const lines = changelog.split(/\r?\n/);
     const unreleased = lines.indexOf('## [Unreleased]');
-    const release = lines.indexOf('## [1.1.0] - 2026-12-16');
+    const release = lines.indexOf('## [1.2.0] - 2026-12-16');
     expect(release).toBeGreaterThan(unreleased);
     expect(lines.slice(unreleased + 1, release).every((line) => line.trim() === '')).toBe(true);
+    const section = lines.slice(release, lines.indexOf('## [1.1.0] - 2026-12-16')).join('\n');
+    expect(section).toMatch(/### Added\n\n- "Why this score\?" hint/);
+    expect(section).toContain('### Removed');
+    // The removed service name is built from parts: tests/docs.test.js bans it as a literal outside the history.
+    expect(section).toContain('"Ask ' + 'Snow' + 'Sure"');
+  });
+
+  it('1.1.0 adds the English resort names', () => {
+    const lines = changelog.split(/\r?\n/);
+    const release = lines.indexOf('## [1.1.0] - 2026-12-16');
+    expect(release).toBeGreaterThan(0);
     const section = lines.slice(release, lines.indexOf('## [1.0.0] - 2026-12-16')).join('\n');
     expect(section).toMatch(/### Added\n\n- English resort names/);
     expect(section).toContain('### Changed');

@@ -28,7 +28,7 @@ export function forecastResponseFor(url) {
 }
 
 /**
- * Fake fetch routing by host (every Overpass mirror → 'overpass'). `routes` maps 'overpass' | 'meteo' | 'geocoding' | 'snowsure'
+ * Fake fetch routing by host (every Overpass mirror → 'overpass'). `routes` maps 'overpass' | 'meteo' | 'geocoding'
  * to `(url, init) => Response | Promise<Response>`. Records every call.
  */
 export function routedFetch(routes) {
@@ -40,9 +40,7 @@ export function routedFetch(routes) {
         ? 'geocoding'
         : url.includes('api.open-meteo.com')
           ? 'meteo'
-          : url.includes('snowsure')
-            ? 'snowsure'
-            : 'other';
+          : 'other';
     calls.push({ key, url, init });
     const route = routes[key];
     if (!route) throw new Error(`Unexpected fetch to ${url}`);

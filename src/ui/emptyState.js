@@ -4,7 +4,6 @@ import { icon } from './icons.js';
 /** Shown wherever results would be while there is no location (there is no default location). */
 export const EMPTY_LOCATION_MESSAGE = 'Enter a city or use your location to see ski conditions.';
 export const EMPTY_LIST_MESSAGE = 'Enter a city or use your location to see resorts nearby.';
-export const EMPTY_SNOWSURE_MESSAGE = "SnowSure explains a resort's conditions once you pick a location.";
 
 /**
  * Decision-card panel for "no location yet". Keeps `#decision-title` (STEP_FOCUS.resort targets it).

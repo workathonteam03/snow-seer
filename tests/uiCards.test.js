@@ -390,9 +390,17 @@ describe('renderDecisionCard hourly chart', () => {
     const before = container.querySelector('[data-testid="hourly-hint"]').textContent;
     renderDecisionCard(container, state({ rows, selectedResortId: 'a', level: 'beginner' }));
     expect(container.querySelector('[data-threshold="caution"]').dataset.value).toBe('20');
+    expect(container.querySelector('[data-threshold-line="caution"]')).not.toBeNull();
     const after = container.querySelector('[data-testid="hourly-hint"]').textContent;
     expect(after).not.toBe(before);
     expect(after).toContain('Wind picks up after 13:00');
+  });
+
+  it('an all-zero snowfall day shows the collapsed snow row', () => {
+    renderDecisionCard(container, state({ rows: [makeRow('a', 'A', day())], selectedResortId: 'a' }));
+    const snow = container.querySelector('g[data-panel="snow"]');
+    expect(snow.dataset.collapsed).toBe('true');
+    expect(snow.textContent).toContain('No snowfall expected');
   });
 
   it("switching resort shows that resort's hours", () => {

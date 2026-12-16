@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "updatedAt": "2026-12-16T13:49:11Z",
+  "updatedBy": "Pavlov Andrey",
+  "title": "workathonteam03/snow-seer team policy",
+  "notes": "",
+  "fields": {},
+  "workspaceRuns": {},
+  "catalogs": {
+    "guardrailSets": [],
+    "models": []
+  }
+}

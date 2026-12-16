@@ -22,7 +22,7 @@ const state = (over = {}) => ({
   date: todayISO(),
   level: 'intermediate',
   location: null,
-  locationPreview: null,
+  locationMatches: null,
   geocodeError: null,
   loading: LOADING,
   compareIds: [],
@@ -356,7 +356,7 @@ describe('controls', () => {
 
   it('keeps the existing sidebar behaviour', () => {
     const onPreviewCommit = vi.fn();
-    renderSidebar(null, state({ compareIds: ['a', 'b'], location: { label: 'Innsbruck', lat: 47.2692, lon: 11.4041 }, locationPreview: { label: 'Munich', lat: 48, lon: 11 } }), { onPreviewCommit });
+    renderSidebar(null, state({ compareIds: ['a', 'b'], location: { label: 'Innsbruck', lat: 47.2692, lon: 11.4041 }, locationMatches: { query: 'Munich', places: [{ label: 'Munich', lat: 48, lon: 11 }] } }), { onPreviewCommit });
     expect(document.getElementById('compare-button').textContent).toContain('Compare (2/2)');
     expect(document.getElementById('compare-button').disabled).toBe(false);
     expect(document.getElementById('current-location').textContent).toBe('Showing resorts near Innsbruck (47.2692, 11.4041)');
@@ -375,6 +375,40 @@ describe('controls', () => {
       ['expert', 'Expert'],
       ['powder', 'Powder Chaser'],
     ]);
+  });
+
+  const VAILS = [
+    { label: 'Vail, Colorado, United States', lat: 39.6, lon: -106.4 },
+    { label: 'Vail, Arizona, United States', lat: 32, lon: -110.7 },
+    { label: 'Vail, Iowa, United States', lat: 42, lon: -95.2 },
+  ];
+  const listButtons = () => [...document.querySelectorAll('#location-status ul[aria-label="Matching places"] > li > button')];
+
+  it('lists every match as a button', () => {
+    renderSidebar(null, state({ locationMatches: { query: 'Vail', places: VAILS } }), {});
+    expect(document.querySelector('#location-status p').textContent).toBe('3 places match "Vail". Pick one:');
+    const buttons = listButtons();
+    expect(buttons.map((b) => b.textContent)).toEqual(VAILS.map((p) => p.label));
+    for (const button of buttons) {
+      expect(button.type).toBe('button');
+      expect(button.classList.contains('on-light')).toBe(true);
+      expect(button.querySelector('svg')).not.toBeNull();
+      expect(button.title).toBe('Load resorts near this place');
+    }
+  });
+
+  it('clicking the second match commits the second place', () => {
+    const onPreviewCommit = vi.fn();
+    renderSidebar(null, state({ locationMatches: { query: 'Vail', places: VAILS } }), { onPreviewCommit });
+    listButtons()[1].click();
+    expect(onPreviewCommit).toHaveBeenCalledExactlyOnceWith(VAILS[1]);
+  });
+
+  it('a long match label and query wrap instead of overflowing', () => {
+    const query = 'x'.repeat(45);
+    renderSidebar(null, state({ locationMatches: { query, places: VAILS } }), {});
+    expect([...document.querySelector('#location-status p').classList]).toEqual(expect.arrayContaining(['wrap-anywhere', 'max-w-full']));
+    expect(listButtons()[0].classList.contains('wrap-anywhere')).toBe(true);
   });
 
   it('the geocode error wraps a long unbroken query instead of overflowing', () => {

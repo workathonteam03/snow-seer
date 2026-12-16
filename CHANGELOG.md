@@ -16,6 +16,7 @@ All notable changes to Snow Seer are documented in this file. The format is base
 
 ### Fixed
 
+- City search lists every place with the searched name (ski destinations first) instead of loading the first geocoder hit; "St Moritz" and "St. Anton" now find the ski towns (#2).
 - Forecasts, verdicts and the hourly chart now use the ski area's mid-mountain elevation instead of the valley-side height at its centre; road warnings stay at valley level, and the decision card shows the forecast elevation (#4).
 
 ### Removed

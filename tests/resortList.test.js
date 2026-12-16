@@ -192,6 +192,46 @@ describe('renderTable', () => {
     renderTable(container, state({ rows: [] }), handlers);
     expect(container.textContent).toContain('No resorts loaded yet.');
   });
+
+  const LONG_NAME = 'Estación Invernal y de Montaña Valgrande-Pajares, Estación Invernal y de Montaña Valgrande-Payares';
+  const classes = (el) => el.className.split(/\s+/);
+
+  it('lets the Resort cell wrap: no nowrap, a wrapping flex row with a min width, the name may break anywhere', () => {
+    renderTable(container, state(), handlers);
+    const cell = container.querySelector('tbody tr td:nth-child(3)');
+    expect(classes(cell)).not.toContain('whitespace-nowrap');
+    expect(classes(cell.firstElementChild)).toEqual(expect.arrayContaining(['flex', 'flex-wrap', 'min-w-40']));
+    expect(classes(cell.firstElementChild)).not.toContain('inline-flex');
+    expect(classes(cell.querySelector('a'))).toContain('wrap-anywhere');
+  });
+
+  it('keeps every other body cell on one line', () => {
+    renderTable(container, state(), handlers);
+    for (const tr of container.querySelectorAll('tbody tr')) {
+      const others = [...tr.querySelectorAll('td')].filter((_, i) => i !== 2);
+      expect(others).toHaveLength(9);
+      for (const td of others) expect(classes(td)).toContain('whitespace-nowrap');
+    }
+  });
+
+  it('tightens cell padding to px-2 and lets headers wrap', () => {
+    renderTable(container, state(), handlers);
+    for (const cell of container.querySelectorAll('thead th, tbody td')) {
+      expect(classes(cell)).toContain('px-2');
+      expect(classes(cell)).not.toContain('px-3');
+    }
+    for (const th of container.querySelectorAll('thead th')) expect(classes(th)).not.toContain('whitespace-nowrap');
+  });
+
+  it('renders a very long name in full beside the powder badge, with all ten cells', () => {
+    renderTable(container, state({ rows: [makeRow('long', LONG_NAME, day({ snowfallCm: 15.1 }))] }), handlers);
+    expect(container.querySelectorAll('tbody td')).toHaveLength(10);
+    const cell = container.querySelector('tbody td:nth-child(3)');
+    expect(cell.querySelector('a').textContent).toBe(LONG_NAME);
+    expect(cell.querySelector('.truncate, .text-ellipsis, .overflow-hidden')).toBeNull();
+    expect(container.querySelector('[data-testid="powder-alarm"]').closest('td')).toBe(cell);
+    for (const n of [8, 9, 10]) expect(container.querySelector(`tbody td:nth-child(${n})`).textContent).not.toBe('');
+  });
 });
 
 describe('OpenSkiMap link and resort facts', () => {

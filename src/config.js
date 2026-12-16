@@ -1,8 +1,5 @@
 // Central configuration. Numbers that are planner decisions (see README) live here.
 
-/** Default location used when geolocation is denied, unavailable or too slow (D6). */
-export const DEFAULT_LOCATION = Object.freeze({ label: 'Innsbruck, Tyrol, Austria', lat: 47.2692, lon: 11.4041 });
-
 /** Nearest N named resorts kept after deduplication (D7). */
 export const RESORT_LIMIT = 12;
 
@@ -22,6 +19,11 @@ export const CHART_HOURS = Object.freeze({ from: 8, to: 17 });
 export const FORECAST_DAYS = 7;
 
 export const GEO_TIMEOUT_MS = 8000;
+
+/** How long a notice that closes by itself stays (ms). Errors and system warnings persist. */
+export const NOTICE_TIMEOUT_MS = Object.freeze({ info: 4000, success: 4000, warning: 7000 });
+/** At most this many notices show at once; the oldest is evicted first (non-errors before errors). */
+export const NOTICE_MAX = 3;
 export const DEBOUNCE_MS = 600;
 export const MIN_QUERY_LEN = 2;
 

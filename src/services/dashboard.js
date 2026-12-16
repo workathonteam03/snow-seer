@@ -9,9 +9,13 @@ import { buildWeek, findGoldenDay } from '../lib/goldenDay.js';
 
 /**
  * Resorts + one batched forecast request (Invariant 4). Weather failures do not throw;
- * an aborted request (a newer location took over) is rethrown.
+ * an aborted request (a newer location took over) is rethrown. There is no default location: a missing
+ * or non-finite origin is refused before any request.
  */
 export async function loadDashboard(origin, { fetchImpl, signal, loadSkiAreas } = {}) {
+  if (!origin || !Number.isFinite(origin.lat) || !Number.isFinite(origin.lon)) {
+    throw new TypeError('loadDashboard needs a location with finite lat/lon');
+  }
   const { resorts, source, notice } = await loadResorts(origin, { fetchImpl, signal, loadSkiAreas });
   let forecasts = null;
   let weatherError = null;

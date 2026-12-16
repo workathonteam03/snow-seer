@@ -93,6 +93,17 @@ describe('loadDashboard', () => {
     });
     await expect(loadDashboard(ORIGIN, { fetchImpl, signal: controller.signal, loadSkiAreas: noDataset })).rejects.toMatchObject({ kind: 'aborted' });
   });
+
+  it('refuses a missing or non-finite origin without fetching (no default location)', async () => {
+    const fetchImpl = routedFetch({});
+    const loadSkiAreas = async () => {
+      throw new Error('dataset must not be read');
+    };
+    for (const origin of [null, undefined, { lat: Number.NaN, lon: 1 }, { lat: 1, lon: Infinity }, { lat: '47', lon: 11 }]) {
+      await expect(loadDashboard(origin, { fetchImpl, loadSkiAreas })).rejects.toThrow(TypeError);
+    }
+    expect(fetchImpl.calls).toHaveLength(0);
+  });
 });
 
 describe('buildRows', () => {

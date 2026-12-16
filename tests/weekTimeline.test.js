@@ -20,7 +20,8 @@ const row = (over = {}) => ({
   goldenDay: findGoldenDay(week),
   ...over,
 });
-const state = (over = {}) => ({ rows: [row()], selectedResortId: 'r', date: '2026-12-15', loading: LOADING, compareIds: [], ...over });
+// A missing location now means "no location yet", so the default state carries one.
+const state = (over = {}) => ({ rows: [row()], location: { label: 'X', lat: 0, lon: 0 }, selectedResortId: 'r', date: '2026-12-15', loading: LOADING, compareIds: [], ...over });
 
 describe('renderWeekTimeline', () => {
   let container;

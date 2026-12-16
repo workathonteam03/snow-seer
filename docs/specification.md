@@ -26,7 +26,7 @@ To ensure smooth and error-free development, WORCA should implement the project 
 * **Requirements**:
   - Create a two-column responsive grid layout: left sidebar for controls, main area for cards and data tables.
     - The web app is optimised desktop-first for the hackathon pitch in a desktop browser. Target resolutions are 1920×1080, 1440×900/1536×864 and 1366×768; the decision card, the 7-day outlook and the ranked resorts should read well above the fold at 1080p. Mobile must keep working, but its optimisation is deferred to a later release.
-  - Implement a location selection input field (defaulting to a simulated user location or geocoded user coordinates via browser API).
+  - Implement a location selection input field (no location until the user gives one: typed city, or browser geolocation on request; geolocation runs automatically only when permission is already granted).
   - Implement a date picker defaulting to "Today" (current date).
   - Setup a mock local data file containing 5 coordinate-mapped ski resorts for testing before integrating OpenStreetMap (now only a test fixture, `tests/fixtures/mockResorts.js`; the app never shows sample resorts).
 * **Verification Prompt for WORCA**: 

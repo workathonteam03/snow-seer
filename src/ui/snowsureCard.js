@@ -1,6 +1,7 @@
 import { h } from './dom.js';
 import { icon } from './icons.js';
 import { mountMarkdown } from './markdown.js';
+import { EMPTY_SNOWSURE_MESSAGE } from './emptyState.js';
 
 const PILL = {
   snowsure: 'bg-sky-100 text-sky-900 ring-sky-300',
@@ -34,7 +35,8 @@ export function renderSnowsureCard(container, state) {
   if (state.loading.snowsure) {
     inner.append(header(null), h('p', { className: 'text-sm text-slate-600' }, h('span', { className: 'spinner mr-2', 'aria-hidden': 'true' }), 'Asking SnowSure…'));
   } else if (!state.snowsure) {
-    inner.append(header(null), h('p', { className: 'text-sm text-slate-600' }, 'Select a resort to get an explanation of the snow conditions.'));
+    const text = state.location == null ? EMPTY_SNOWSURE_MESSAGE : 'Select a resort to get an explanation of the snow conditions.';
+    inner.append(header(null), h('p', { className: 'text-sm text-slate-600' }, text));
   } else {
     const { source, note, markdown } = state.snowsure;
     const body = h('div', { className: 'prose-lite text-sm text-navy-900' });

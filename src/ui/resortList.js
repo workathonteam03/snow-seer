@@ -3,6 +3,7 @@ import { statusBadge, scoreRing, powderBadge } from './badges.js';
 import { icon } from './icons.js';
 import { mountainScene } from './illustrations.js';
 import { formatDayLabel } from '../lib/dates.js';
+import { EMPTY_LIST_MESSAGE } from './emptyState.js';
 
 function stat(iconName, label, value) {
   return h(
@@ -30,7 +31,7 @@ export function renderResortCards(container, state, handlers) {
     return;
   }
   if (rows.length === 0) {
-    container.replaceChildren(message('No resorts loaded yet.'));
+    container.replaceChildren(message(state.location == null ? EMPTY_LIST_MESSAGE : 'No resorts loaded yet.'));
     return;
   }
 

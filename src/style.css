@@ -113,6 +113,21 @@
   }
 }
 
+/* A repeated message briefly pulses its toast (off for reduced motion). */
+.notice-pulse {
+  animation: snowseer-notice-pulse 600ms ease-out 1;
+}
+@keyframes snowseer-notice-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.02);
+    box-shadow: 0 0 0 4px rgb(56 189 248 / 0.45);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -121,6 +136,9 @@
     animation: none;
   }
   .powder-alarm {
+    animation: none;
+  }
+  .notice-pulse {
     animation: none;
   }
 }

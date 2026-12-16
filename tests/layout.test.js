@@ -12,7 +12,7 @@ const html = readFileSync(join(root, 'index.html'), 'utf8');
 const css = readFileSync(join(root, 'src', 'style.css'), 'utf8');
 
 const KEPT = ['location-form', 'location-input', 'location-status', 'search-button', 'geolocate-button', 'current-location', 'date-input', 'level-select', 'compare-button', 'alerts', 'notices', 'decision-card', 'snowsure-card', 'resort-source', 'table-container', 'modal-root'];
-const NEW = ['brand-mark', 'hero', 'hero-art', 'hero-title', 'day-today', 'day-tomorrow', 'resorts', 'resorts-title', 'resort-cards'];
+const NEW = ['brand-mark', 'hero', 'hero-art', 'hero-title', 'day-today', 'day-tomorrow', 'resorts', 'resorts-title', 'resort-cards', 'geolocate-hint', 'toasts'];
 
 const LOADING = { location: false, resorts: false, weather: false, snowsure: false, geocode: false };
 const state = (over = {}) => ({
@@ -112,6 +112,30 @@ describe('layout shell', () => {
     expect(contrastOverSnow(document.getElementById('current-location').className)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('#toasts is a fixed region directly in <body>, outside <main>', () => {
+    const toasts = document.getElementById('toasts');
+    expect(toasts.parentElement).toBe(document.body);
+    expect(document.querySelector('main').contains(toasts)).toBe(false);
+    expect(toasts.classList.contains('fixed')).toBe(true);
+    expect(toasts.getAttribute('aria-label')).toBe('Messages');
+    expect(toasts.getAttribute('role')).toBe('region');
+    expect(toasts.nextElementSibling.id).toBe('modal-root');
+    expect(toasts.previousElementSibling.tagName).toBe('FOOTER');
+  });
+
+  it('#geolocate-hint directly follows the geolocate button and reaches 4.5:1 over the snow', () => {
+    const hint = document.getElementById('geolocate-hint');
+    expect(document.getElementById('geolocate-button').nextElementSibling).toBe(hint);
+    expect(hint.getAttribute('role')).toBe('status');
+    expect(contrastOverSnow(hint.className)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('the reduced-motion block turns the notice pulse off', () => {
+    const block = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(block).toMatch(/\.notice-pulse\s*\{\s*animation:\s*none;/);
+    expect(css).toMatch(/@keyframes snowseer-notice-pulse/);
+  });
+
   it('has no unpaired focus:outline-none', () => {
     for (const el of document.querySelectorAll('[class*="focus:outline-none"]')) {
       expect(el.className).toMatch(/focus-visible:ring/);
@@ -192,6 +216,7 @@ describe('controls', () => {
     expect(preview.title).toBe('Load resorts near this place');
     preview.click();
     expect(onPreviewCommit).toHaveBeenCalledWith({ label: 'Munich', lat: 48, lon: 11 });
+    expect(document.getElementById('geolocate-button').querySelector('.spinner')).toBeNull();
     const options = [...document.getElementById('level-select').options];
     expect(options.map((o) => [o.value, o.textContent])).toEqual([
       ['beginner', 'Beginner'],
@@ -199,5 +224,41 @@ describe('controls', () => {
       ['expert', 'Expert'],
       ['powder', 'Powder Chaser'],
     ]);
+  });
+
+  it('with no location and not locating, #current-location is empty (no endless "Locating…")', () => {
+    renderSidebar(null, state(), {});
+    expect(document.getElementById('current-location').textContent).toBe('');
+  });
+
+  it('while locating: "Locating…", a spinner, aria-busy and a disabled button; none of it afterwards', () => {
+    const button = document.getElementById('geolocate-button');
+    renderSidebar(null, state({ loading: { ...LOADING, location: true } }), {});
+    expect(document.getElementById('current-location').textContent).toBe('Locating…');
+    const spinner = button.querySelector('.spinner');
+    expect(spinner).not.toBeNull();
+    expect(spinner.getAttribute('aria-hidden')).toBe('true');
+    expect(button.querySelector('svg').hasAttribute('hidden') || button.querySelector('svg').classList.contains('hidden')).toBe(true);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.disabled).toBe(true);
+    // A second render while still loading keeps one spinner.
+    renderSidebar(null, state({ loading: { ...LOADING, location: true } }), {});
+    expect(button.querySelectorAll('.spinner')).toHaveLength(1);
+    renderSidebar(null, state(), {});
+    expect(button.querySelector('.spinner')).toBeNull();
+    expect(button.hasAttribute('aria-busy')).toBe(false);
+    expect(button.querySelector('svg').hasAttribute('hidden') || button.querySelector('svg').classList.contains('hidden')).toBe(false);
+    expect(button.disabled).toBe(false);
+    expect(button.textContent).toContain('Use my location');
+  });
+
+  it('the geolocation hint shows the blocked or unsupported text, and is empty without a hint', () => {
+    const hint = document.getElementById('geolocate-hint');
+    renderSidebar(null, state({ geoHint: 'denied' }), {});
+    expect(hint.textContent).toBe("Location is blocked. Enable it in your browser's site settings, or type a city.");
+    renderSidebar(null, state({ geoHint: 'unsupported' }), {});
+    expect(hint.textContent).toBe("This browser can't share your location. Type a city instead.");
+    renderSidebar(null, state({ geoHint: null }), {});
+    expect(hint.textContent).toBe('');
   });
 });

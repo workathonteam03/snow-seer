@@ -10,7 +10,6 @@ function shell() {
       <nav id="step-nav" aria-label="Steps"><ol>
         <li><a href="#/">Search</a></li>
         <li><a href="#/resorts">Resorts</a></li>
-        <li><span>Resort</span></li>
       </ol></nav>
       <div id="search-summary"></div>
     </div>`;
@@ -32,7 +31,7 @@ describe('renderStepNav', () => {
   ])('marks %s as the current step and no other', (step, index) => {
     renderStepNav(bar, { step }, HREFS);
     const els = items(bar);
-    expect(els).toHaveLength(3);
+    expect(els).toHaveLength(step === 'resort' ? 3 : 2);
     els.forEach((el, i) => {
       if (i === index) expect(el.getAttribute('aria-current')).toBe('step');
       else expect(el.hasAttribute('aria-current')).toBe(false);
@@ -57,9 +56,20 @@ describe('renderStepNav', () => {
     expect(items(bar).map((el) => el.textContent)).toEqual(['Search', 'Resorts', 'Resort']);
   });
 
-  it('renders the Resort item as plain text without a resort href', () => {
+  it('renders only Search and Resorts on the Resorts step, even with a selected resort', () => {
+    const state = { step: 'resorts', selectedResortId: 'r1', rows: [{ resort: { id: 'r1', name: 'Vitosha' } }] };
+    renderStepNav(bar, state, HREFS);
+    expect(items(bar).map((el) => el.textContent)).toEqual(['Search', 'Resorts']);
+  });
+
+  it('removes the third item when going back from Resort to Resorts', () => {
     renderStepNav(bar, { step: 'resort' }, HREFS);
-    renderStepNav(bar, { step: 'resorts' }, { ...HREFS, resort: null });
+    renderStepNav(bar, { step: 'resorts' }, HREFS);
+    expect(items(bar)).toHaveLength(2);
+  });
+
+  it('renders the Resort item as plain text without a resort href', () => {
+    renderStepNav(bar, { step: 'resort' }, { ...HREFS, resort: null });
     const resort = items(bar)[2];
     expect(resort.tagName).toBe('SPAN');
     expect(resort.hasAttribute('href')).toBe(false);
@@ -76,7 +86,7 @@ describe('renderStepNav', () => {
   });
 
   it.each([
-    ['no resort selected', { step: 'resorts', selectedResortId: null, rows: [{ resort: { id: 'r1', name: 'Vitosha' } }] }],
+    ['no resort selected', { step: 'resort', selectedResortId: null, rows: [{ resort: { id: 'r1', name: 'Vitosha' } }] }],
     ['the resort row is unknown', { step: 'resort', selectedResortId: 'r9', rows: [] }],
   ])('keeps the label "Resort" when %s', (_n, state) => {
     renderStepNav(bar, state, HREFS);
@@ -102,7 +112,7 @@ describe('renderStepNav', () => {
 
   it('builds the list when the static markup has no items', () => {
     bar.querySelector('ol').replaceChildren();
-    renderStepNav(bar, { step: 'resorts' }, HREFS);
+    renderStepNav(bar, { step: 'resort' }, HREFS);
     expect(items(bar).map((el) => el.textContent)).toEqual(['Search', 'Resorts', 'Resort']);
   });
 

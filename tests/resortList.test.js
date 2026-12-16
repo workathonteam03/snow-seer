@@ -53,6 +53,13 @@ describe('renderResortCards', () => {
     handlers = { resortHref: (id) => '#/resort/' + id, onToggleCompare: vi.fn() };
   });
 
+  it('shows the snow depth chip on each card, … while loading', () => {
+    renderResortCards(container, state(), handlers);
+    expect(container.querySelector('li').textContent).toContain('Snow depth: 80 cm');
+    renderResortCards(container, state({ loading: { ...LOADING, weather: true } }), handlers);
+    expect(container.querySelector('li').textContent).toContain('Snow depth: …');
+  });
+
   it('numbers the cards in the given (ranked) order', () => {
     renderResortCards(container, state(), handlers);
     const items = [...container.querySelectorAll('li[data-resort-id]')];
@@ -201,6 +208,7 @@ describe('renderTable', () => {
       'Distance (km, straight line)',
       'Temp (°C)',
       'Snow (cm/24 h)',
+      'Snow depth (cm)',
       'Wind (km/h)',
       'Status',
       'Score',
@@ -214,7 +222,16 @@ describe('renderTable', () => {
     expect(trs.map((tr) => tr.querySelector('td').textContent)).toEqual(['1', '2', '3']);
     expect(trs[0].textContent).toContain('Near Hill');
     expect(trs[0].querySelector('[role="img"]').getAttribute('aria-label')).toMatch(/^GO, score/);
-    expect(trs[0].querySelector('td:nth-child(7)').className).not.toContain('hidden');
+    expect(trs[0].querySelector('td:nth-child(8)').className).not.toContain('hidden');
+  });
+
+  it('shows the snow depth in its own right-aligned cell, … while loading', () => {
+    renderTable(container, state(), handlers);
+    const cell = () => container.querySelector('tbody td:nth-child(7)');
+    expect(cell().textContent).toBe('80');
+    expect([...cell().classList]).toEqual(expect.arrayContaining(['text-right', 'tabular-nums']));
+    renderTable(container, state({ loading: { ...LOADING, weather: true } }), handlers);
+    expect(cell().textContent).toBe('…');
   });
 
   it('shows the powder alarm in the Resort cell at 15.1 cm only', () => {
@@ -301,7 +318,7 @@ describe('renderTable', () => {
     renderTable(container, state(), handlers);
     for (const tr of container.querySelectorAll('tbody tr')) {
       const others = [...tr.querySelectorAll('td')].filter((_, i) => i !== 2);
-      expect(others).toHaveLength(9);
+      expect(others).toHaveLength(10);
       for (const td of others) expect(classes(td)).toContain('whitespace-nowrap');
     }
   });
@@ -315,14 +332,14 @@ describe('renderTable', () => {
     for (const th of container.querySelectorAll('thead th')) expect(classes(th)).not.toContain('whitespace-nowrap');
   });
 
-  it('renders a very long name in full beside the powder badge, with all ten cells', () => {
+  it('renders a very long name in full beside the powder badge, with all eleven cells', () => {
     renderTable(container, state({ rows: [makeRow('long', LONG_NAME, day({ snowfallCm: 15.1 }))] }), handlers);
-    expect(container.querySelectorAll('tbody td')).toHaveLength(10);
+    expect(container.querySelectorAll('tbody td')).toHaveLength(11);
     const cell = container.querySelector('tbody td:nth-child(3)');
     expect(cell.querySelector('a').textContent).toBe(LONG_NAME);
     expect(cell.querySelector('.truncate, .text-ellipsis, .overflow-hidden')).toBeNull();
     expect(container.querySelector('[data-testid="powder-alarm"]').closest('td')).toBe(cell);
-    for (const n of [8, 9, 10]) expect(container.querySelector(`tbody td:nth-child(${n})`).textContent).not.toBe('');
+    for (const n of [9, 10, 11]) expect(container.querySelector(`tbody td:nth-child(${n})`).textContent).not.toBe('');
   });
 });
 
@@ -396,10 +413,10 @@ describe('OpenSkiMap link and resort facts', () => {
     expect(container.querySelector('a[data-testid="openskimap-link"]')).toBeNull();
   });
 
-  it('table name cell has the link and the header still has 10 columns', () => {
+  it('table name cell has the link and the header has 11 columns', () => {
     renderTable(container, state({ rows: [withResort()] }), handlers);
     expect(container.querySelector('tbody td:nth-child(3) a[data-testid="openskimap-link"]')).not.toBeNull();
-    expect(container.querySelectorAll('thead th')).toHaveLength(10);
+    expect(container.querySelectorAll('thead th')).toHaveLength(11);
   });
 
   const sizeLine = () => container.querySelector('tbody td:nth-child(3) [data-testid="resort-size"]');

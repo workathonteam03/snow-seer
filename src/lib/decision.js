@@ -13,6 +13,7 @@ const SHARED = {
   lowVisibility: 1000, // CAUTION below (m)
   avalancheSnow: 30, // AVALANCHE_RISK warning from (cm / 24 h); also the cap of the fresh-snow factor
   blizzardSnow: 5, // BLIZZARD_RISK (with wind ≥ cautionWind) from (cm / 24 h)
+  bareBaseCm: 5, // BASE_BARE NO-GO below (known depth only)
   thinBaseCm: 20, // BASE_THIN CAUTION below (known depth only)
   solidBaseCm: 50, // SNOW_BASE reason from
 };
@@ -129,7 +130,7 @@ const reason = (code, factor, severity, message) => ({ code, factor, severity, m
 const alert = (code, level, title, message) => ({ code, level, title, message });
 
 /**
- * Hybrid status (README "Rule order"): a NO-GO safety trigger vetoes; missing core data gives
+ * Hybrid status (README "Rule order"): a NO-GO safety trigger or bare ground vetoes; missing core data gives
  * CAUTION; otherwise the Match Score decides, and a CAUTION trigger caps GO at CAUTION.
  * The displayed `score` is the raw Match Score capped to its status (`SCORE_CAPS`).
  * `confidence` is 'full', 'partial' (a core or optional value was missing) or 'none' (no data).
@@ -165,7 +166,7 @@ export function evaluateConditions(conditions, level = DEFAULT_LEVEL) {
   const caution = [];
   const alerts = [];
 
-  // 1. NO-GO vetoes – each one raises a danger alert (Invariant 2).
+  // 1. NO-GO vetoes – each safety veto raises a danger alert (Invariant 2).
   if (isNum(wind) && wind > p.noGoWind) {
     const msg = `Wind ${fmt(wind)} km/h is above the ${fmt(p.noGoWind)} km/h limit`;
     noGo.push(reason('WIND_EXTREME', 'wind', 'no-go', msg));
@@ -186,6 +187,11 @@ export function evaluateConditions(conditions, level = DEFAULT_LEVEL) {
     const msg = `Rain ${fmt(rain)} mm/h is at or above the ${fmt(p.heavyRain)} mm/h heavy-rain limit`;
     noGo.push(reason('RAIN_HEAVY', 'rain', 'no-go', msg));
     alerts.push(alert('RAIN_HEAVY', 'danger', 'Heavy rain – wet-snow avalanche risk', msg));
+  }
+  // Bare ground is not a safety hazard, so it deliberately raises no alert.
+  if (isNum(depth) && depth < p.bareBaseCm) {
+    const msg = `Snow depth ${fmt(depth)} cm is below ${fmt(p.bareBaseCm)} cm – bare ground, not skiable`;
+    noGo.push(reason('BASE_BARE', 'snow', 'no-go', msg));
   }
 
   // 2. CAUTION caps.
@@ -224,7 +230,7 @@ export function evaluateConditions(conditions, level = DEFAULT_LEVEL) {
       ),
     );
   }
-  if (isNum(depth) && depth < p.thinBaseCm) {
+  if (isNum(depth) && depth >= p.bareBaseCm && depth < p.thinBaseCm) {
     caution.push(
       reason('BASE_THIN', 'snow', 'caution', `Snow base ${fmt(depth)} cm is thin (below ${fmt(p.thinBaseCm)} cm)`),
     );

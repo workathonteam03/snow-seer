@@ -191,7 +191,7 @@ describe('renderDecisionCard', () => {
     expect(contrastOverSnow(`${backing.className} ${line.className}`)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('shows ring, score, three tiles, summary, hint and the "All resorts" link', () => {
+  it('shows ring, score, four tiles, summary, hint and the "All resorts" link', () => {
     const row = makeRow('a', 'Nordkette', day());
     renderDecisionCard(container, state({ rows: [row], selectedResortId: 'a' }), handlers);
 
@@ -207,14 +207,17 @@ describe('renderDecisionCard', () => {
     expect(container.querySelector('[data-testid="score-line"]').textContent).toBe(`${row.score} / 100`);
 
     const tiles = container.querySelector('[data-testid="stat-tiles"]');
-    expect(tiles.children).toHaveLength(3);
+    expect(tiles.children).toHaveLength(4);
+    expect([...tiles.classList]).toEqual(expect.arrayContaining(['grid-cols-2', 'sm:grid-cols-4']));
+    expect(tiles.textContent).toContain('Snow depth');
+    expect(tiles.textContent).toContain('80 cm');
     expect(tiles.textContent).toContain('Temperature');
     expect(tiles.textContent).toContain('-5.0 °C');
     expect(tiles.textContent).toContain('Wind');
     expect(tiles.textContent).toContain('10 km/h');
     expect(tiles.textContent).toContain('Fresh snow');
     expect(tiles.textContent).toContain('5.0 cm');
-    expect(tiles.querySelectorAll('svg')).toHaveLength(3);
+    expect(tiles.querySelectorAll('svg')).toHaveLength(4);
 
     expect(container.querySelector('[data-testid="decision-summary"]').textContent).toBe(
       'Fresh snow, a solid snow base, light winds and comfortable temperatures.',
@@ -226,6 +229,13 @@ describe('renderDecisionCard', () => {
     expect(link.className).toContain('rounded-full');
     expect(container.textContent).not.toContain('Compare resorts');
     expect([...container.querySelectorAll('button')].some((b) => b.textContent.includes('resorts'))).toBe(false);
+  });
+
+  it('the snow depth tile shows — for an unknown depth', () => {
+    const row = makeRow('a', 'Nordkette', day({ snowDepthCm: null }));
+    renderDecisionCard(container, state({ rows: [row], selectedResortId: 'a' }), handlers);
+    const tile = container.querySelector('[data-testid="stat-tiles"]').children[3];
+    expect(tile.textContent).toBe('—Snow depth');
   });
 
   it.each([

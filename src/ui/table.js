@@ -90,6 +90,7 @@ export function renderTable(container, state, handlers) {
       h('td', { className: `${TD} text-right tabular-nums` }, fmtValue(resort.distanceKm, 1)),
       h('td', { className: `${TD} text-right tabular-nums` }, loading.weather ? '…' : fmtValue(c?.temperatureC, 1)),
       h('td', { className: `${TD} text-right tabular-nums` }, loading.weather ? '…' : fmtValue(c?.snowfallCm, 1)),
+      h('td', { className: `${TD} text-right tabular-nums` }, loading.weather ? '…' : fmtValue(c?.snowDepthCm, 0)),
       h('td', { className: `${TD} text-right tabular-nums` }, loading.weather ? '…' : fmtValue(c?.windKmh, 0)),
       h(
         'td',
@@ -137,6 +138,7 @@ export function renderTable(container, state, handlers) {
         h('th', { className: `${TH} text-right`, scope: 'col' }, 'Distance (km, straight line)'),
         h('th', { className: `${TH} text-right`, scope: 'col' }, 'Temp (°C)'),
         h('th', { className: `${TH} text-right`, scope: 'col' }, 'Snow (cm/24 h)'),
+        h('th', { className: `${TH} text-right`, scope: 'col' }, 'Snow depth (cm)'),
         h('th', { className: `${TH} text-right`, scope: 'col' }, 'Wind (km/h)'),
         h('th', { className: TH, scope: 'col' }, 'Status'),
         h('th', { className: TH, scope: 'col' }, 'Score'),

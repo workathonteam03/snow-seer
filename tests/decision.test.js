@@ -13,6 +13,7 @@ import {
   SCORE_THRESHOLDS,
   SCORE_CAPS,
 } from '../src/lib/decision.js';
+import { matchScore } from '../src/lib/matchScore.js';
 
 /** Good GO day for Intermediate unless a field is overridden. */
 const day = (over = {}) => {
@@ -39,6 +40,7 @@ const perfect = (over = {}) => day({ temperatureC: -6, snowfallCm: 30, windKmh: 
 
 const codes = (d) => d.reasons.map((r) => r.code);
 const alertCodes = (d) => d.alerts.map((a) => a.code);
+// The safety vetoes: each raises a danger alert. The bare-ground veto (BASE_BARE) is not one of them.
 const VETOES = ['WIND_EXTREME', 'GUST_EXTREME', 'COLD_EXTREME', 'RAIN_HEAVY'];
 const isVetoed = (d) => d.reasons.some((r) => VETOES.includes(r.code));
 
@@ -210,6 +212,71 @@ describe('evaluateConditions – spec boundaries (Intermediate)', () => {
   });
 });
 
+describe('evaluateConditions – bare ground', () => {
+  it('bare ground: 4.9 cm → NO-GO BASE_BARE (no alert, score ≤ 44), 5 cm → CAUTION BASE_THIN, 0 cm on a perfect day → NO-GO', () => {
+    const c = day({ snowDepthCm: 4.9 });
+    const bare = evaluateConditions(c);
+    expect(bare.status).toBe('NO-GO');
+    expect(codes(bare)).toContain('BASE_BARE');
+    expect(codes(bare)).not.toContain('BASE_THIN');
+    expect(alertCodes(bare)).not.toContain('BASE_BARE');
+    expect(bare.score).toBeLessThanOrEqual(44);
+    expect(bare.rawScore).toBe(matchScore(c, SKIER_PROFILES.intermediate));
+
+    const thin = evaluateConditions(day({ snowDepthCm: 5 }));
+    expect(thin.status).toBe('CAUTION');
+    expect(codes(thin)).toContain('BASE_THIN');
+    expect(codes(thin)).not.toContain('BASE_BARE');
+
+    const zero = evaluateConditions(perfect({ snowDepthCm: 0 }));
+    expect(zero.status).toBe('NO-GO');
+    expect(zero.reasons.find((r) => r.code === 'BASE_BARE')).toEqual({
+      code: 'BASE_BARE',
+      factor: 'snow',
+      severity: 'no-go',
+      message: 'Snow depth 0 cm is below 5 cm – bare ground, not skiable',
+    });
+  });
+
+  it('bare-ground veto wins over missing core data', () => {
+    const d = evaluateConditions(day({ snowDepthCm: 0, windKmh: null }));
+    expect(d.status).toBe('NO-GO');
+    expect(codes(d)).not.toContain('INCOMPLETE_DATA');
+    expect(d.confidence).toBe('partial');
+  });
+
+  it('safety vetoes come before BASE_BARE', () => {
+    const d = evaluateConditions(day({ snowDepthCm: 0, windKmh: 60 }));
+    expect(codes(d)[0]).toBe('WIND_EXTREME');
+    expect(codes(d)).toContain('BASE_BARE');
+  });
+
+  it('holds the bare/thin split, the alerts and unknown depth across depths and levels', () => {
+    const DEPTHS = [0, 4.9, 5, 19.9, 20, 80, null];
+    for (const level of SKIER_LEVELS) {
+      for (const depth of DEPTHS) {
+        for (const base of [day(), perfect(), day({ windKmh: 60 })]) {
+          const d = evaluateConditions({ ...base, snowDepthCm: depth }, level);
+          const label = `${level} ${depth} ${base.windKmh}`;
+          const bare = depth !== null && depth < 5;
+          const thin = depth !== null && depth >= 5 && depth < 20;
+          expect(codes(d).includes('BASE_BARE'), label).toBe(bare);
+          expect(codes(d).includes('BASE_THIN'), label).toBe(thin);
+          if (bare) expect(d.status, label).toBe('NO-GO');
+          if (thin) expect(d.status, label).not.toBe('GO');
+          expect(alertCodes(d), label).toEqual(alertCodes(evaluateConditions(base, level)));
+          if (isVetoed(d))
+            expect(
+              d.alerts.some((a) => a.level === 'danger'),
+              label,
+            ).toBe(true);
+          if (depth === null) expect(d.confidence, label).toBe('partial');
+        }
+      }
+    }
+  });
+});
+
 // Grid for the property checks.
 const TEMPS = [-30, -25, -20.1, -20, -18, -15.1, -12, -9, -5, 0, 2, 2.1, 5, null];
 const WINDS = [0, 19.9, 20, 29.9, 30, 35, 35.1, 38, 40, 50, 50.1, 55.1, 60, 65.1, 70, null];
@@ -236,7 +303,7 @@ function* grid() {
 }
 
 describe('evaluateConditions – invariants', () => {
-  it('every vetoed NO-GO carries a danger alert (gusts too); a score-only NO-GO carries NOT_WORTH_IT first', () => {
+  it('every vetoed NO-GO carries a danger alert (gusts too); a non-safety NO-GO carries NOT_WORTH_IT or BASE_BARE first', () => {
     for (const level of SKIER_LEVELS) {
       for (const c of grid()) {
         const d = evaluateConditions(c, level);
@@ -244,7 +311,7 @@ describe('evaluateConditions – invariants', () => {
         if (isVetoed(d)) {
           expect(d.alerts.some((a) => a.level === 'danger')).toBe(true);
           for (const r of d.reasons.filter((x) => VETOES.includes(x.code))) expect(alertCodes(d)).toContain(r.code);
-        } else expect(codes(d)[0]).toBe('NOT_WORTH_IT');
+        } else expect(['NOT_WORTH_IT', 'BASE_BARE']).toContain(codes(d)[0]);
       }
     }
   });
@@ -323,7 +390,15 @@ describe('skier levels', () => {
     for (const level of SKIER_LEVELS) {
       const { comfortWind, cautionGust, noGoGust, freshShare, freshK } = expected[level];
       const p = SKIER_PROFILES[level];
-      expect(p).toMatchObject({ comfortWind, cautionGust, noGoGust, warmSpanC: 10, thinBaseCm: 20, solidBaseCm: 50 });
+      expect(p).toMatchObject({
+        comfortWind,
+        cautionGust,
+        noGoGust,
+        warmSpanC: 10,
+        bareBaseCm: 5,
+        thinBaseCm: 20,
+        solidBaseCm: 50,
+      });
       expect(p.match).toMatchObject({ freshShare, freshK, baseFullCm: 100 });
       expect(Object.keys(p.match.weights).sort()).toEqual(['gust', 'rain', 'snow', 'temp', 'vis', 'wind']);
       expect(Object.values(p.match.weights).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);

@@ -38,7 +38,7 @@ describe('icon', () => {
 
   it('every ICON_NAMES entry renders', () => {
     expect(Object.isFrozen(ICON_NAMES)).toBe(true);
-    expect(ICON_NAMES).toHaveLength(23);
+    expect(ICON_NAMES).toHaveLength(24);
     for (const name of ICON_NAMES) {
       const el = icon(name);
       expect(el.children.length).toBeGreaterThan(0);

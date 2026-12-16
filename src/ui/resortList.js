@@ -6,6 +6,7 @@ import { formatDayLabel } from '../lib/dates.js';
 import { openSkiMapLink } from './openSkiMapLink.js';
 import { resortFacts, countLabel } from '../lib/resortFacts.js';
 import { EMPTY_LIST_MESSAGE } from './emptyState.js';
+import { rowNavigate } from './rowNav.js';
 
 function stat(iconName, label, value) {
   return h(
@@ -50,7 +51,8 @@ export function renderResortCards(container, state, handlers) {
         {
           dataset: { resortId: resort.id },
           'aria-current': selected ? 'true' : null,
-          className: `rounded-3xl bg-white p-3 shadow-sm ring-1 ${selected ? 'ring-2 ring-navy-800' : 'ring-ice-200'}`,
+          onClick: rowNavigate(handlers.resortHref(resort.id)),
+          className: `cursor-pointer rounded-3xl bg-white p-3 shadow-sm ring-1 ${selected ? 'ring-2 ring-navy-800' : 'ring-ice-200'}`,
         },
         h(
           'div',

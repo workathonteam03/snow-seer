@@ -66,6 +66,25 @@ describe('renderStepNav', () => {
     expect(resort.textContent).toBe('Resort');
   });
 
+  it('labels the third step with the selected resort name and a title', () => {
+    const state = { step: 'resort', selectedResortId: 'r1', rows: [{ resort: { id: 'r1', name: 'Vitosha' } }] };
+    renderStepNav(bar, state, HREFS);
+    const resort = items(bar)[2];
+    expect(resort.textContent).toBe('Vitosha');
+    expect(resort.getAttribute('title')).toBe('Vitosha');
+    expect(resort.classList.contains('truncate')).toBe(true);
+  });
+
+  it.each([
+    ['no resort selected', { step: 'resorts', selectedResortId: null, rows: [{ resort: { id: 'r1', name: 'Vitosha' } }] }],
+    ['the resort row is unknown', { step: 'resort', selectedResortId: 'r9', rows: [] }],
+  ])('keeps the label "Resort" when %s', (_n, state) => {
+    renderStepNav(bar, state, HREFS);
+    const resort = items(bar)[2];
+    expect(resort.textContent).toBe('Resort');
+    expect(resort.hasAttribute('title')).toBe(false);
+  });
+
   it('hides the step bar on the search step and shows it otherwise', () => {
     renderStepNav(bar, { step: 'resorts' }, HREFS);
     expect(bar.hidden).toBe(false);

@@ -4,6 +4,7 @@ import { icon } from './icons.js';
 import { formatDayLabel } from '../lib/dates.js';
 import { openSkiMapLink } from './openSkiMapLink.js';
 import { EMPTY_LIST_MESSAGE } from './emptyState.js';
+import { rowNavigate } from './rowNav.js';
 
 const TH = 'px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-navy-800';
 const TD = 'px-3 py-2.5 text-sm whitespace-nowrap';
@@ -28,7 +29,11 @@ export function renderTable(container, state, handlers) {
     const checked = compareIds.includes(resort.id);
     return h(
       'tr',
-      { className: selected ? 'bg-ice-100 ring-2 ring-inset ring-navy-800' : 'hover:bg-ice-50', 'aria-selected': selected ? 'true' : 'false' },
+      {
+        className: `cursor-pointer ${selected ? 'bg-ice-100 ring-2 ring-inset ring-navy-800' : 'hover:bg-ice-50'}`,
+        'aria-selected': selected ? 'true' : 'false',
+        onClick: rowNavigate(handlers.resortHref(resort.id)),
+      },
       h('td', { className: `${TD} font-bold tabular-nums text-navy-900` }, String(i + 1)),
       h(
         'td',

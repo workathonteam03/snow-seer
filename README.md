@@ -98,9 +98,10 @@ notice, and the step bar is hidden there.
 
    Links and facts: cards, table rows and the decision card link to the resort on openskimap.org (`?obj=<id>`);
    Overpass-fallback resorts link to the map position instead (`#zoom/lat/lon`). On the Resorts overview, lifts, runs
-   (downhill runs) and country from the bundled dataset are shown on the cards and in the compare view; the table's
-   resort cell carries the link only. On the resort detail step the decision card shows the country and the link,
-   and lifts and runs are in the resort profile below it. Unknown values are omitted. These are plain links, with no
+   (downhill runs) and country from the bundled dataset are shown on the cards and in the compare view. The table shows
+   lifts and runs as a small second line under the resort name; it gets no extra columns. On the resort detail step the
+   decision card's facts line shows country, lifts, runs and the link, and the resort profile below repeats the counts
+   with more detail. Unknown values are omitted, and a recorded 0 is shown as 0. These are plain links, with no
    network calls.
 
    To refresh the data run `npm run update-resorts`: it re-downloads the OpenSkiMap ski areas and writes two files

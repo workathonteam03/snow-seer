@@ -252,9 +252,37 @@ describe('OpenSkiMap link and resort facts', () => {
     expect(container.querySelector('a[data-testid="openskimap-link"]')).toBeNull();
   });
 
-  it('table name cell has the link and the header is unchanged', () => {
+  it('table name cell has the link and the header still has 10 columns', () => {
     renderTable(container, state({ rows: [withResort()] }), handlers);
     expect(container.querySelector('tbody td:nth-child(3) a[data-testid="openskimap-link"]')).not.toBeNull();
     expect(container.querySelectorAll('thead th')).toHaveLength(10);
+  });
+
+  const sizeLine = () => container.querySelector('tbody td:nth-child(3) [data-testid="resort-size"]');
+
+  it('table shows lifts and runs under the resort name, outside the name link', () => {
+    renderTable(container, state({ rows: [withResort()] }), handlers);
+    expect(sizeLine().textContent).toBe('12 lifts · 34 runs');
+    const name = container.querySelector('tbody td:nth-child(3) a');
+    expect(name.textContent).toBe('Near Hill');
+    expect(name.contains(sizeLine())).toBe(false);
+  });
+
+  it('table shows zero counts', () => {
+    renderTable(container, state({ rows: [withResort({ lifts: 0 })] }), handlers);
+    expect(sizeLine().textContent).toBe('0 lifts · 34 runs');
+  });
+
+  it('Overpass table row has no size line', () => {
+    renderTable(container, state({ rows: [osmRow()] }), handlers);
+    expect(sizeLine()).toBeNull();
+    const cell = container.querySelector('tbody td:nth-child(3)').textContent;
+    expect(cell).not.toMatch(/\d+ (lifts?|runs?)/);
+    expect(cell).not.toContain('undefined');
+  });
+
+  it('table size line shows while weather loads', () => {
+    renderTable(container, state({ rows: [withResort()], loading: { ...LOADING, weather: true } }), handlers);
+    expect(sizeLine().textContent).toBe('12 lifts · 34 runs');
   });
 });

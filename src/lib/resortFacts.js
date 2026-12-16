@@ -25,3 +25,12 @@ export function resortFacts(resort) {
 export function countLabel(n, one, many) {
   return `${n} ${n === 1 ? one : many}`;
 }
+
+/** "18 lifts · 55 runs" / "1 lift" / "0 runs"; null when neither count is known. */
+export function liftsRunsLabel(resort) {
+  const { lifts, runs } = resortFacts(resort);
+  const parts = [];
+  if (lifts !== undefined) parts.push(countLabel(lifts, 'lift', 'lifts'));
+  if (runs !== undefined) parts.push(countLabel(runs, 'run', 'runs'));
+  return parts.length > 0 ? parts.join(' · ') : null;
+}

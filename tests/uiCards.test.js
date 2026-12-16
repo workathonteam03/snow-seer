@@ -468,20 +468,47 @@ describe('renderDecisionCard OpenSkiMap facts', () => {
     return container;
   };
 
-  it('shows country and link after the location line, no lift/run counts; title stays plain', () => {
+  it('shows country, lift and run counts and link after the location line; title stays plain', () => {
     const c = render({ source: 'openskimap', id: ID, country: 'AT', lifts: 12, runs: 34 });
     const title = c.querySelector('#decision-title');
     const facts = c.querySelector('[data-testid="resort-facts"]');
     expect(facts.parentElement).toBe(title.parentElement);
     expect(facts.previousElementSibling).toBe(title.nextElementSibling);
-    for (const t of ['Austria']) expect(facts.textContent).toContain(t);
-    expect(facts.textContent).not.toMatch(/\d+ (lifts?|runs?)/);
+    const text = facts.textContent;
+    for (const t of ['Austria', '12 lifts', '34 runs', 'Lifts: ', 'Runs: ']) expect(text).toContain(t);
+    expect(text.indexOf('Austria')).toBeLessThan(text.indexOf('12 lifts'));
+    expect(text.indexOf('12 lifts')).toBeLessThan(text.indexOf('34 runs'));
+    expect(facts.lastElementChild).toBe(facts.querySelector('a'));
     const link = facts.querySelector('a');
     expect(link.textContent).toBe('View on OpenSkiMap');
     expect(link.getAttribute('href')).toBe(`https://openskimap.org/?obj=${ID}`);
     expect(title.textContent).toBe('Nordkette');
     expect(title.querySelector('a')).toBeNull();
     expect(contrastOverSnow(`${facts.parentElement.className} ${facts.className}`)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('decision card keeps zero and singular counts', () => {
+    const c = render({ source: 'openskimap', id: ID, country: 'AT', lifts: 0, runs: 1 });
+    const text = c.querySelector('[data-testid="resort-facts"]').textContent;
+    expect(text).toContain('0 lifts');
+    expect(text).toContain('1 run');
+    expect(text).not.toMatch(/1 runs/);
+  });
+
+  it('decision card shows only the known count', () => {
+    const c = render({ source: 'openskimap', id: ID, runs: 34 });
+    const text = c.querySelector('[data-testid="resort-facts"]').textContent;
+    expect(text).toContain('34 runs');
+    expect(text).not.toContain('Lifts');
+    expect(text).not.toContain('undefined');
+  });
+
+  it('decision banner grows instead of clipping', () => {
+    const c = render({ source: 'openskimap', id: ID });
+    const banner = c.querySelector('#decision-title').closest('.relative.overflow-hidden');
+    expect([...banner.classList]).toEqual(expect.arrayContaining(['min-h-40', 'sm:min-h-44']));
+    expect(banner.classList.contains('h-40')).toBe(false);
+    expect(banner.classList.contains('sm:h-44')).toBe(false);
   });
 
   it('Overpass resort gets the map link and no counts', () => {

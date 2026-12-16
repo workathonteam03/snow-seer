@@ -4,6 +4,10 @@ All notable changes to Snow Seer are documented in this file. The format is base
 
 ## [Unreleased]
 
+### Added
+
+- Lift and run counts in the resort table (under the name) and on the decision card (#49).
+
 ## [1.0.0] - 2026-12-16
 
 ### Added

@@ -1,0 +1,7 @@
+# Prettier formats JavaScript only. These exclusions keep format-on-save in step with `npm run format`.
+index.html
+src/style.css
+*.md
+*.json
+tests/fixtures/
+dist/

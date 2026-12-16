@@ -6,7 +6,15 @@ import { evaluateConditions, scoreConditions } from '../src/lib/decision.js';
 import { hasPowderAlarm } from '../src/lib/matchScore.js';
 import { rankRows } from '../src/lib/ranking.js';
 
-const day = (over = {}) => ({ temperatureC: -5, snowfallCm: 5, windKmh: 10, visibilityM: 10000, rainMmH: 0, snowDepthCm: 80, ...over });
+const day = (over = {}) => ({
+  temperatureC: -5,
+  snowfallCm: 5,
+  windKmh: 10,
+  visibilityM: 10000,
+  rainMmH: 0,
+  snowDepthCm: 80,
+  ...over,
+});
 const makeRow = (id, name, conditions, distanceKm = 10) => ({
   resort: { id, name, distanceKm },
   conditions,
@@ -14,13 +22,26 @@ const makeRow = (id, name, conditions, distanceKm = 10) => ({
   score: scoreConditions(conditions, 'intermediate'),
   powderAlarm: hasPowderAlarm(conditions),
   week: [],
-  goldenDay: conditions ? { date: '2026-12-17', status: 'GO', score: 88, snowfallCm: 8, windKmh: 12, powderAlarm: false } : null,
+  goldenDay: conditions
+    ? { date: '2026-12-17', status: 'GO', score: 88, snowfallCm: 8, windKmh: 12, powderAlarm: false }
+    : null,
 });
 const LOADING = { location: false, resorts: false, weather: false, geocode: false };
 const rows = () =>
-  rankRows([makeRow('far', 'Far Peak', day({ windKmh: 55 }), 3), makeRow('near', 'Near Hill', day(), 20), makeRow('mid', 'Mid Alp', day({ windKmh: 33 }), 8)]);
+  rankRows([
+    makeRow('far', 'Far Peak', day({ windKmh: 55 }), 3),
+    makeRow('near', 'Near Hill', day(), 20),
+    makeRow('mid', 'Mid Alp', day({ windKmh: 33 }), 8),
+  ]);
 // A missing location now means "no location yet", so the default state carries one.
-const state = (over = {}) => ({ rows: rows(), location: { label: 'X', lat: 0, lon: 0 }, loading: LOADING, compareIds: [], selectedResortId: null, ...over });
+const state = (over = {}) => ({
+  rows: rows(),
+  location: { label: 'X', lat: 0, lon: 0 },
+  loading: LOADING,
+  compareIds: [],
+  selectedResortId: null,
+  ...over,
+});
 
 describe('renderResortCards', () => {
   let container;
@@ -103,7 +124,16 @@ describe('renderResortCards', () => {
   });
 
   it('shows the powder alarm badge at 15.1 cm and not at 15 cm', () => {
-    renderResortCards(container, state({ rows: [makeRow('p', 'Powder Bowl', day({ snowfallCm: 15.1 })), makeRow('q', 'Fifteen', day({ snowfallCm: 15 }))] }), handlers);
+    renderResortCards(
+      container,
+      state({
+        rows: [
+          makeRow('p', 'Powder Bowl', day({ snowfallCm: 15.1 })),
+          makeRow('q', 'Fifteen', day({ snowfallCm: 15 })),
+        ],
+      }),
+      handlers,
+    );
     const badges = container.querySelectorAll('[data-testid="powder-alarm"]');
     expect(badges).toHaveLength(1);
     expect(badges[0].closest('li').dataset.resortId).toBe('p');
@@ -164,7 +194,18 @@ describe('renderTable', () => {
   it('headers include all original columns + "#" + "Score"', () => {
     renderTable(container, state(), handlers);
     const heads = [...container.querySelectorAll('thead th')].map((th) => th.textContent.trim());
-    expect(heads).toEqual(['#', 'Compare', 'Resort', 'Distance (km, straight line)', 'Temp (°C)', 'Snow (cm/24 h)', 'Wind (km/h)', 'Status', 'Score', 'Golden ski day']);
+    expect(heads).toEqual([
+      '#',
+      'Compare',
+      'Resort',
+      'Distance (km, straight line)',
+      'Temp (°C)',
+      'Snow (cm/24 h)',
+      'Wind (km/h)',
+      'Status',
+      'Score',
+      'Golden ski day',
+    ]);
   });
 
   it('rows follow the ranked order with rank numbers and score rings', () => {
@@ -177,7 +218,16 @@ describe('renderTable', () => {
   });
 
   it('shows the powder alarm in the Resort cell at 15.1 cm only', () => {
-    renderTable(container, state({ rows: [makeRow('p', 'Powder Bowl', day({ snowfallCm: 15.1 })), makeRow('q', 'Fifteen', day({ snowfallCm: 15 }))] }), handlers);
+    renderTable(
+      container,
+      state({
+        rows: [
+          makeRow('p', 'Powder Bowl', day({ snowfallCm: 15.1 })),
+          makeRow('q', 'Fifteen', day({ snowfallCm: 15 })),
+        ],
+      }),
+      handlers,
+    );
     const badges = container.querySelectorAll('[data-testid="powder-alarm"]');
     expect(badges).toHaveLength(1);
     expect(badges[0].closest('td').textContent).toContain('Powder Bowl');
@@ -234,7 +284,8 @@ describe('renderTable', () => {
     expect(container.textContent).toContain('No resorts loaded yet.');
   });
 
-  const LONG_NAME = 'Estación Invernal y de Montaña Valgrande-Pajares, Estación Invernal y de Montaña Valgrande-Payares';
+  const LONG_NAME =
+    'Estación Invernal y de Montaña Valgrande-Pajares, Estación Invernal y de Montaña Valgrande-Payares';
   const classes = (el) => el.className.split(/\s+/);
 
   it('lets the Resort cell wrap: no nowrap, a wrapping flex row with a min width, the name may break anywhere', () => {
@@ -279,7 +330,17 @@ describe('OpenSkiMap link and resort facts', () => {
   const ID = '0018ac9167d2eb926dddd7c3e295025348af7ef3';
   const withResort = (over) => {
     const r = makeRow('near', 'Near Hill', day(), 20);
-    r.resort = { ...r.resort, source: 'openskimap', id: ID, lat: 47, lon: 11, country: 'AT', lifts: 12, runs: 34, ...over };
+    r.resort = {
+      ...r.resort,
+      source: 'openskimap',
+      id: ID,
+      lat: 47,
+      lon: 11,
+      country: 'AT',
+      lifts: 12,
+      runs: 34,
+      ...over,
+    };
     return r;
   };
   const osmRow = () => {
@@ -324,7 +385,9 @@ describe('OpenSkiMap link and resort facts', () => {
   it('Overpass card gets a map link and no stats', () => {
     renderResortCards(container, state({ rows: [osmRow()] }), handlers);
     expect(container.querySelector('a[data-testid="openskimap-link"]').dataset.linkKind).toBe('map');
-    expect(container.querySelector('a[data-testid="openskimap-link"]').getAttribute('href')).toBe('https://openskimap.org/#13/47.5/11.5');
+    expect(container.querySelector('a[data-testid="openskimap-link"]').getAttribute('href')).toBe(
+      'https://openskimap.org/#13/47.5/11.5',
+    );
     for (const w of ['Lifts', 'Runs', 'Country', 'undefined']) expect(container.textContent).not.toContain(w);
   });
 
@@ -404,15 +467,23 @@ describe('whole row / tile opens the resort', () => {
     expect(window.location.hash).toBe('#/resort/near');
   });
 
-  it.each(cases)('clicking the checkbox, its label, the OpenSkiMap link or the name in the %s does not navigate', (_n, render, tag) => {
-    setup(render, tag);
-    const targets = [container.querySelector('input[type=checkbox]'), container.querySelector('label'), container.querySelector('a[data-testid="openskimap-link"]'), [...container.querySelectorAll('a')].find((a) => a.textContent === 'Near Hill')].filter(Boolean);
-    for (const el of targets) {
-      el.addEventListener('click', (e) => e.preventDefault());
-      el.click();
-      expect(window.location.hash).toBe('');
-    }
-  });
+  it.each(cases)(
+    'clicking the checkbox, its label, the OpenSkiMap link or the name in the %s does not navigate',
+    (_n, render, tag) => {
+      setup(render, tag);
+      const targets = [
+        container.querySelector('input[type=checkbox]'),
+        container.querySelector('label'),
+        container.querySelector('a[data-testid="openskimap-link"]'),
+        [...container.querySelectorAll('a')].find((a) => a.textContent === 'Near Hill'),
+      ].filter(Boolean);
+      for (const el of targets) {
+        el.addEventListener('click', (e) => e.preventDefault());
+        el.click();
+        expect(window.location.hash).toBe('');
+      }
+    },
+  );
 
   it('ignores a click that ends a text selection', () => {
     setup(renderResortCards, 'ol');

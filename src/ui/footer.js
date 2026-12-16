@@ -7,7 +7,8 @@ const LINK = 'underline text-white hover:text-ice-200';
 const HEADING = 'mb-2 text-xs font-semibold uppercase tracking-wide text-ice-200';
 
 const external = (href, text) => h('a', { href, rel: 'noopener', className: LINK }, text);
-const route = (key, text, props = {}) => h('a', { href: '#/', 'data-footer-link': key, className: LINK, ...props }, text);
+const route = (key, text, props = {}) =>
+  h('a', { href: '#/', 'data-footer-link': key, className: LINK, ...props }, text);
 
 function companyColumn(company) {
   const name = company.legalForm ? `${company.name} ${company.legalForm}` : company.name;
@@ -50,7 +51,15 @@ function sourcesColumn(urls) {
         ', ODbL, via ',
         external(urls.openSkiMap, 'OpenSkiMap'),
       ),
-      h('li', {}, 'Weather data by ', external(urls.openMeteo, 'Open-Meteo.com'), ' (', external(urls.ccBy40, 'CC BY 4.0'), ')'),
+      h(
+        'li',
+        {},
+        'Weather data by ',
+        external(urls.openMeteo, 'Open-Meteo.com'),
+        ' (',
+        external(urls.ccBy40, 'CC BY 4.0'),
+        ')',
+      ),
     ),
   );
 }

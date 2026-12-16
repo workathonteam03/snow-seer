@@ -55,7 +55,9 @@ describe('viteDefines', () => {
 
 describe('formatVersion', () => {
   it('joins version, commit and date with a middle dot', () => {
-    expect(formatVersion({ version: '1.0.0', commit: 'abc1234', date: '2026-12-16' })).toBe('v1.0.0 \u00B7 abc1234 \u00B7 2026-12-16');
+    expect(formatVersion({ version: '1.0.0', commit: 'abc1234', date: '2026-12-16' })).toBe(
+      'v1.0.0 \u00B7 abc1234 \u00B7 2026-12-16',
+    );
   });
 
   it('drops an empty date', () => {

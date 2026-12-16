@@ -31,9 +31,19 @@ export function renderResortProfile(container, state) {
     const { sentences, facts } = describeResort(resort, profile.data);
     body.push(...sentences.map((s) => h('p', { className: 'text-sm text-navy-900' }, s)), factList(facts));
   } else if (profile.status === 'error') {
-    body.push(h('p', { className: 'text-sm text-slate-600' }, 'Could not load the resort profile.'), factList(describeResort(resort, null).facts));
+    body.push(
+      h('p', { className: 'text-sm text-slate-600' }, 'Could not load the resort profile.'),
+      factList(describeResort(resort, null).facts),
+    );
   } else {
-    body.push(h('p', { className: 'text-sm text-slate-600' }, h('span', { className: 'spinner mr-2', 'aria-hidden': 'true' }), 'Loading resort profile…'));
+    body.push(
+      h(
+        'p',
+        { className: 'text-sm text-slate-600' },
+        h('span', { className: 'spinner mr-2', 'aria-hidden': 'true' }),
+        'Loading resort profile…',
+      ),
+    );
   }
 
   container.hidden = false;

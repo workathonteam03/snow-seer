@@ -15,7 +15,9 @@ const hangingFetch = (_url, init) =>
 
 describe('fetchJson', () => {
   it('returns parsed JSON on success', async () => {
-    await expect(fetchJson('https://x.test', { fetchImpl: async () => jsonResponse({ ok: 1 }) })).resolves.toEqual({ ok: 1 });
+    await expect(fetchJson('https://x.test', { fetchImpl: async () => jsonResponse({ ok: 1 }) })).resolves.toEqual({
+      ok: 1,
+    });
   });
 
   it('passes method, headers and body through', async () => {
@@ -88,19 +90,30 @@ describe('fetchJson requireJson', () => {
   const typed = (body, type) => async () => new Response(body, { status: 200, headers: { 'Content-Type': type } });
 
   it('rejects a text/html body as parse even when the text is valid JSON', async () => {
-    const err = await fetchJson('https://x.test', { requireJson: true, fetchImpl: typed('{"elements":[]}', 'text/html; charset=utf-8') }).catch((e) => e);
+    const err = await fetchJson('https://x.test', {
+      requireJson: true,
+      fetchImpl: typed('{"elements":[]}', 'text/html; charset=utf-8'),
+    }).catch((e) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err.kind).toBe('parse');
     expect(err.message).toBe('Response is not JSON (text/html; charset=utf-8)');
   });
 
   it('rejects application/xml', async () => {
-    const err = await fetchJson('https://x.test', { requireJson: true, fetchImpl: typed('{}', 'application/xml') }).catch((e) => e);
+    const err = await fetchJson('https://x.test', {
+      requireJson: true,
+      fetchImpl: typed('{}', 'application/xml'),
+    }).catch((e) => e);
     expect(err.kind).toBe('parse');
   });
 
   it('accepts application/json; charset=utf-8', async () => {
-    await expect(fetchJson('https://x.test', { requireJson: true, fetchImpl: typed('{"a":1}', 'application/json; charset=utf-8') })).resolves.toEqual({ a: 1 });
+    await expect(
+      fetchJson('https://x.test', {
+        requireJson: true,
+        fetchImpl: typed('{"a":1}', 'application/json; charset=utf-8'),
+      }),
+    ).resolves.toEqual({ a: 1 });
   });
 
   it('tolerates a missing Content-Type header and lets JSON.parse decide', async () => {

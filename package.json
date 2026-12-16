@@ -9,6 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "lint": "eslint . && prettier --check \"src/**/*.js\" \"tests/**/*.js\" \"scripts/**/*.mjs\" \"vite.config.js\" \"eslint.config.js\"",
+    "format": "prettier --write \"src/**/*.js\" \"tests/**/*.js\" \"scripts/**/*.mjs\" \"vite.config.js\" \"eslint.config.js\"",
     "update-resorts": "node scripts/update-resorts.mjs"
   },
   "dependencies": {
@@ -16,9 +18,13 @@
     "marked": "^18.4.2"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.5",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "jsdom": "^31.3.0",
     "pinyin-pro": "^3.29.5",
+    "prettier": "^3.10.3",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.3",
     "vitest": "^5.1.2"

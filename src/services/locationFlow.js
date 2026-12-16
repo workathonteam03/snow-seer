@@ -67,7 +67,8 @@ export function createLocationFlow({
       if (!noUserCommitSince()) return;
       const kind = classifyGeoError(err);
       if (kind === 'denied' || kind === 'unsupported') store.setState({ geoHint: kind });
-      else if (!startup) geoErrorId = notices.add({ key: 'geo-error', kind: 'warning', origin: 'user', message: GEO_MESSAGES[kind] });
+      else if (!startup)
+        geoErrorId = notices.add({ key: 'geo-error', kind: 'warning', origin: 'user', message: GEO_MESSAGES[kind] });
       if (startup) focusEmptyState();
       return;
     }

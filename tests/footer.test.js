@@ -6,7 +6,11 @@ import { COMPANY, ATTRIBUTION_URLS, SAFETY_DISCLAIMER } from '../src/config.js';
 // The removed service name is built from parts: tests/docs.test.js bans it as a literal outside the history.
 const REMOVED_SERVICE = new RegExp('snow' + 'sure', 'i');
 const BUILD = { version: '1.0.0', commit: 'abc1234', date: '2026-12-16' };
-const HREFS = { legal: '#/legal?from=resorts', privacy: '#/privacy?from=resorts', changelog: '#/changelog?from=resorts' };
+const HREFS = {
+  legal: '#/legal?from=resorts',
+  privacy: '#/privacy?from=resorts',
+  changelog: '#/changelog?from=resorts',
+};
 
 function footer() {
   document.body.innerHTML =
@@ -14,7 +18,8 @@ function footer() {
   return document.getElementById('data-licence');
 }
 
-const mount = (el, over = {}) => mountFooter(el, { company: COMPANY, build: BUILD, year: 2026, urls: ATTRIBUTION_URLS, ...over });
+const mount = (el, over = {}) =>
+  mountFooter(el, { company: COMPANY, build: BUILD, year: 2026, urls: ATTRIBUTION_URLS, ...over });
 
 describe('mountFooter', () => {
   let el;
@@ -83,7 +88,9 @@ describe('mountFooter', () => {
       expect(a.getAttribute('rel')).toBe('noopener');
       expect(a.hasAttribute('target')).toBe(false);
     }
-    expect(el.querySelector('a[href="https://www.openstreetmap.org/copyright"]').textContent).toBe('OpenStreetMap contributors');
+    expect(el.querySelector('a[href="https://www.openstreetmap.org/copyright"]').textContent).toBe(
+      'OpenStreetMap contributors',
+    );
     expect(el.querySelector('a[href="https://openskimap.org"]').textContent).toBe('OpenSkiMap');
     expect(el.querySelector('a[href="https://creativecommons.org/licenses/by/4.0/"]').textContent).toBe('CC BY 4.0');
   });
@@ -96,7 +103,9 @@ describe('mountFooter', () => {
     const version = el.querySelector('#footer-version');
     expect(version.dataset.footerLink).toBe('changelog');
     expect(version.textContent).toBe('v1.0.0 \u00B7 abc1234 \u00B7 2026-12-16');
-    expect(version.getAttribute('aria-label')).toBe("Version v1.0.0 \u00B7 abc1234 \u00B7 2026-12-16 \u2013 what's new");
+    expect(version.getAttribute('aria-label')).toBe(
+      "Version v1.0.0 \u00B7 abc1234 \u00B7 2026-12-16 \u2013 what's new",
+    );
     for (const list of el.querySelectorAll('ul')) expect(list.getAttribute('aria-label')).toBeTruthy();
   });
 

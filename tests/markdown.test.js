@@ -57,8 +57,10 @@ describe('renderMarkdownSafe', () => {
   });
 
   it('removes svg, iframe, video, details and data-/aria- attributes', () => {
-    const el = render('<svg><circle/></svg><iframe src="https://e.com"></iframe><video src="https://e.com/v"></video>'
-      + '<details><summary>s</summary></details><p data-x="1" aria-label="l">t</p>');
+    const el = render(
+      '<svg><circle/></svg><iframe src="https://e.com"></iframe><video src="https://e.com/v"></video>' +
+        '<details><summary>s</summary></details><p data-x="1" aria-label="l">t</p>',
+    );
     expect(el.querySelector('svg, iframe, video, details, summary')).toBeNull();
     expect(el.innerHTML).not.toMatch(/data-x|aria-label/);
   });
@@ -96,8 +98,10 @@ describe('renderMarkdownSafe', () => {
   });
 
   it('only allow-listed elements survive mixed hostile input', () => {
-    const el = render('# h\n\n[a](https://e.com "t") ![i](https://e.com/i.png)\n\n<div class="d" data-a="1"><span style="x:y" aria-hidden="true">s</span>'
-      + '<map><area href="https://e.com"></map><marquee onclick="x()">m</marquee></div>');
+    const el = render(
+      '# h\n\n[a](https://e.com "t") ![i](https://e.com/i.png)\n\n<div class="d" data-a="1"><span style="x:y" aria-hidden="true">s</span>' +
+        '<map><area href="https://e.com"></map><marquee onclick="x()">m</marquee></div>',
+    );
     for (const node of el.querySelectorAll('*')) {
       const tag = node.tagName.toLowerCase();
       expect(MARKDOWN_ALLOWED_TAGS).toContain(tag);

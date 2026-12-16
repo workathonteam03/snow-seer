@@ -102,9 +102,10 @@ function factsOf(resort, profile) {
  */
 export function describeResort(resort, profile) {
   const facts = factsOf(resort ?? {}, profile);
-  const sentences = profile && typeof profile === 'object'
-    ? [elevationSentence(profile), runsSentence(profile), liftsSentence(profile)].filter(Boolean)
-    : [];
+  const sentences =
+    profile && typeof profile === 'object'
+      ? [elevationSentence(profile), runsSentence(profile), liftsSentence(profile)].filter(Boolean)
+      : [];
   if (sentences.length > 0) return { sentences, facts, hasProfile: true };
   const fallback = resort?.source === 'osm' ? NO_PROFILE + VIA_OSM : NO_PROFILE;
   return { sentences: [fallback], facts, hasProfile: false };

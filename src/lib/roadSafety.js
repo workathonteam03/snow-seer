@@ -44,7 +44,8 @@ export function assessRoadSafety(forecast, isoDate) {
   if (!found) return null;
 
   const blackIce = byCode || byRain;
-  const blackIceCause = byCode && byRain ? 'both' : byCode ? 'freezing-precipitation' : byRain ? 'rain-near-zero' : null;
+  const blackIceCause =
+    byCode && byRain ? 'both' : byCode ? 'freezing-precipitation' : byRain ? 'rain-near-zero' : null;
   const blackIceHours = [...hours].sort();
   const snowfallCm = summarizeDay(forecast, isoDate)?.snowfallDayCm ?? null;
   const snowChains = isNum(snowfallCm) && snowfallCm >= CHAINS_CM;

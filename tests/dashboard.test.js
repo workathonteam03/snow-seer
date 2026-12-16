@@ -119,7 +119,9 @@ describe('loadDashboard', () => {
     expect(res.forecasts).toHaveLength(res.resorts.length);
     const withElevation = res.resorts.filter((r) => Number.isFinite(r.elevationM));
     const mountain = meteoUrls(fetchImpl).find((u) => u.searchParams.has('elevation'));
-    expect(mountain.searchParams.get('elevation').split(',').map(Number)).toEqual(withElevation.map((r) => r.elevationM));
+    expect(mountain.searchParams.get('elevation').split(',').map(Number)).toEqual(
+      withElevation.map((r) => r.elevationM),
+    );
     expect(res.resorts.find((r) => r.name.includes('Nordkette'))?.elevationM).toBe(1568);
   });
 
@@ -151,11 +153,27 @@ describe('loadDashboard', () => {
     expect(res.weatherError).toBe('Weather forecast unavailable (HTTP 500).');
     const rows = buildRows(res.resorts, res.forecasts, '2026-12-15', 'intermediate');
     expect(rows).toHaveLength(12);
-    expect(rows.every((r) => r.decision.status === 'UNKNOWN' && r.conditions === null && r.goldenDay === null && r.road === null && r.powderAlarm === false && r.week.length === 0 && r.hourly === null && r.forecastElevation === null)).toBe(true);
+    expect(
+      rows.every(
+        (r) =>
+          r.decision.status === 'UNKNOWN' &&
+          r.conditions === null &&
+          r.goldenDay === null &&
+          r.road === null &&
+          r.powderAlarm === false &&
+          r.week.length === 0 &&
+          r.hourly === null &&
+          r.forecastElevation === null,
+      ),
+    ).toBe(true);
   });
 
   it('an empty forecast (200 with no hourly samples) sets weatherError and rows are UNKNOWN', async () => {
-    const empty = (url) => new URL(url).searchParams.get('latitude').split(',').map(() => ({ hourly: { time: [] } }));
+    const empty = (url) =>
+      new URL(url).searchParams
+        .get('latitude')
+        .split(',')
+        .map(() => ({ hourly: { time: [] } }));
     const fetchImpl = routedFetch({
       overpass: () => jsonResponse(manyResorts),
       meteo: (url) => jsonResponse(empty(url)),
@@ -166,7 +184,18 @@ describe('loadDashboard', () => {
     expect(res.weatherError).toBe('Weather forecast unavailable (invalid response).');
     const rows = buildRows(res.resorts, res.forecasts, '2026-12-15', 'intermediate');
     expect(rows).toHaveLength(12);
-    expect(rows.every((r) => r.decision.status === 'UNKNOWN' && r.conditions === null && r.goldenDay === null && r.road === null && r.powderAlarm === false && r.week.length === 0 && r.hourly === null)).toBe(true);
+    expect(
+      rows.every(
+        (r) =>
+          r.decision.status === 'UNKNOWN' &&
+          r.conditions === null &&
+          r.goldenDay === null &&
+          r.road === null &&
+          r.powderAlarm === false &&
+          r.week.length === 0 &&
+          r.hourly === null,
+      ),
+    ).toBe(true);
   });
 
   it('an all-mirrors-failed load returns no resorts, the error notice and makes no forecast call', async () => {
@@ -190,7 +219,9 @@ describe('loadDashboard', () => {
       overpass: () => jsonResponse(manyResorts),
       meteo: (url) => jsonResponse(forecastResponseFor(url)),
     });
-    await expect(loadDashboard(ORIGIN, { fetchImpl, signal: controller.signal, loadSkiAreas: noDataset })).rejects.toMatchObject({ kind: 'aborted' });
+    await expect(
+      loadDashboard(ORIGIN, { fetchImpl, signal: controller.signal, loadSkiAreas: noDataset }),
+    ).rejects.toMatchObject({ kind: 'aborted' });
   });
 
   it('an abort during the weather call rejects with kind aborted (no weatherError result)', async () => {
@@ -202,7 +233,9 @@ describe('loadDashboard', () => {
         return hang(init);
       },
     });
-    await expect(loadDashboard(ORIGIN, { fetchImpl, signal: controller.signal, loadSkiAreas: noDataset })).rejects.toMatchObject({ kind: 'aborted' });
+    await expect(
+      loadDashboard(ORIGIN, { fetchImpl, signal: controller.signal, loadSkiAreas: noDataset }),
+    ).rejects.toMatchObject({ kind: 'aborted' });
   });
 
   it('refuses a missing or non-finite origin without fetching (no default location)', async () => {
@@ -210,7 +243,13 @@ describe('loadDashboard', () => {
     const loadSkiAreas = async () => {
       throw new Error('dataset must not be read');
     };
-    for (const origin of [null, undefined, { lat: Number.NaN, lon: 1 }, { lat: 1, lon: Infinity }, { lat: '47', lon: 11 }]) {
+    for (const origin of [
+      null,
+      undefined,
+      { lat: Number.NaN, lon: 1 },
+      { lat: 1, lon: Infinity },
+      { lat: '47', lon: 11 },
+    ]) {
       await expect(loadDashboard(origin, { fetchImpl, loadSkiAreas })).rejects.toThrow(TypeError);
     }
     expect(fetchImpl.calls).toHaveLength(0);
@@ -251,7 +290,15 @@ describe('buildRows', () => {
     expect(row.resort).toBe(resorts[0]);
     expect(row.week).toHaveLength(2);
     expect(row.rawScore).toBe(row.decision.rawScore);
-    expect(Object.keys(row.week[0]).sort()).toEqual(['date', 'powderAlarm', 'rawScore', 'score', 'snowfallCm', 'status', 'windKmh']);
+    expect(Object.keys(row.week[0]).sort()).toEqual([
+      'date',
+      'powderAlarm',
+      'rawScore',
+      'score',
+      'snowfallCm',
+      'status',
+      'windKmh',
+    ]);
     expect(row.goldenDay).toBe(row.week.find((d) => d.date === row.goldenDay.date));
     expect(row.goldenDay.date).toBe('2026-12-15');
     expect(row.powderAlarm).toBe(false);

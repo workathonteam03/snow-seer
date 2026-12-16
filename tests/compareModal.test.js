@@ -3,13 +3,22 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { openCompareModal, closeCompareModal } from '../src/ui/compareModal.js';
 import { evaluateConditions, scoreConditions } from '../src/lib/decision.js';
 
-const day = (over = {}) => ({ temperatureC: -5, snowfallCm: 5, windKmh: 10, visibilityM: 10000, rainMmH: 0, snowDepthCm: 80, ...over });
+const day = (over = {}) => ({
+  temperatureC: -5,
+  snowfallCm: 5,
+  windKmh: 10,
+  visibilityM: 10000,
+  rainMmH: 0,
+  snowDepthCm: 80,
+  ...over,
+});
 const makeRow = (id, name, conditions) => ({
   resort: { id, name, distanceKm: 7 },
   conditions,
   decision: evaluateConditions(conditions, 'intermediate'),
   score: scoreConditions(conditions, 'intermediate'),
-  goldenDay: id === 'a' ? { date: '2026-12-17', status: 'GO', score: 88, snowfallCm: 8, windKmh: 12, powderAlarm: false } : null,
+  goldenDay:
+    id === 'a' ? { date: '2026-12-17', status: 'GO', score: 88, snowfallCm: 8, windKmh: 12, powderAlarm: false } : null,
 });
 
 describe('compare modal', () => {
@@ -21,7 +30,10 @@ describe('compare modal', () => {
     opener = document.createElement('button');
     document.body.append(opener, root);
     opener.focus();
-    openCompareModal(root, [makeRow('a', 'Alpha', day()), makeRow('b', 'Beta', null)], { date: '2026-12-15', returnFocusTo: opener });
+    openCompareModal(root, [makeRow('a', 'Alpha', day()), makeRow('b', 'Beta', null)], {
+      date: '2026-12-15',
+      returnFocusTo: opener,
+    });
   });
   afterEach(() => closeCompareModal());
 
@@ -47,14 +59,31 @@ describe('compare modal', () => {
     a.resort.originalName = 'Уязы-Тау';
     openCompareModal(root, [a, makeRow('b', 'Beta', null)], { date: '2026-12-15', returnFocusTo: opener });
     expect(root.querySelector('[data-testid="compare-card"]').textContent).toContain('Uyazy-Tau');
-    expect([...root.querySelectorAll('thead th[scope="col"]')].map((th) => th.textContent)).toEqual(['', 'Uyazy-Tau', 'Beta']);
+    expect([...root.querySelectorAll('thead th[scope="col"]')].map((th) => th.textContent)).toEqual([
+      '',
+      'Uyazy-Tau',
+      'Beta',
+    ]);
     expect(root.textContent).not.toContain('Уязы-Тау');
   });
 
   it('has a Score row and all original row labels', () => {
     const labels = [...root.querySelectorAll('tbody th')].map((th) => th.textContent);
-    expect(labels).toEqual(['Distance (straight line)', 'Temperature', 'Snow 24 h', 'Snow depth', 'Wind', 'Visibility', 'Rain', 'Status', 'Score', 'Golden ski day']);
-    const scoreRow = [...root.querySelectorAll('tbody tr')].find((tr) => tr.querySelector('th').textContent === 'Score');
+    expect(labels).toEqual([
+      'Distance (straight line)',
+      'Temperature',
+      'Snow 24 h',
+      'Snow depth',
+      'Wind',
+      'Visibility',
+      'Rain',
+      'Status',
+      'Score',
+      'Golden ski day',
+    ]);
+    const scoreRow = [...root.querySelectorAll('tbody tr')].find(
+      (tr) => tr.querySelector('th').textContent === 'Score',
+    );
     const cells = [...scoreRow.querySelectorAll('td')].map((td) => td.textContent);
     expect(cells[0]).toMatch(/^\d+ \/ 100$/);
     expect(cells[1]).toBe('—');
@@ -71,7 +100,12 @@ describe('compare modal', () => {
   });
 
   it('distance and golden day values', () => {
-    const cellsOf = (label) => [...[...root.querySelectorAll('tbody tr')].find((tr) => tr.querySelector('th').textContent === label).querySelectorAll('td')].map((td) => td.textContent);
+    const cellsOf = (label) =>
+      [
+        ...[...root.querySelectorAll('tbody tr')]
+          .find((tr) => tr.querySelector('th').textContent === label)
+          .querySelectorAll('td'),
+      ].map((td) => td.textContent);
     expect(cellsOf('Distance (straight line)')).toEqual(['7.0 km, straight line', '7.0 km, straight line']);
     expect(cellsOf('Golden ski day')).toEqual(['Thu 17 Dec', '—']);
   });
@@ -107,7 +141,12 @@ describe('compare modal', () => {
     openCompareModal(root, [a, b], { date: '2026-12-15', returnFocusTo: opener });
     const labels = [...root.querySelectorAll('tbody th')].map((th) => th.textContent);
     expect(labels.slice(0, 4)).toEqual(['Distance (straight line)', 'Country', 'Lifts', 'Runs']);
-    const cells = (l) => [...[...root.querySelectorAll('tbody tr')].find((tr) => tr.querySelector('th').textContent === l).querySelectorAll('td')].map((td) => td.textContent);
+    const cells = (l) =>
+      [
+        ...[...root.querySelectorAll('tbody tr')]
+          .find((tr) => tr.querySelector('th').textContent === l)
+          .querySelectorAll('td'),
+      ].map((td) => td.textContent);
     expect(cells('Lifts')).toEqual(['0', '—']);
     expect(cells('Country')).toEqual(['Austria', '—']);
     expect(root.textContent).not.toContain('undefined');

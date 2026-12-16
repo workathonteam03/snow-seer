@@ -45,7 +45,8 @@ const FAR_KM = SEARCH_RADII_M[SEARCH_RADII_M.length - 1] / 1000;
 
 /** Ranked, capped result; an info notice with the real nearest distance when beyond the near radius. */
 function found(hits, origin, source, radiusM) {
-  if (hits.length === 0) return { resorts: [], source, notice: { kind: 'warning', message: `No ski resorts found within ${FAR_KM} km.` } };
+  if (hits.length === 0)
+    return { resorts: [], source, notice: { kind: 'warning', message: `No ski resorts found within ${FAR_KM} km.` } };
   const resorts = rankResorts(hits, origin, RESORT_LIMIT);
   const notice =
     radiusM > SEARCH_RADIUS_M

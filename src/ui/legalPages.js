@@ -6,7 +6,12 @@ const LINK = 'font-semibold text-navy-700 underline';
 const mail = (company) => h('a', { href: `mailto:${company.email}`, className: LINK }, company.email);
 
 const field = (term, ...value) =>
-  h('div', { className: 'grid grid-cols-1 gap-1 sm:grid-cols-[14rem_1fr]' }, h('dt', { className: 'font-semibold' }, term), h('dd', {}, ...value));
+  h(
+    'div',
+    { className: 'grid grid-cols-1 gap-1 sm:grid-cols-[14rem_1fr]' },
+    h('dt', { className: 'font-semibold' }, term),
+    h('dd', {}, ...value),
+  );
 
 /**
  * Fills `#legal-content` with the Legal notice. Unknown values (null in COMPANY) are not shown at all:
@@ -16,7 +21,8 @@ export function renderLegalNotice(el, company) {
   if (el.childElementCount > 0) return;
   const rows = [
     company.legalForm && field('Legal form', company.legalForm),
-    company.registeredAddress && field('Registered address', company.registeredAddress, `, ${company.city}, ${company.country}`),
+    company.registeredAddress &&
+      field('Registered address', company.registeredAddress, `, ${company.city}, ${company.country}`),
     company.uic && field('UIC/\u0415\u0418\u041A (Bulgarian Commercial Register)', company.uic),
     company.vatNumber && field('VAT number', company.vatNumber),
     company.managingDirector && field('Managing director', company.managingDirector),
@@ -33,14 +39,19 @@ export function renderLegalNotice(el, company) {
   );
   if (!company.uic) {
     el.append(
-      h('p', {}, `${company.name} is not yet a registered company. Company details will be added here once it is registered.`),
+      h(
+        'p',
+        {},
+        `${company.name} is not yet a registered company. Company details will be added here once it is registered.`,
+      ),
     );
   }
   if (rows.length > 0) el.append(h('dl', { className: 'space-y-3' }, ...rows));
 }
 
 const section = (title, ...body) => [h('h3', { className: H3 }, title), ...body];
-const list = (...items) => h('ul', { className: 'list-disc space-y-1 pl-5' }, ...items.map((item) => h('li', {}, ...[item].flat())));
+const list = (...items) =>
+  h('ul', { className: 'list-disc space-y-1 pl-5' }, ...items.map((item) => h('li', {}, ...[item].flat())));
 
 /**
  * Fills `#privacy-content` with what Snow Seer does with data: location, the services that receive
@@ -68,7 +79,11 @@ export function renderPrivacy(el, { company }) {
     ),
     ...section(
       'The address bar',
-      h('p', {}, 'Your search (place name, coordinates, date and level) is part of the page address (after the #), so you can share or bookmark it. Anyone you send the link to sees that search.'),
+      h(
+        'p',
+        {},
+        'Your search (place name, coordinates, date and level) is part of the page address (after the #), so you can share or bookmark it. Anyone you send the link to sees that search.',
+      ),
     ),
     ...section('Storage', h('p', {}, 'Snow Seer stores nothing on your device: no localStorage or cookies.')),
     ...section('Tracking', h('p', {}, 'No tracking and no analytics.')),

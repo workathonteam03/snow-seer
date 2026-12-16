@@ -44,7 +44,10 @@ export const SKIER_PROFILES = Object.freeze({
     cautionGust: 45,
     noGoGust: 60,
     warmSpanC: 10,
-    match: match({ snow: 0.25, wind: 0.25, temp: 0.25, vis: 0.1, rain: 0.1, gust: 0.05 }, { freshShare: 0.3, freshK: 5 }),
+    match: match(
+      { snow: 0.25, wind: 0.25, temp: 0.25, vis: 0.1, rain: 0.1, gust: 0.05 },
+      { freshShare: 0.3, freshK: 5 },
+    ),
     ...SHARED,
   }),
   intermediate: Object.freeze({
@@ -70,7 +73,10 @@ export const SKIER_PROFILES = Object.freeze({
     cautionGust: 70,
     noGoGust: 95,
     warmSpanC: 10,
-    match: match({ snow: 0.4, wind: 0.15, temp: 0.15, vis: 0.1, rain: 0.1, gust: 0.1 }, { freshShare: 0.65, freshK: 12 }),
+    match: match(
+      { snow: 0.4, wind: 0.15, temp: 0.15, vis: 0.1, rain: 0.1, gust: 0.1 },
+      { freshShare: 0.65, freshK: 12 },
+    ),
     ...SHARED,
   }),
   powder: Object.freeze({
@@ -83,7 +89,10 @@ export const SKIER_PROFILES = Object.freeze({
     cautionGust: 70,
     noGoGust: 90,
     warmSpanC: 10,
-    match: match({ snow: 0.45, wind: 0.15, temp: 0.1, vis: 0.1, rain: 0.1, gust: 0.1 }, { freshShare: 0.8, freshK: 15 }),
+    match: match(
+      { snow: 0.45, wind: 0.15, temp: 0.1, vis: 0.1, rain: 0.1, gust: 0.1 },
+      { freshShare: 0.8, freshK: 15 },
+    ),
     ...SHARED,
   }),
 });
@@ -181,27 +190,61 @@ export function evaluateConditions(conditions, level = DEFAULT_LEVEL) {
 
   // 2. CAUTION caps.
   if (isNum(wind) && wind >= p.cautionWind && wind <= p.noGoWind) {
-    caution.push(reason('WIND_STRONG', 'wind', 'caution', `Wind ${fmt(wind)} km/h is between ${fmt(p.cautionWind)} and ${fmt(p.noGoWind)} km/h`));
+    caution.push(
+      reason(
+        'WIND_STRONG',
+        'wind',
+        'caution',
+        `Wind ${fmt(wind)} km/h is between ${fmt(p.cautionWind)} and ${fmt(p.noGoWind)} km/h`,
+      ),
+    );
   }
   if (isNum(gust) && gust >= p.cautionGust && gust <= p.noGoGust) {
-    caution.push(reason('GUST_STRONG', 'gust', 'caution', `Gusts ${fmt(gust)} km/h may close exposed lifts (from ${fmt(p.cautionGust)} km/h)`));
+    caution.push(
+      reason(
+        'GUST_STRONG',
+        'gust',
+        'caution',
+        `Gusts ${fmt(gust)} km/h may close exposed lifts (from ${fmt(p.cautionGust)} km/h)`,
+      ),
+    );
   }
   if (isNum(rain) && rain >= p.lightRain && rain < p.heavyRain) {
-    caution.push(reason('RAIN_LIGHT', 'rain', 'caution', `Light rain ${fmt(rain)} mm/h (from ${fmt(p.lightRain)} mm/h)`));
+    caution.push(
+      reason('RAIN_LIGHT', 'rain', 'caution', `Light rain ${fmt(rain)} mm/h (from ${fmt(p.lightRain)} mm/h)`),
+    );
   }
   if (isNum(vis) && vis < p.lowVisibility) {
-    caution.push(reason('VISIBILITY_LOW', 'visibility', 'caution', `Visibility ${Math.round(vis)} m is below ${p.lowVisibility} m`));
+    caution.push(
+      reason(
+        'VISIBILITY_LOW',
+        'visibility',
+        'caution',
+        `Visibility ${Math.round(vis)} m is below ${p.lowVisibility} m`,
+      ),
+    );
   }
   if (isNum(depth) && depth < p.thinBaseCm) {
-    caution.push(reason('BASE_THIN', 'snow', 'caution', `Snow base ${fmt(depth)} cm is thin (below ${fmt(p.thinBaseCm)} cm)`));
+    caution.push(
+      reason('BASE_THIN', 'snow', 'caution', `Snow base ${fmt(depth)} cm is thin (below ${fmt(p.thinBaseCm)} cm)`),
+    );
   }
 
   // Snow-related alerts on top of the status (they read the 24 h snowfall).
   if (isNum(snow) && snow >= p.avalancheSnow) {
-    alerts.push(alert('AVALANCHE_RISK', 'warning', 'Heavy fresh snow – avalanche risk', `${fmt(snow)} cm of fresh snow in 24 h (from ${p.avalancheSnow} cm)`));
+    alerts.push(
+      alert(
+        'AVALANCHE_RISK',
+        'warning',
+        'Heavy fresh snow – avalanche risk',
+        `${fmt(snow)} cm of fresh snow in 24 h (from ${p.avalancheSnow} cm)`,
+      ),
+    );
   }
   if (isNum(snow) && snow >= p.blizzardSnow && isNum(wind) && wind >= p.cautionWind) {
-    alerts.push(alert('BLIZZARD_RISK', 'danger', 'Blizzard risk', `${fmt(snow)} cm of snow with wind ${fmt(wind)} km/h`));
+    alerts.push(
+      alert('BLIZZARD_RISK', 'danger', 'Blizzard risk', `${fmt(snow)} cm of snow with wind ${fmt(wind)} km/h`),
+    );
   }
 
   const missing = [];
@@ -220,7 +263,15 @@ export function evaluateConditions(conditions, level = DEFAULT_LEVEL) {
   const raw = matchScore(conditions, p);
   const result = (status, reasons) => {
     const all = optionalMissing.length
-      ? [...reasons, reason('PARTIAL_DATA', 'data', 'info', `Partial data: no forecast for ${optionalMissing.join(', ')}; visibility, rain and gusts score neutral, snow depth falls back to fresh snow only and feels-like to air temperature`)]
+      ? [
+          ...reasons,
+          reason(
+            'PARTIAL_DATA',
+            'data',
+            'info',
+            `Partial data: no forecast for ${optionalMissing.join(', ')}; visibility, rain and gusts score neutral, snow depth falls back to fresh snow only and feels-like to air temperature`,
+          ),
+        ]
       : reasons;
     return { status, level, score: clampScoreToStatus(raw, status), rawScore: raw, confidence, reasons: all, alerts };
   };
@@ -234,8 +285,24 @@ export function evaluateConditions(conditions, level = DEFAULT_LEVEL) {
   const tf = isNum(feels) ? feels : t;
   const tempLabel = isNum(feels) ? 'Feels like' : 'Temperature';
   if (isNum(t)) {
-    if (tf >= p.idealMinTemp && tf <= p.idealMaxTemp) good.push(reason('TEMP_GOOD', 'temperature', 'go', `${tempLabel} ${fmt(tf)} °C is within ${fmt(p.idealMinTemp)} … ${fmt(p.idealMaxTemp)} °C`));
-    else notIdeal.push(reason('NOT_IDEAL', 'temperature', 'caution', `${tempLabel} ${fmt(tf)} °C is outside the ideal ${fmt(p.idealMinTemp)} … ${fmt(p.idealMaxTemp)} °C`));
+    if (tf >= p.idealMinTemp && tf <= p.idealMaxTemp)
+      good.push(
+        reason(
+          'TEMP_GOOD',
+          'temperature',
+          'go',
+          `${tempLabel} ${fmt(tf)} °C is within ${fmt(p.idealMinTemp)} … ${fmt(p.idealMaxTemp)} °C`,
+        ),
+      );
+    else
+      notIdeal.push(
+        reason(
+          'NOT_IDEAL',
+          'temperature',
+          'caution',
+          `${tempLabel} ${fmt(tf)} °C is outside the ideal ${fmt(p.idealMinTemp)} … ${fmt(p.idealMaxTemp)} °C`,
+        ),
+      );
   }
 
   if (isNum(snow)) {
@@ -244,25 +311,38 @@ export function evaluateConditions(conditions, level = DEFAULT_LEVEL) {
     if (fresh > p.goMinSnow) good.push(reason('SNOW_FRESH', 'snow', 'go', `${label} is above ${fmt(p.goMinSnow)} cm`));
     else notIdeal.push(reason('NOT_IDEAL', 'snow', 'caution', `${label} is not above ${fmt(p.goMinSnow)} cm`));
   }
-  if (isNum(depth) && depth >= p.solidBaseCm) good.push(reason('SNOW_BASE', 'snow', 'go', `Snow base ${fmt(depth)} cm`));
+  if (isNum(depth) && depth >= p.solidBaseCm)
+    good.push(reason('SNOW_BASE', 'snow', 'go', `Snow base ${fmt(depth)} cm`));
 
-  if (isNum(wind) && wind < p.cautionWind) good.push(reason('WIND_CALM', 'wind', 'go', `Wind ${fmt(wind)} km/h is below ${fmt(p.cautionWind)} km/h`));
+  if (isNum(wind) && wind < p.cautionWind)
+    good.push(reason('WIND_CALM', 'wind', 'go', `Wind ${fmt(wind)} km/h is below ${fmt(p.cautionWind)} km/h`));
 
   // 4. Without the core values the score is unreliable → CAUTION.
   if (missing.length) {
-    const incomplete = reason('INCOMPLETE_DATA', 'data', 'info', `Forecast data missing for ${missing.join(', ')}; GO cannot be confirmed`);
+    const incomplete = reason(
+      'INCOMPLETE_DATA',
+      'data',
+      'info',
+      `Forecast data missing for ${missing.join(', ')}; GO cannot be confirmed`,
+    );
     return result(STATUS.CAUTION, [...caution, ...notIdeal, incomplete]);
   }
 
   // 5. The score decides; a CAUTION trigger caps GO at CAUTION (it never lifts a NO-GO-by-score).
   const scoreStatus = statusFromScore(raw);
   if (scoreStatus === STATUS.NO_GO) {
-    const notWorth = reason('NOT_WORTH_IT', 'score', 'no-go', `Match Score ${raw} is below ${SCORE_THRESHOLDS.CAUTION} – not worth the trip`);
+    const notWorth = reason(
+      'NOT_WORTH_IT',
+      'score',
+      'no-go',
+      `Match Score ${raw} is below ${SCORE_THRESHOLDS.CAUTION} – not worth the trip`,
+    );
     return result(STATUS.NO_GO, [notWorth, ...caution, ...notIdeal]);
   }
   if (scoreStatus === STATUS.CAUTION || caution.length) {
     const reasons = [...caution, ...notIdeal];
-    if (reasons.length === 0) reasons.push(reason('SCORE_MODEST', 'score', 'caution', `Match Score ${raw} is below ${SCORE_THRESHOLDS.GO}`));
+    if (reasons.length === 0)
+      reasons.push(reason('SCORE_MODEST', 'score', 'caution', `Match Score ${raw} is below ${SCORE_THRESHOLDS.GO}`));
     return result(STATUS.CAUTION, reasons);
   }
   return result(STATUS.GO, good);

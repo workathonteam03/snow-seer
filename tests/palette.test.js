@@ -55,9 +55,13 @@ describe('palette', () => {
 
   it('white surfaces inside .on-dark reset the focus outline to sky-600', () => {
     // More specific than the .on-dark rule, so it wins inside the hero's white pill and panel.
-    expect(css).toMatch(/\.on-dark\s+\.on-light\s+:where\([^)]*\):focus-visible[^{]*\{[^}]*outline-color:\s*var\(--color-sky-600\)/);
+    expect(css).toMatch(
+      /\.on-dark\s+\.on-light\s+:where\([^)]*\):focus-visible[^{]*\{[^}]*outline-color:\s*var\(--color-sky-600\)/,
+    );
     // A white control that is itself the light surface (the geocode preview button).
-    expect(css).toMatch(/\.on-dark\s+:where\([^)]*\)\.on-light:focus-visible[^{]*\{[^}]*outline-color:\s*var\(--color-sky-600\)/);
+    expect(css).toMatch(
+      /\.on-dark\s+:where\([^)]*\)\.on-light:focus-visible[^{]*\{[^}]*outline-color:\s*var\(--color-sky-600\)/,
+    );
   });
 
   it('the location pill carries the focus ring and its input draws none (#33)', () => {

@@ -11,7 +11,12 @@ const ids = (rows) => rows.map((r) => r.resort.id);
 
 describe('rankRows', () => {
   it('status order GO, CAUTION, NO-GO, UNKNOWN', () => {
-    const rows = [row('u', 'UNKNOWN', null, 1), row('n', 'NO-GO', 39, 1), row('c', 'CAUTION', 40, 1), row('g', 'GO', 70, 99)];
+    const rows = [
+      row('u', 'UNKNOWN', null, 1),
+      row('n', 'NO-GO', 39, 1),
+      row('c', 'CAUTION', 40, 1),
+      row('g', 'GO', 70, 99),
+    ];
     expect(ids(rankRows(rows))).toEqual(['g', 'c', 'n', 'u']);
     expect(STATUS_ORDER).toEqual({ GO: 0, CAUTION: 1, 'NO-GO': 2, UNKNOWN: 3 });
   });

@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { GEO_MESSAGES, GeoError, classifyGeoError, requestPosition, queryGeoPermission } from '../src/lib/geolocation.js';
+import {
+  GEO_MESSAGES,
+  GeoError,
+  classifyGeoError,
+  requestPosition,
+  queryGeoPermission,
+} from '../src/lib/geolocation.js';
 
 const POS = { coords: { latitude: 48.1, longitude: 11.5 } };
 
@@ -85,7 +91,12 @@ describe('queryGeoPermission', () => {
     const status = new EventTarget();
     status.state = 'prompt';
     const onChange = vi.fn();
-    expect(await queryGeoPermission(nav(async () => status), { onChange })).toBe('prompt');
+    expect(
+      await queryGeoPermission(
+        nav(async () => status),
+        { onChange },
+      ),
+    ).toBe('prompt');
     status.state = 'denied';
     status.dispatchEvent(new Event('change'));
     expect(onChange).toHaveBeenCalledWith('denied');
@@ -94,7 +105,10 @@ describe('queryGeoPermission', () => {
   it('calls onChange via onchange when there is no addEventListener', async () => {
     const status = { state: 'denied', onchange: null };
     const onChange = vi.fn();
-    await queryGeoPermission(nav(async () => status), { onChange });
+    await queryGeoPermission(
+      nav(async () => status),
+      { onChange },
+    );
     status.state = 'granted';
     status.onchange();
     expect(onChange).toHaveBeenCalledWith('granted');

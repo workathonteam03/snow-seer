@@ -71,15 +71,23 @@ describe('loadResorts — OpenSkiMap dataset', () => {
   });
 
   it.each([
-    ['Hamburg', HAMBURG, (res) => {
-      expect(res.notice).toBeNull();
-      expect(res.resorts[0].name).toMatch(/Bispingen/);
-    }],
-    ['Berlin', BERLIN, (res) => {
-      expect(res.resorts).toHaveLength(12);
-      expect(res.notice.kind).toBe('info');
-      expect(res.notice.message).toContain('closest: 130 km');
-    }],
+    [
+      'Hamburg',
+      HAMBURG,
+      (res) => {
+        expect(res.notice).toBeNull();
+        expect(res.resorts[0].name).toMatch(/Bispingen/);
+      },
+    ],
+    [
+      'Berlin',
+      BERLIN,
+      (res) => {
+        expect(res.resorts).toHaveLength(12);
+        expect(res.notice.kind).toBe('info');
+        expect(res.notice.message).toContain('closest: 130 km');
+      },
+    ],
   ])('the bundled dataset answers for %s with real resorts and no fetch', async (_name, origin, check) => {
     const fetchImpl = routedFetch({});
     const res = await loadResorts(origin, { fetchImpl });
@@ -92,7 +100,10 @@ describe('loadResorts — OpenSkiMap dataset', () => {
 
   it('a loaded dataset with nothing within 400 km returns no resorts, a warning, and never calls Overpass', async () => {
     const fetchImpl = routedFetch({});
-    const res = await loadResorts(INNSBRUCK, { fetchImpl, loadSkiAreas: async () => [{ id: 'x', name: 'Far', lat: -33, lon: 151 }] });
+    const res = await loadResorts(INNSBRUCK, {
+      fetchImpl,
+      loadSkiAreas: async () => [{ id: 'x', name: 'Far', lat: -33, lon: 151 }],
+    });
     expect(res).toEqual({
       resorts: [],
       source: 'openskimap',
@@ -150,7 +161,8 @@ describe('loadResorts — OpenSkiMap dataset', () => {
 describe('loadResorts — Overpass mirrors', () => {
   it('first mirror 504, second answers → source overpass, mirrors tried in order', async () => {
     const fetchImpl = routedFetch({
-      overpass: (url) => (url.includes('overpass-api.de') ? jsonResponse('Gateway Timeout', 504) : jsonResponse(overpassFixture)),
+      overpass: (url) =>
+        url.includes('overpass-api.de') ? jsonResponse('Gateway Timeout', 504) : jsonResponse(overpassFixture),
     });
     const res = await loadResorts(INNSBRUCK, { fetchImpl, loadSkiAreas: noDataset });
     expect(res.source).toBe('overpass');
@@ -167,7 +179,11 @@ describe('loadResorts — Overpass mirrors', () => {
   });
 
   it('all three mirrors fail → no resorts, source null, an error notice naming HTTP 429, no further radius', async () => {
-    const answers = [jsonResponse('Gateway Timeout', 504), jsonResponse({ remark: 'error' }), jsonResponse('busy', 429)];
+    const answers = [
+      jsonResponse('Gateway Timeout', 504),
+      jsonResponse({ remark: 'error' }),
+      jsonResponse('busy', 429),
+    ];
     let i = 0;
     const fetchImpl = routedFetch({ overpass: () => answers[i++] });
     const res = await loadResorts(INNSBRUCK, { fetchImpl, loadSkiAreas: noDataset });
@@ -209,8 +225,15 @@ describe('loadResorts — Overpass mirrors', () => {
   });
 
   it.each([
-    ['a remark timeout', () => jsonResponse({ remark: 'runtime error: Query timed out in "query" at line 3 after 26 seconds.', elements: [] })],
-    ['an HTML 200 page', () => new Response('<html><body>Too busy</body></html>', { headers: { 'Content-Type': 'text/html' } })],
+    [
+      'a remark timeout',
+      () =>
+        jsonResponse({ remark: 'runtime error: Query timed out in "query" at line 3 after 26 seconds.', elements: [] }),
+    ],
+    [
+      'an HTML 200 page',
+      () => new Response('<html><body>Too busy</body></html>', { headers: { 'Content-Type': 'text/html' } }),
+    ],
     ['an XML body', () => new Response('{"elements":[]}', { headers: { 'Content-Type': 'application/xml' } })],
   ])('%s on mirror 1 falls through to mirror 2', async (_name, firstAnswer) => {
     const fetchImpl = routedFetch({

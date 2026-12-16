@@ -11,7 +11,14 @@ const KEY = { temp: 'temperatureC', snow: 'snowfallCm', wind: 'windKmh', vis: 'v
 
 function hours(over = {}) {
   return HOURS.map((hour, i) => {
-    const s = { hour, time: `2026-12-15T${String(hour).padStart(2, '0')}:00`, temperatureC: -5, snowfallCm: 0.5, windKmh: 10, visibilityM: 8000 };
+    const s = {
+      hour,
+      time: `2026-12-15T${String(hour).padStart(2, '0')}:00`,
+      temperatureC: -5,
+      snowfallCm: 0.5,
+      windKmh: 10,
+      visibilityM: 8000,
+    };
     for (const [k, v] of Object.entries(over)) s[KEY[k]] = Array.isArray(v) ? v[i] : v(hour);
     return s;
   });
@@ -67,14 +74,36 @@ describe('hourlyChart', () => {
 
   it('four panels share one axis labelled 08 to 17', () => {
     const { svg } = render();
-    expect([...svg.querySelectorAll('g[data-panel]')].map((g) => g.dataset.panel)).toEqual(['temperature', 'snow', 'wind', 'visibility']);
-    expect([...svg.querySelectorAll('[data-axis="x"] text')].map((t) => t.textContent)).toEqual(['08', '09', '10', '11', '12', '13', '14', '15', '16', '17']);
-    const labels = [...svg.querySelectorAll('g[data-panel] text[data-role="panel-header"] tspan[data-role="panel-label"]')].map((t) => t.textContent);
+    expect([...svg.querySelectorAll('g[data-panel]')].map((g) => g.dataset.panel)).toEqual([
+      'temperature',
+      'snow',
+      'wind',
+      'visibility',
+    ]);
+    expect([...svg.querySelectorAll('[data-axis="x"] text')].map((t) => t.textContent)).toEqual([
+      '08',
+      '09',
+      '10',
+      '11',
+      '12',
+      '13',
+      '14',
+      '15',
+      '16',
+      '17',
+    ]);
+    const labels = [
+      ...svg.querySelectorAll('g[data-panel] text[data-role="panel-header"] tspan[data-role="panel-label"]'),
+    ].map((t) => t.textContent);
     expect(labels).toEqual(['Temperature', 'Snowfall', 'Wind', 'Visibility']);
     expect(svg.querySelectorAll('rect[data-role="card"]')).toHaveLength(4);
     expect(svg.querySelectorAll('tspan[data-role="panel-summary"]')).toHaveLength(4);
-    const cards = [...svg.querySelectorAll('rect[data-role="card"]')].map((r) => ({ y: Number(r.getAttribute('y')), h: Number(r.getAttribute('height')) }));
-    for (let k = 1; k < cards.length; k += 1) expect(cards[k - 1].y + cards[k - 1].h + 8).toBeLessThanOrEqual(cards[k].y);
+    const cards = [...svg.querySelectorAll('rect[data-role="card"]')].map((r) => ({
+      y: Number(r.getAttribute('y')),
+      h: Number(r.getAttribute('height')),
+    }));
+    for (let k = 1; k < cards.length; k += 1)
+      expect(cards[k - 1].y + cards[k - 1].h + 8).toBeLessThanOrEqual(cards[k].y);
     expect(svg.querySelectorAll('rect[data-col]')).toHaveLength(10);
   });
 
@@ -310,7 +339,13 @@ describe('hourlyChart', () => {
     const { el } = render();
     const details = q(el, '[data-testid="hourly-table-details"]');
     expect(details.querySelector('summary').textContent).toBe('Show hourly table');
-    expect([...details.querySelectorAll('thead th[scope="col"]')].map((t) => t.textContent)).toEqual(['Hour', 'Temperature (°C)', 'Snowfall (cm)', 'Wind (km/h)', 'Visibility (km)']);
+    expect([...details.querySelectorAll('thead th[scope="col"]')].map((t) => t.textContent)).toEqual([
+      'Hour',
+      'Temperature (°C)',
+      'Snowfall (cm)',
+      'Wind (km/h)',
+      'Visibility (km)',
+    ]);
     expect(details.querySelectorAll('tbody th[scope="row"]')).toHaveLength(10);
   });
 
@@ -324,7 +359,9 @@ describe('hourlyChart', () => {
   });
 
   it('an unknown level throws RangeError', () => {
-    expect(() => hourlyChart(hours(), { level: 'pro', hint: { factor: null, kind: 'calm', hour: null, text: '' } })).toThrow(RangeError);
+    expect(() =>
+      hourlyChart(hours(), { level: 'pro', hint: { factor: null, kind: 'calm', hour: null, text: '' } }),
+    ).toThrow(RangeError);
   });
 
   it('colours meet contrast', () => {
@@ -378,7 +415,15 @@ describe('panelScale / panelSummary', () => {
   });
 
   it('ticks: three, spanning the domain, with every value and line inside it', () => {
-    const cases = [['temperature', [-25, -5]], ['temperature', [-5]], ['snow', [0, 1.2, 0.4]], ['snow', []], ['wind', [10, 25, 33]], ['wind', [0]], ['visibility', [0.4, 10]]];
+    const cases = [
+      ['temperature', [-25, -5]],
+      ['temperature', [-5]],
+      ['snow', [0, 1.2, 0.4]],
+      ['snow', []],
+      ['wind', [10, 25, 33]],
+      ['wind', [0]],
+      ['visibility', [0.4, 10]],
+    ];
     for (const [panel, values] of cases) {
       const sc = panelScale(panel, values, beginner);
       expect(sc.ticks).toHaveLength(3);
@@ -400,14 +445,23 @@ describe('panelScale / panelSummary', () => {
 
   it('legend kinds and values follow the level', () => {
     const wind = (p) => panelSummary('wind', [5], p).legend.map((l) => [l.kind, l.value]);
-    expect(wind(inter)).toEqual([['caution', 30], ['nogo', 50]]);
-    expect(wind(beginner)).toEqual([['caution', 20], ['nogo', 35]]);
+    expect(wind(inter)).toEqual([
+      ['caution', 30],
+      ['nogo', 50],
+    ]);
+    expect(wind(beginner)).toEqual([
+      ['caution', 20],
+      ['nogo', 35],
+    ]);
     expect(panelSummary('temperature', [-5], inter).legend.map((l) => l.kind)).toEqual(['ideal', 'cold']);
     expect(panelSummary('visibility', [5000], inter).legend[0]).toMatchObject({ kind: 'lowvis', value: 1000 });
   });
 
   it('snow collapse rules', () => {
-    expect(panelSummary('snow', [0, 0, 0], inter)).toMatchObject({ collapsed: true, collapsedText: 'No snowfall expected' });
+    expect(panelSummary('snow', [0, 0, 0], inter)).toMatchObject({
+      collapsed: true,
+      collapsedText: 'No snowfall expected',
+    });
     const note = panelSummary('snow', [0, null, 0], inter);
     expect(note).toMatchObject({ collapsedText: 'No snowfall expected', collapsedNote: 'Some hours have no data' });
     expect(Math.max(note.collapsedText.length, note.collapsedNote.length)).toBeLessThanOrEqual(30);

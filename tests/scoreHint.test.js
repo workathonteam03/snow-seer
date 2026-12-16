@@ -64,10 +64,24 @@ describe('buildScoreHint verdict', () => {
   });
 
   it('never throws on a null decision, resort or level', () => {
-    const h = buildScoreHint({ resort: null, profile: null, conditions: null, decision: null, level: undefined, road: null });
+    const h = buildScoreHint({
+      resort: null,
+      profile: null,
+      conditions: null,
+      decision: null,
+      level: undefined,
+      road: null,
+    });
     expect(h.verdict.text).toBe('UNKNOWN · no score for Intermediate (no forecast)');
     expect(h.context).toEqual([]);
-    const odd = buildScoreHint({ resort, profile: null, conditions: day(), decision: evaluateConditions(day()), level: 'yeti', road: null });
+    const odd = buildScoreHint({
+      resort,
+      profile: null,
+      conditions: day(),
+      decision: evaluateConditions(day()),
+      level: 'yeti',
+      road: null,
+    });
     expect(odd.verdict.levelLabel).toBe('Intermediate');
   });
 });
@@ -78,13 +92,20 @@ describe('buildScoreHint safety', () => {
       blackIce: true,
       snowChains: true,
       alerts: [
-        { code: 'ROAD_BLACK_ICE', level: 'danger', title: 'HIGH RISK OF BLACK ICE', message: 'Ice on the access road.' },
+        {
+          code: 'ROAD_BLACK_ICE',
+          level: 'danger',
+          title: 'HIGH RISK OF BLACK ICE',
+          message: 'Ice on the access road.',
+        },
         { code: 'ROAD_SNOW_CHAINS', level: 'warning', title: 'SNOW CHAINS RECOMMENDED', message: 'Carry chains.' },
       ],
     };
     const { hint: h } = hint(day({ snowfallCm: 35, windKmh: 60, rainMmH: 5 }), { road });
     const codes = h.safety.map((a) => a.code);
-    expect(codes).toEqual(expect.arrayContaining(['AVALANCHE_RISK', 'RAIN_HEAVY', 'WIND_EXTREME', 'ROAD_BLACK_ICE', 'ROAD_SNOW_CHAINS']));
+    expect(codes).toEqual(
+      expect.arrayContaining(['AVALANCHE_RISK', 'RAIN_HEAVY', 'WIND_EXTREME', 'ROAD_BLACK_ICE', 'ROAD_SNOW_CHAINS']),
+    );
     const levels = h.safety.map((a) => a.level);
     expect(levels.lastIndexOf('danger')).toBeLessThan(levels.indexOf('warning'));
     expect(h.safety.find((a) => a.code === 'ROAD_SNOW_CHAINS').text).toBe('SNOW CHAINS RECOMMENDED: Carry chains.');
@@ -114,25 +135,43 @@ describe('buildScoreHint factors', () => {
 
   it('names the 3-day value and the base', () => {
     const { hint: h } = hint(only({ snowfallCm: 1, freshSnowCm: 1.5, snowDepthCm: 15 }));
-    expect(factorText(h, 'snow')).toBe('Fresh snow 1.5 cm (3-day weighted), base 15 cm – little (2 cm or less); thin base limits the score to MAYBE (below 20 cm)');
+    expect(factorText(h, 'snow')).toBe(
+      'Fresh snow 1.5 cm (3-day weighted), base 15 cm – little (2 cm or less); thin base limits the score to MAYBE (below 20 cm)',
+    );
     const solid = hint(only({ snowfallCm: 4, snowDepthCm: 80 })).hint;
-    expect(factorText(solid, 'snow')).toBe('Fresh snow 4 cm in 24 h, base 80 cm – good (more than 2 cm); solid base (from 50 cm)');
+    expect(factorText(solid, 'snow')).toBe(
+      'Fresh snow 4 cm in 24 h, base 80 cm – good (more than 2 cm); solid base (from 50 cm)',
+    );
   });
 
   it('applies the thresholds of the chosen level', () => {
     const c = only({ windKmh: 35 });
     expect(factorText(hint(c).hint, 'wind')).toBe('Wind up to 35 km/h – limits the score to MAYBE (from 30 km/h)');
-    expect(factorText(hint(c, { level: 'expert' }).hint, 'wind')).toBe('Wind up to 35 km/h – breezy (calm up to 25 km/h)');
-    expect(factorText(hint(only({ windKmh: 20 }), { level: 'expert' }).hint, 'wind')).toBe('Wind up to 20 km/h – calm (up to 25 km/h)');
+    expect(factorText(hint(c, { level: 'expert' }).hint, 'wind')).toBe(
+      'Wind up to 35 km/h – breezy (calm up to 25 km/h)',
+    );
+    expect(factorText(hint(only({ windKmh: 20 }), { level: 'expert' }).hint, 'wind')).toBe(
+      'Wind up to 20 km/h – calm (up to 25 km/h)',
+    );
   });
 
   it('words temperature, rain, visibility and gusts', () => {
-    expect(factorText(hint(only({ temperatureC: -25 })).hint, 'temp')).toBe('Temperature -25 °C – rules out the day (below -20 °C)');
-    expect(factorText(hint(only({ temperatureC: 0, feelsLikeC: -4 })).hint, 'temp')).toBe('Feels like -4 °C – ideal (-10 … 2 °C)');
-    expect(factorText(hint(only({ temperatureC: 8, feelsLikeC: 6 })).hint, 'temp')).toBe('Feels like 6 °C – outside the ideal -10 … 2 °C');
+    expect(factorText(hint(only({ temperatureC: -25 })).hint, 'temp')).toBe(
+      'Temperature -25 °C – rules out the day (below -20 °C)',
+    );
+    expect(factorText(hint(only({ temperatureC: 0, feelsLikeC: -4 })).hint, 'temp')).toBe(
+      'Feels like -4 °C – ideal (-10 … 2 °C)',
+    );
+    expect(factorText(hint(only({ temperatureC: 8, feelsLikeC: 6 })).hint, 'temp')).toBe(
+      'Feels like 6 °C – outside the ideal -10 … 2 °C',
+    );
     expect(factorText(hint(only({ windKmh: 0, rainMmH: 0 })).hint, 'rain')).toBe('Rain 0 mm/h – dry (below 0.1 mm/h)');
-    expect(factorText(hint(only({ windKmh: 0, visibilityM: 400 })).hint, 'vis')).toBe('Visibility 400 m – limits the score to MAYBE (below 1000 m)');
-    expect(factorText(hint(only({ windKmh: 0, gustKmh: 90 })).hint, 'gust')).toBe('Gusts up to 90 km/h – rules out the day (above 80 km/h)');
+    expect(factorText(hint(only({ windKmh: 0, visibilityM: 400 })).hint, 'vis')).toBe(
+      'Visibility 400 m – limits the score to MAYBE (below 1000 m)',
+    );
+    expect(factorText(hint(only({ windKmh: 0, gustKmh: 90 })).hint, 'gust')).toBe(
+      'Gusts up to 90 km/h – rules out the day (above 80 km/h)',
+    );
   });
 
   // Invariant I1: the hint never contradicts the decision at the rule boundaries.
@@ -184,19 +223,25 @@ describe('buildScoreHint factors', () => {
 describe('buildScoreHint hold-back', () => {
   it('lists a cap reason with its score effect', () => {
     const { hint: h } = hint(day({ windKmh: 45 }));
-    expect(h.holdBack.map((x) => x.text)).toContain('Wind 45 km/h is between 30 and 50 km/h – limits the score to MAYBE');
+    expect(h.holdBack.map((x) => x.text)).toContain(
+      'Wind 45 km/h is between 30 and 50 km/h – limits the score to MAYBE',
+    );
   });
 
   it('says when a GO score is capped at MAYBE', () => {
     const { decision, hint: h } = hint(day({ visibilityM: 900 }));
     expect(decision.status).toBe('CAUTION');
     expect(decision.rawScore).toBeGreaterThan(decision.score);
-    expect(h.holdBack.map((x) => x.text)).toContain(`Match Score ${decision.rawScore} is capped at 74 while the status is MAYBE`);
+    expect(h.holdBack.map((x) => x.text)).toContain(
+      `Match Score ${decision.rawScore} is capped at 74 while the status is MAYBE`,
+    );
   });
 
   it('lists a veto with "rules out the day"', () => {
     const { hint: h } = hint(day({ windKmh: 60 }));
-    expect(h.holdBack.map((x) => x.text)).toContain('Wind 60 km/h is above the 50 km/h limit – rules out the day (NO-GO)');
+    expect(h.holdBack.map((x) => x.text)).toContain(
+      'Wind 60 km/h is above the 50 km/h limit – rules out the day (NO-GO)',
+    );
   });
 
   it('a clean GO holds nothing back', () => {
@@ -235,12 +280,20 @@ describe('buildScoreHint context', () => {
   });
 
   it('maps each level to its difficulties and fit band', () => {
-    expect(hint(day(), { profile, level: 'beginner' }).hint.context[2]).toBe('30 % of the run km are beginner or easy – a good fit for Beginner');
-    expect(hint(day(), { profile, level: 'expert' }).hint.context[2]).toBe('25 % of the run km are advanced or expert or extreme – a partial fit for Expert');
+    expect(hint(day(), { profile, level: 'beginner' }).hint.context[2]).toBe(
+      '30 % of the run km are beginner or easy – a good fit for Beginner',
+    );
+    expect(hint(day(), { profile, level: 'expert' }).hint.context[2]).toBe(
+      '25 % of the run km are advanced or expert or extreme – a partial fit for Expert',
+    );
     const mix = { runsKm: { intermediate: 80, expert: 5, freeride: 10, other: 5 } };
-    expect(hint(day(), { profile: mix, level: 'powder' }).hint.context[1]).toBe('15 % of the run km are advanced or expert or freeride or extreme – a partial fit for Powder Chaser');
+    expect(hint(day(), { profile: mix, level: 'powder' }).hint.context[1]).toBe(
+      '15 % of the run km are advanced or expert or freeride or extreme – a partial fit for Powder Chaser',
+    );
     const few = { runs: { intermediate: 95, extreme: 5 } };
-    expect(hint(day(), { profile: few, level: 'expert' }).hint.context[1]).toBe('5 % of the runs are advanced or expert or extreme – little for Expert');
+    expect(hint(day(), { profile: few, level: 'expert' }).hint.context[1]).toBe(
+      '5 % of the runs are advanced or expert or extreme – little for Expert',
+    );
     expect(LEVEL_DIFFICULTIES.powder).toEqual(['advanced', 'expert', 'freeride', 'extreme']);
     expect(Object.isFrozen(LEVEL_DIFFICULTIES)).toBe(true);
   });

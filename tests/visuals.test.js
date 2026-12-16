@@ -69,7 +69,9 @@ describe('illustrations', () => {
     for (const id of idsA) expect(idsB).not.toContain(id);
     for (const svg of [a, b]) {
       const own = new Set([...svg.querySelectorAll('linearGradient')].map((g) => g.id));
-      const refs = [...svg.querySelectorAll('[fill^="url("]')].map((el) => /^url\(#(.+)\)$/.exec(el.getAttribute('fill'))[1]);
+      const refs = [...svg.querySelectorAll('[fill^="url("]')].map(
+        (el) => /^url\(#(.+)\)$/.exec(el.getAttribute('fill'))[1],
+      );
       expect(refs.length).toBeGreaterThan(0);
       for (const ref of refs) expect(own.has(ref)).toBe(true);
     }
@@ -77,8 +79,12 @@ describe('illustrations', () => {
 
   it('is deterministic for a seed apart from the id counter', () => {
     const strip = (svg) => svg.outerHTML.replace(/ss-grad-\d+/g, 'ID');
-    expect(strip(mountainScene({ variant: 'thumb', seed: 'abc' }))).toBe(strip(mountainScene({ variant: 'thumb', seed: 'abc' })));
-    expect(strip(mountainScene({ variant: 'thumb', seed: 'abc' }))).not.toBe(strip(mountainScene({ variant: 'thumb', seed: 'other-resort' })));
+    expect(strip(mountainScene({ variant: 'thumb', seed: 'abc' }))).toBe(
+      strip(mountainScene({ variant: 'thumb', seed: 'abc' })),
+    );
+    expect(strip(mountainScene({ variant: 'thumb', seed: 'abc' }))).not.toBe(
+      strip(mountainScene({ variant: 'thumb', seed: 'other-resort' })),
+    );
   });
 
   it('snowflakeMark is decorative', () => {
@@ -91,7 +97,12 @@ describe('illustrations', () => {
 
 describe('sources', () => {
   it('no emoji in ui sources', () => {
-    const files = ['index.html', ...readdirSync(join(root, 'src', 'ui')).filter((f) => f.endsWith('.js')).map((f) => join('src', 'ui', f))];
+    const files = [
+      'index.html',
+      ...readdirSync(join(root, 'src', 'ui'))
+        .filter((f) => f.endsWith('.js'))
+        .map((f) => join('src', 'ui', f)),
+    ];
     for (const file of files) {
       const text = readFileSync(join(root, file), 'utf8');
       const hit = /\p{Extended_Pictographic}/u.exec(text);

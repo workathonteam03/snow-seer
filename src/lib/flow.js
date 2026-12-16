@@ -82,12 +82,11 @@ export function resolveRoute(route, { today, loadedKey }) {
 }
 
 /**
- * `selectedResortId` after a resolved route: the route's id on the Resort step; elsewhere the last
- * viewed resort stays marked, unless a new location loads (its id belongs to the old list).
+ * `selectedResortId` after a resolved route: the route's id on the Resort step, null everywhere else
+ * (no row is marked and no third step tab shows once the user leaves the Resort step).
  */
-export function routeSelection(res, previousId) {
-  if (res.step === 'resort') return res.resortId;
-  return res.load ? null : previousId;
+export function routeSelection(res) {
+  return res.step === 'resort' ? res.resortId : null;
 }
 
 /**

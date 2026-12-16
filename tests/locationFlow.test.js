@@ -42,7 +42,10 @@ function setup(navOptions) {
     notices: [],
     geoHint: null,
   });
-  notices = createNoticeCenter({ getNotices: () => store.getState().notices, setNotices: (n) => store.setState({ notices: n }) });
+  notices = createNoticeCenter({
+    getNotices: () => store.getState().notices,
+    setNotices: (n) => store.setState({ notices: n }),
+  });
   deps = {
     store,
     nav,
@@ -95,7 +98,10 @@ describe('startup', () => {
   it('with granted and success selects "My location (…)"', async () => {
     const { flow } = setup({ permission: 'granted', answers: ['ok'] });
     await flow.start();
-    expect(deps.selectLocation).toHaveBeenCalledWith({ label: 'My location (48.1372, 11.5755)', lat: 48.13718, lon: 11.57549 }, { startup: true });
+    expect(deps.selectLocation).toHaveBeenCalledWith(
+      { label: 'My location (48.1372, 11.5755)', lat: 48.13718, lon: 11.57549 },
+      { startup: true },
+    );
     expect(deps.clearInput).toHaveBeenCalled();
     expect(store.getState().locationMatches).toBeNull();
     expect(store.getState().geocodeError).toBeNull();
@@ -151,7 +157,9 @@ describe('Use my location button', () => {
   it('code 2 adds the unavailable warning with origin user', async () => {
     const { flow } = setup({ answers: [{ code: 2 }] });
     await flow.useMyLocation();
-    expect(store.getState().notices).toMatchObject([{ key: 'geo-error', kind: 'warning', origin: 'user', message: GEO_MESSAGES.unavailable }]);
+    expect(store.getState().notices).toMatchObject([
+      { key: 'geo-error', kind: 'warning', origin: 'user', message: GEO_MESSAGES.unavailable },
+    ]);
     expect(deps.selectLocation).not.toHaveBeenCalled();
   });
 
@@ -256,7 +264,9 @@ describe('startup and a button click overlapping', () => {
   /** A permission query that resolves only when the test says so. */
   function deferredPermission(nav, state) {
     let release;
-    const gate = new Promise((r) => { release = r; });
+    const gate = new Promise((r) => {
+      release = r;
+    });
     const status = new EventTarget();
     status.state = state;
     nav.permissions = { query: () => gate.then(() => status) };

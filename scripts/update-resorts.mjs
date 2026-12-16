@@ -5,26 +5,37 @@
 //   node scripts/update-resorts.mjs --input f            use a local ski_areas.geojson instead
 //   node scripts/update-resorts.mjs --output f           write the areas somewhere else
 //   node scripts/update-resorts.mjs --profiles-output f  write the profiles somewhere else
+//   node scripts/update-resorts.mjs --no-wikidata        use only the cached Wikidata labels (no request)
+//   node scripts/update-resorts.mjs --wikidata-cache f   read/write the label cache somewhere else
+//
+// Names get an English / Latin-script display (src/lib/englishName.js, rules a→e); a converted name
+// keeps its original as `originalName`. Wikidata labels for Japanese, Korean and Arabic-script names
+// are cached in scripts/wikidata-labels.json, which is committed so offline runs give the same names.
 //
 // The profiles file is loaded lazily by the detail step; it must stay within PROFILES_BUDGET_BYTES.
 //
 // Behind an HTTP proxy, Node's fetch ignores it unless NODE_USE_ENV_PROXY=1 is set.
 // Data © OpenStreetMap contributors (ODbL), processed by OpenSkiMap.
 import { createWriteStream } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { pinyin } from 'pinyin-pro';
+import { englishName, formatCoverage, nameCoverage, needsWikidataLabel } from '../src/lib/englishName.js';
 import { transformSkiAreaProfiles, transformSkiAreas } from '../src/lib/skiAreas.js';
+import { fetchWikidataLabels, idsToFetch, readLabelCache, writeLabelCache } from './wikidataLabels.mjs';
 
 const SOURCE_URL = 'https://tiles.openskimap.org/geojson/ski_areas.geojson';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_OUTPUT = join(ROOT, 'src', 'data', 'skiAreas.json');
 const DEFAULT_PROFILES_OUTPUT = join(ROOT, 'src', 'data', 'skiAreaProfiles.json');
+const DEFAULT_WIKIDATA_CACHE = join(ROOT, 'scripts', 'wikidata-labels.json');
 const PROFILES_BUDGET_BYTES = 1_200_000;
+const WIKIDATA_ID = /^Q\d+$/;
 
 async function download(url, file) {
   const res = await fetch(url);
@@ -32,10 +43,69 @@ async function download(url, file) {
   await pipeline(Readable.fromWeb(res.body), createWriteStream(file));
 }
 
+/** The country code of the first place that has one (as `toSkiArea` reads it). */
+function countryOfFeature(props) {
+  const places = Array.isArray(props?.places) ? props.places : [];
+  return places.find((p) => typeof p?.iso3166_1Alpha2 === 'string' && p.iso3166_1Alpha2)?.iso3166_1Alpha2;
+}
+
+/** Wikidata ids of the features whose name could only be named by a Wikidata label. */
+function wikidataIdsNeeded(geojson) {
+  const ids = new Set();
+  for (const feature of Array.isArray(geojson?.features) ? geojson.features : []) {
+    const props = feature?.properties;
+    const id = props?.wikidataID;
+    if (typeof id !== 'string' || !WIKIDATA_ID.test(id) || typeof props.name !== 'string') continue;
+    if (needsWikidataLabel(props.name.trim(), countryOfFeature(props))) ids.add(id);
+  }
+  return [...ids];
+}
+
+/** The cached labels, plus fresh ones for uncached ids unless `offline`; writes the cache when it grew. */
+async function loadLabels(ids, cachePath, offline) {
+  const labels = await readLabelCache(cachePath);
+  let fetched = 0;
+  if (!offline) {
+    const missing = idsToFetch(ids, labels);
+    if (missing.length > 0) {
+      try {
+        const fresh = await fetchWikidataLabels(missing);
+        Object.assign(labels, fresh);
+        fetched = Object.keys(fresh).length;
+        await writeLabelCache(cachePath, labels);
+      } catch (err) {
+        console.error(`Wikidata lookup failed (${err?.message ?? err}); continuing with cached labels`);
+      }
+    }
+  }
+  return { labels, fetched };
+}
+
+async function sizeOf(file) {
+  try {
+    return (await stat(file)).size;
+  } catch {
+    return null;
+  }
+}
+
+function sizeNote(bytes, previous) {
+  if (previous === null) return `${bytes} bytes, no previous file`;
+  const delta = bytes - previous;
+  return `${bytes} bytes, ${delta > 0 ? '+' : delta < 0 ? '-' : '±'}${Math.abs(delta)} vs previous`;
+}
+
 async function main() {
   const { values } = parseArgs({
-    options: { input: { type: 'string' }, output: { type: 'string' }, 'profiles-output': { type: 'string' } },
+    options: {
+      input: { type: 'string' },
+      output: { type: 'string' },
+      'profiles-output': { type: 'string' },
+      'no-wikidata': { type: 'boolean' },
+      'wikidata-cache': { type: 'string' },
+    },
   });
+  const wikidataCache = resolve(values['wikidata-cache'] ?? DEFAULT_WIKIDATA_CACHE);
   const output = resolve(values.output ?? DEFAULT_OUTPUT);
   const profilesOutput = resolve(values['profiles-output'] ?? DEFAULT_PROFILES_OUTPUT);
 
@@ -50,7 +120,12 @@ async function main() {
 
   try {
     const geojson = JSON.parse(await readFile(input, 'utf8'));
-    const areas = transformSkiAreas(geojson);
+    const neededIds = wikidataIdsNeeded(geojson);
+    const { labels, fetched } = await loadLabels(neededIds, wikidataCache, values['no-wikidata'] === true);
+    const toPinyin = (han) => pinyin(han, { toneType: 'none', type: 'array' });
+    const nameOf = (name, country, props) =>
+      englishName(name, country, { toPinyin, wikidataLabel: labels[props.wikidataID] ?? null });
+    const areas = transformSkiAreas(geojson, { nameOf });
     const text = `${JSON.stringify(areas)}\n`;
     const profiles = transformSkiAreaProfiles(geojson);
     const profilesText = `${JSON.stringify(profiles)}\n`;
@@ -58,10 +133,17 @@ async function main() {
     if (profilesBytes > PROFILES_BUDGET_BYTES) {
       throw new Error(`skiAreaProfiles.json is ${profilesBytes} bytes, over the 1.2 MB budget`);
     }
+    const previousBytes = await sizeOf(output);
+    const previousProfilesBytes = await sizeOf(profilesOutput);
     await writeFile(output, text);
-    console.log(`Wrote ${areas.length} ski areas (${Buffer.byteLength(text)} bytes) to ${output}`);
+    console.log(`Wrote ${areas.length} ski areas (${sizeNote(Buffer.byteLength(text), previousBytes)}) to ${output}`);
     await writeFile(profilesOutput, profilesText);
-    console.log(`Wrote ${Object.keys(profiles).length} ski-area profiles (${profilesBytes} bytes) to ${profilesOutput}`);
+    console.log(
+      `Wrote ${Object.keys(profiles).length} ski-area profiles (${sizeNote(profilesBytes, previousProfilesBytes)}) to ${profilesOutput}`,
+    );
+    console.log(formatCoverage(nameCoverage(areas)));
+    const found = neededIds.filter((id) => typeof labels[id] === 'string').length;
+    console.log(`Wikidata: ${neededIds.length} ids needed, ${found} labels found (${fetched} fetched now)`);
   } finally {
     if (tmp) await rm(tmp, { recursive: true, force: true });
   }

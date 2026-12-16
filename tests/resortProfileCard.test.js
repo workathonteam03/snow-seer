@@ -67,6 +67,14 @@ describe('renderResortProfile', () => {
     expect(c2.hidden).toBe(true);
   });
 
+  it('shows the region', () => {
+    const c = render(stateWith({ resortId: 'r1', status: 'ready', data: { region: 'Tyrol', minElevationM: 1050, maxElevationM: 2300 } }));
+    const dts = [...c.querySelectorAll('dl dt')].map((n) => n.textContent);
+    const dds = [...c.querySelectorAll('dl dd')].map((n) => n.textContent);
+    expect(dts).toEqual(['Region', 'Distance', 'Lifts']);
+    expect(dds[0]).toBe('Tyrol');
+  });
+
   it('keeps markup in the resort name as text', () => {
     const evil = { ...resort, name: '<img src=x onerror=alert(1)>' };
     const c = render(stateWith({ resortId: 'r1', status: 'loading', data: null }, { res: evil }));

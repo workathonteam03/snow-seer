@@ -83,9 +83,11 @@ function liftsSentence({ lifts }) {
   return `${fmt(total)} ${plural(total, 'lift', 'lifts')}: ${parts.join(', ')}.`;
 }
 
-function factsOf(resort) {
+function factsOf(resort, profile) {
   // No country here: the decision card on the same detail step already shows it.
   const facts = [];
+  const region = typeof profile?.region === 'string' ? profile.region.trim() : '';
+  if (region) facts.push({ label: 'Region', value: region });
   if (Number.isFinite(resort.distanceKm)) facts.push({ label: 'Distance', value: fmtDistance(resort.distanceKm) });
   if (Number.isFinite(resort.lifts)) facts.push({ label: 'Lifts', value: fmt(resort.lifts) });
   if (Number.isFinite(resort.runs)) facts.push({ label: 'Runs', value: fmt(resort.runs) });
@@ -94,11 +96,12 @@ function factsOf(resort) {
 
 /**
  * Plain-text description of a resort: up to three profile sentences (elevation, runs, lifts)
- * and the facts on the resort object. The resort's name and facts are read only from `resort`.
- * A missing profile, or one with nothing usable, yields the no-profile sentence.
+ * and the facts. The resort's name and its distance, lifts and runs are read from `resort`; the
+ * region (English, first fact when present) comes from the profile. A missing profile, or one
+ * with no usable sentence, yields the no-profile sentence.
  */
 export function describeResort(resort, profile) {
-  const facts = factsOf(resort ?? {});
+  const facts = factsOf(resort ?? {}, profile);
   const sentences = profile && typeof profile === 'object'
     ? [elevationSentence(profile), runsSentence(profile), liftsSentence(profile)].filter(Boolean)
     : [];

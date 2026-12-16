@@ -41,6 +41,16 @@ describe('compare modal', () => {
     expect(cards[1].textContent).toContain('UNKNOWN');
   });
 
+  it('names each resort by its English name, not its original name', () => {
+    closeCompareModal();
+    const a = makeRow('a', 'Uyazy-Tau', day());
+    a.resort.originalName = 'Уязы-Тау';
+    openCompareModal(root, [a, makeRow('b', 'Beta', null)], { date: '2026-12-15', returnFocusTo: opener });
+    expect(root.querySelector('[data-testid="compare-card"]').textContent).toContain('Uyazy-Tau');
+    expect([...root.querySelectorAll('thead th[scope="col"]')].map((th) => th.textContent)).toEqual(['', 'Uyazy-Tau', 'Beta']);
+    expect(root.textContent).not.toContain('Уязы-Тау');
+  });
+
   it('has a Score row and all original row labels', () => {
     const labels = [...root.querySelectorAll('tbody th')].map((th) => th.textContent);
     expect(labels).toEqual(['Distance (straight line)', 'Temperature', 'Snow 24 h', 'Snow depth', 'Wind', 'Visibility', 'Rain', 'Status', 'Score', 'Golden ski day']);

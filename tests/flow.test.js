@@ -270,6 +270,11 @@ describe('documentTitle', () => {
     expect(documentTitle(state())).toBe('Alpha – Snow Seer');
   });
 
+  it('titles the resort step with the English name, not the original name', () => {
+    const rows = [{ resort: { id: 'u', name: 'Uyazy-Tau', originalName: 'Уязы-Тау' }, decision: { status: 'GO' } }];
+    expect(documentTitle(state({ rows, selectedResortId: 'u' }))).toBe('Uyazy-Tau – Snow Seer');
+  });
+
   it('titles the pages', () => {
     expect(documentTitle(state({ step: 'legal' }))).toBe('Legal notice – Snow Seer');
     expect(documentTitle(state({ step: 'privacy' }))).toBe('Privacy – Snow Seer');

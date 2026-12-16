@@ -700,6 +700,92 @@ describe('renderDecisionCard OpenSkiMap facts', () => {
   });
 });
 
+describe('renderDecisionCard directions and website links', () => {
+  const POSITION = { lat: 47.29295, lon: 11.39104 };
+  const WEBSITE = 'https://www.nordkette.com/';
+  const DIRECTIONS = 'https://www.google.com/maps/dir/?api=1&destination=47.29295%2C11.39104';
+  const resortRow = (resortOver, id = 'a') => {
+    const row = makeRow(id, 'Nordkette', day());
+    row.resort = { ...row.resort, ...resortOver };
+    return row;
+  };
+  const render = (resortOver, stateOver = {}) => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const row = resortRow(resortOver);
+    renderDecisionCard(container, state({ rows: [row], selectedResortId: row.resort.id, ...stateOver }), {});
+    return container;
+  };
+  const linkRow = (c) => c.querySelector('[data-testid="resort-links"]');
+  const hrefs = (c) => [...linkRow(c).querySelectorAll('a')].map((a) => a.getAttribute('href'));
+  const allResorts = (c) => [...c.querySelectorAll('a')].find((a) => a.textContent === 'All resorts');
+
+  it('shows Directions then Website in the body, right before "All resorts"', () => {
+    const c = render({ ...POSITION, website: WEBSITE });
+    const links = linkRow(c);
+    expect(links.parentElement).toBe(allResorts(c).parentElement);
+    expect(links.nextElementSibling).toBe(allResorts(c));
+    const anchors = [...links.querySelectorAll('a')];
+    expect(anchors.map((a) => a.dataset.testid)).toEqual(['directions-link', 'website-link']);
+    expect(anchors.map((a) => a.textContent)).toEqual(['Directions', 'Website']);
+    expect(hrefs(c)).toEqual([DIRECTIONS, WEBSITE]);
+    for (const a of anchors) {
+      expect(a.getAttribute('target')).toBe('_blank');
+      expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(a.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
+    }
+    expect(anchors.map((a) => a.getAttribute('aria-label'))).toEqual([
+      'Directions to Nordkette on Google Maps (opens in a new tab)',
+      'Website of Nordkette (opens in a new tab)',
+    ]);
+  });
+
+  it.each([undefined, '', 'skimu.cz', 'javascript:alert(1)'])('has no Website link for website %j', (website) => {
+    const c = render({ ...POSITION, website });
+    expect(hrefs(c)).toEqual([DIRECTIONS]);
+    expect(c.querySelector('a[href^="javascript:"]')).toBeNull();
+  });
+
+  it('gives an Overpass resort the Directions link', () => {
+    const c = render({ ...POSITION, source: 'osm', id: 'osm-node-1' });
+    expect(hrefs(c)).toEqual([DIRECTIONS]);
+  });
+
+  it('omits the row without coordinates or website and renders the rest', () => {
+    const c = render({ lat: undefined, lon: undefined });
+    expect(linkRow(c)).toBeNull();
+    expect(allResorts(c)).toBeDefined();
+  });
+
+  it('never sends the searched location', () => {
+    const c = render(POSITION, { location: { label: 'Home', lat: 48.137, lon: 11.575 } });
+    expect(hrefs(c)[0]).toBe(DIRECTIONS);
+    expect(hrefs(c)[0]).not.toMatch(/origin|48\.137|11\.575/);
+  });
+
+  it('keeps the links out of the banner facts line', () => {
+    const c = render({ ...POSITION, website: WEBSITE });
+    const facts = c.querySelector('[data-testid="resort-facts"]');
+    expect(facts.lastElementChild.dataset.testid).toBe('openskimap-link');
+    expect(facts.querySelectorAll('a')).toHaveLength(1);
+  });
+
+  it('updates the links when another resort is selected', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const rows = [
+      resortRow({ ...POSITION, website: WEBSITE }, 'a'),
+      resortRow({ lat: 46, lon: 10, website: 'https://b.example/' }, 'b'),
+    ];
+    renderDecisionCard(container, state({ rows, selectedResortId: 'a' }), {});
+    renderDecisionCard(container, state({ rows, selectedResortId: 'b' }), {});
+    expect(hrefs(container)).toEqual([
+      'https://www.google.com/maps/dir/?api=1&destination=46%2C10',
+      'https://b.example/',
+    ]);
+  });
+});
+
 describe('forecast elevation text', () => {
   it('groups whole metres', () => {
     expect(fmtMetres(1568)).toBe('1,568 m');

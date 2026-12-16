@@ -6,6 +6,7 @@
       "properties": {
         "id": "b-point",
         "name": "Point Peak",
+        "websites": ["skimu.cz", "https://www.b-point.example/"],
         "status": "operating",
         "activities": ["downhill"],
         "places": [{ "iso3166_1Alpha2": "AT", "iso3166_2": "AT-7" }],
@@ -39,7 +40,7 @@
     },
     {
       "type": "Feature",
-      "properties": { "id": "a-polygon", "name": "Polygon Pistes", "status": "operating", "activities": ["downhill"] },
+      "properties": { "id": "a-polygon", "name": "Polygon Pistes", "websites": [], "status": "operating", "activities": ["downhill"] },
       "geometry": {
         "type": "Polygon",
         "coordinates": [[[10, 46], [12, 46], [12, 48], [10, 48], [10, 46]]]
@@ -50,6 +51,7 @@
       "properties": {
         "id": "c-multipolygon",
         "name": "Multi Mountain",
+        "websites": ["https://www.multi.example/"],
         "status": null,
         "activities": ["downhill", "nordic"],
         "places": [],
@@ -97,7 +99,7 @@
     },
     {
       "type": "Feature",
-      "properties": { "id": "b-point", "name": "Point Peak Duplicate", "status": "operating", "activities": ["downhill"] },
+      "properties": { "id": "b-point", "name": "Point Peak Duplicate", "websites": ["https://dup.example/"], "status": "operating", "activities": ["downhill"] },
       "geometry": { "type": "Point", "coordinates": [1, 1] }
     }
   ]

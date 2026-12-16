@@ -330,7 +330,7 @@ function onRoute(route, options) {
   store.setState({
     step: res.step,
     ...(res.location ? { location: res.location } : {}),
-    selectedResortId: routeSelection(res, state.selectedResortId),
+    selectedResortId: routeSelection(res),
   });
   if (res.date !== state.date || res.level !== state.level) rebuildRows({ date: res.date, level: res.level });
   if (res.load) selectLocation(res.location);
@@ -400,7 +400,7 @@ function render(state) {
   renderStepNav(els.stepBar, state, {
     search: routeHref(state, 'search'),
     resorts: hasSearch ? routeHref(state, 'resorts') : null,
-    resort: hasSearch && state.selectedResortId ? routeHref(state, 'resort', state.selectedResortId) : null,
+    resort: hasSearch && state.step === 'resort' && state.selectedResortId ? routeHref(state, 'resort', state.selectedResortId) : null,
   });
   renderSearchSummary(els.searchSummary, state, { changeHref: routeHref(state, 'search') });
   renderResortProfile(els.profile, state);

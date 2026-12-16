@@ -123,7 +123,7 @@ describe('layout shell', () => {
     expect(nav.getAttribute('aria-label')).toBe('Steps');
     expect(bar.contains(nav)).toBe(true);
     const items = [...nav.querySelectorAll('ol > li')];
-    expect(items.map((li) => li.textContent.trim())).toEqual(['Search', 'Resorts', 'Resort']);
+    expect(items.map((li) => li.textContent.trim())).toEqual(['Search', 'Resorts']);
     expect(items[0].querySelector('a')).not.toBeNull();
     expect(items[1].querySelector('a')).not.toBeNull();
     expect(bar.contains($('search-summary'))).toBe(true);

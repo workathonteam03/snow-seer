@@ -175,6 +175,7 @@ export function renderDecisionCard(container, state, handlers = {}) {
         'div',
         { className: 'w-fit max-w-full rounded-2xl bg-navy-950/75 px-3 py-2' },
         h('h2', { id: 'decision-title', tabindex: '-1', className: 'text-2xl font-bold tracking-tight text-white' }, resort.name),
+        resort.originalName ? h('p', { 'data-testid': 'original-name', className: 'text-sm text-white/90' }, resort.originalName) : null,
         powderAlarm ? powderBadge() : null,
         h('p', { className: 'mt-1 flex items-center gap-1.5 text-sm text-white/90' }, icon('pin', { className: 'h-4 w-4 shrink-0' }), `${where} · ${formatDayLabel(state.date)}`),
         factsLine(resort),

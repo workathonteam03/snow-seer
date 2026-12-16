@@ -1,6 +1,6 @@
 {
   "name": "snow-seer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Snow Seer – ski resort dashboard with forecasts, GO/MAYBE/NO-GO decisions and SnowSure explanations",
@@ -21,6 +21,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "jsdom": "^31.3.0",
+    "pinyin-pro": "^3.29.5",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.3",
     "vitest": "^5.1.2"

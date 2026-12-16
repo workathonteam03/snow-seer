@@ -154,8 +154,21 @@ To ensure smooth and error-free development, WORCA should implement the project 
 
 ---
 
+### Release 10: English resort names (US18)
+* **Goal**: Show every bundled resort under a name an English-speaking skier can read, without hiding the local name.
+* **User Stories**:
+  - **US18 English resort names.** As a skier abroad, I want resort names in Latin letters with the local name underneath, so that I can read the name and still match it to signs and maps on site.
+* **Requirements**:
+  - `npm run update-resorts` writes an English / Latin-script `name` and keeps the local form as `originalName` (only when they differ). Rules, first Latin result wins: an existing Latin part of the name; Cyrillic (per-country variant) and Greek transliteration; Chinese glossary plus pinyin; Japanese and Korean via a Latin Wikidata label, else Hepburn (kana) or Revised Romanization (Hangul); Persian / Arabic script via a Latin Wikidata label only. A name no rule converts stays as it is. Transliteration is not translation.
+  - The resort list, the table and the detail heading show `originalName` in smaller text under the name; the compare view, the SnowSure question, the "About" profile and `document.title` use the English name.
+  - Wikidata labels are cached in `scripts/wikidata-labels.json`; `--no-wikidata` uses only the cache. The script prints the name coverage per run.
+* **Verification Prompt for WORCA**:
+  > "Search for 'Almaty' and open a resort with a Cyrillic name: verify the list, the table and the detail heading show the Latin name with the original underneath, and that the browser tab title shows the Latin name."
+
+---
+
 ### Later
 * Filter out resorts with fewer than 3 lifts.
 * Fresh snow over the last 24 / 48 / 72 h.
-* Ski equipment checklist. The backlog calls this "US10 checklist", but US10 is the hourly chart (Release 7), so it must take a new number (US18 or later).
+* Ski equipment checklist. The backlog calls this "US10 checklist", but US10 is the hourly chart (Release 7), so it must take a new number (US19 or later).
 * Ask SnowSure follow-up questions.

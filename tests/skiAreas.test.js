@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, rmSync, statSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -16,6 +16,7 @@ import {
 } from '../src/lib/skiAreas.js';
 import { SEARCH_RADII_M, SEARCH_RADIUS_M } from '../src/config.js';
 import { haversineKm } from '../src/lib/geo.js';
+import { isLatinText } from '../src/lib/englishName.js';
 import dataset from '../src/data/skiAreas.json';
 
 const dir = dirname(fileURLToPath(import.meta.url));
@@ -136,6 +137,38 @@ describe('toSkiArea', () => {
     const base = byId('a-polygon');
     expect(toSkiArea({ ...base, properties: { ...base.properties, name: '  Trim Me ' } }).name).toBe('Trim Me');
   });
+
+  it('toSkiArea uses nameOf and adds originalName only when set', () => {
+    const calls = [];
+    const nameOf = (name, country, props) => {
+      calls.push([name, country, props.id]);
+      return name === 'Point Peak' ? { display: 'Peak Display', original: 'Пик' } : { display: name, original: null };
+    };
+    const b = toSkiArea(byId('b-point'), { nameOf });
+    expect(b).toEqual({ id: 'b-point', name: 'Peak Display', lat: 47.98765, lon: 11.12346, country: 'AT', lifts: 3, runs: 5, originalName: 'Пик' });
+    expect(Object.keys(b).at(-1)).toBe('originalName');
+    expect(toSkiArea(byId('a-polygon'), { nameOf })).not.toHaveProperty('originalName');
+    expect(calls).toEqual([
+      ['Point Peak', 'AT', 'b-point'],
+      ['Polygon Pistes', undefined, 'a-polygon'],
+    ]);
+    const empty = toSkiArea(byId('b-point'), { nameOf: (n) => ({ display: n, original: '' }) });
+    expect(empty).not.toHaveProperty('originalName');
+  });
+
+  it('default nameOf leaves name unchanged and adds no originalName', () => {
+    const base = byId('a-polygon');
+    const a = toSkiArea({ ...base, properties: { ...base.properties, name: 'Уязы-Тау (Uyazy-Tau)' } });
+    expect(a.name).toBe('Уязы-Тау (Uyazy-Tau)');
+    expect(a).not.toHaveProperty('originalName');
+  });
+
+  it('nameOf does not change the rejection rules (checked on the source name)', () => {
+    const base = byId('a-polygon');
+    const nameOf = () => ({ display: 'Something', original: 'X' });
+    expect(toSkiArea({ ...base, properties: { ...base.properties, name: '  ' } }, { nameOf })).toBeNull();
+    expect(toSkiArea(byId('f-abandoned'), { nameOf })).toBeNull();
+  });
 });
 
 describe('transformSkiAreas', () => {
@@ -156,6 +189,17 @@ describe('transformSkiAreas', () => {
   it('returns [] for input without features', () => {
     expect(transformSkiAreas(null)).toEqual([]);
     expect(transformSkiAreas({})).toEqual([]);
+  });
+
+  it('nameOf does not change id or the dedup and sort order', () => {
+    // Reverse-alphabetical display names: ids and order must still follow the source ids.
+    const nameOf = (name) => ({ display: `Z${1000 - name.length} ${name}`, original: name });
+    const first = fixture.features.find((f) => f.properties.id === 'b-point');
+    const dup = { ...first, properties: { ...first.properties, name: 'Duplicate' } };
+    const plain = transformSkiAreas({ features: [...fixture.features, dup] });
+    const named = transformSkiAreas({ features: [...fixture.features, dup] }, { nameOf });
+    expect(named.map((a) => a.id)).toEqual(plain.map((a) => a.id));
+    expect(named.find((a) => a.id === 'b-point').originalName).toBe('Point Peak');
   });
 });
 
@@ -207,7 +251,24 @@ describe('toSkiAreaProfile', () => {
     expect(p).toEqual({ lifts: { gondola: 1 } });
   });
 
-  it('is null for a feature toSkiArea rejects, an area without statistics, or nothing usable', () => {
+  const withPlaces = (feature, places) => ({ ...feature, properties: { ...feature.properties, places } });
+  const enRegion = (region, code = 'AT') => ({ iso3166_1Alpha2: code, localized: { en: { country: 'Austria', locality: null, region } } });
+
+  it('toSkiAreaProfile adds the English region from places[].localized.en, first', () => {
+    const p = toSkiAreaProfile(withPlaces(byId('b-point'), [{ iso3166_1Alpha2: 'AT' }, enRegion('  Tyrol '), enRegion('Salzburg')]));
+    expect(p).toEqual({ region: 'Tyrol', ...toSkiAreaProfile(byId('b-point')) });
+    expect(Object.keys(p)[0]).toBe('region');
+    expect(toSkiAreaProfile(withPlaces(byId('b-point'), [enRegion('   '), enRegion(null)]))).not.toHaveProperty('region');
+  });
+
+  it('toSkiAreaProfile returns {region} when statistics are missing', () => {
+    expect(toSkiAreaProfile(withPlaces(byId('a-polygon'), [enRegion('Tyrol')]))).toEqual({ region: 'Tyrol' });
+    expect(toSkiAreaProfile(withPlaces(withStats(undefined), [enRegion('Tyrol')]))).toEqual({ region: 'Tyrol' });
+    const dead = withPlaces(byId('f-abandoned'), [enRegion('Tyrol')]);
+    expect(toSkiAreaProfile(dead)).toBeNull();
+  });
+
+  it('is null for a feature toSkiArea rejects, an area without statistics or region, or nothing usable', () => {
     expect(toSkiAreaProfile(byId('f-abandoned'))).toBeNull();
     expect(toSkiAreaProfile(withStats(undefined))).toBeNull();
     expect(toSkiAreaProfile(byId('a-polygon'))).toBeNull();
@@ -308,6 +369,16 @@ describe('nearestSkiAreas', () => {
   });
 });
 
+describe('client bundle', () => {
+  it('no src module imports englishName.js, pinyin-pro or scripts/', () => {
+    const srcDir = join(dir, '..', 'src');
+    const files = readdirSync(srcDir, { recursive: true }).filter((f) => f.endsWith('.js') && !f.endsWith('englishName.js'));
+    expect(files.length).toBeGreaterThan(10);
+    const offenders = files.filter((f) => /from\s+['"][^'"]*(englishName|pinyin-pro|scripts\/)[^'"]*['"]|import\(\s*['"][^'"]*(englishName|pinyin-pro)/.test(readFileSync(join(srcDir, f), 'utf8')));
+    expect(offenders).toEqual([]);
+  });
+});
+
 describe('bundled dataset src/data/skiAreas.json', () => {
   it('is a large array of well-formed entries', () => {
     expect(Array.isArray(dataset)).toBe(true);
@@ -329,6 +400,28 @@ describe('bundled dataset src/data/skiAreas.json', () => {
   it('has ski areas near Munich', () => {
     expect(skiAreasWithin(dataset, MUNICH).length).toBeGreaterThan(0);
   });
+
+  it('every originalName is non-Latin and its area name is Latin', () => {
+    const withOriginal = dataset.filter((a) => 'originalName' in a);
+    expect(withOriginal.length).toBeGreaterThan(900);
+    const bad = withOriginal.filter((a) => typeof a.originalName !== 'string' || isLatinText(a.originalName) || !isLatinText(a.name));
+    expect(bad).toEqual([]);
+  });
+
+  it('keeps the region out of the overview chunk', () => {
+    expect(dataset.some((a) => 'region' in a)).toBe(false);
+  });
+
+  it('shows Уязы-Тау as Uyazy-Tau and leaves Nordkette unchanged', () => {
+    expect(dataset.find((a) => a.originalName === 'Уязы-Тау')?.name).toBe('Uyazy-Tau');
+    const nordkette = dataset.find((a) => a.name === 'Nordkette');
+    expect(nordkette).toBeDefined();
+    expect(nordkette).not.toHaveProperty('originalName');
+  });
+
+  it('keeps at most 13 names in a non-Latin script (the Dec 2026 regeneration)', () => {
+    expect(dataset.filter((a) => !isLatinText(a.name)).length).toBeLessThanOrEqual(13);
+  });
 });
 
 describe('bundled profiles src/data/skiAreaProfiles.json', () => {
@@ -336,6 +429,14 @@ describe('bundled profiles src/data/skiAreaProfiles.json', () => {
 
   it('stays within the 1.2 MB budget', () => {
     expect(statSync(PROFILES_PATH).size).toBeLessThanOrEqual(1_200_000);
+  });
+
+  it('carries the English region as a non-empty string', () => {
+    const regions = Object.values(loadProfiles())
+      .map((p) => p.region)
+      .filter((r) => r !== undefined);
+    expect(regions.length).toBeGreaterThan(4000);
+    expect(regions.every((r) => typeof r === 'string' && r.trim() === r && r !== '')).toBe(true);
   });
 
   it('is keyed by ids from skiAreas.json and covers at least half of the areas', () => {
@@ -357,7 +458,9 @@ describe('bundled profiles src/data/skiAreaProfiles.json', () => {
     const sum = (o) => Object.values(o ?? {}).reduce((s, n) => s + n, 0);
     const bad = [];
     for (const a of dataset) {
-      const p = profiles[a.id];
+      // A region-only profile (no statistics) carries no counts, like an area without a profile.
+      const { region: _region, ...stats } = profiles[a.id] ?? {};
+      const p = Object.keys(stats).length > 0 ? stats : undefined;
       if (a.runs !== sum(p?.runs)) bad.push(`${a.id} runs ${a.runs} vs ${sum(p?.runs)}`);
       if (p && a.lifts !== sum(p.lifts)) bad.push(`${a.id} lifts ${a.lifts} vs ${sum(p.lifts)}`);
     }
@@ -371,7 +474,7 @@ describe('scripts/update-resorts.mjs', () => {
     try {
       const out = join(tmp, 'out.json');
       const profilesOut = join(tmp, 'profiles.json');
-      execFileSync(process.execPath, [SCRIPT_PATH, '--input', FIXTURE_PATH, '--output', out, '--profiles-output', profilesOut], {
+      execFileSync(process.execPath, [SCRIPT_PATH, '--input', FIXTURE_PATH, '--output', out, '--profiles-output', profilesOut, '--no-wikidata', '--wikidata-cache', join(tmp, 'labels.json')], {
         stdio: 'pipe',
       });
       const text = readFileSync(out, 'utf8');
@@ -379,6 +482,83 @@ describe('scripts/update-resorts.mjs', () => {
       expect(JSON.parse(text)).toEqual(transformSkiAreas(fixture));
       expect(text).toBe(`${JSON.stringify(transformSkiAreas(fixture))}\n`);
       expect(readFileSync(profilesOut, 'utf8')).toBe(`${JSON.stringify(transformSkiAreaProfiles(fixture))}\n`);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('writes English names, originalName, region and prints coverage and size, offline with --no-wikidata', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'ski-areas-'));
+    try {
+      const place = (code, region) => ({ iso3166_1Alpha2: code, localized: { en: { country: code, locality: null, region } } });
+      const feature = (id, name, places, extra = {}) => ({
+        type: 'Feature',
+        properties: { id, name, status: 'operating', activities: ['downhill'], places, ...extra },
+        geometry: { type: 'Point', coordinates: [90, 45] },
+      });
+      const geojson = {
+        type: 'FeatureCollection',
+        features: [
+          feature('a-ru', 'Уязы-Тау', [place('RU', 'Bashkortostan')]),
+          feature('b-cn', '万龙滑雪场', [place('CN', 'Hebei')]),
+          feature('c-jp', '祇園山', [place('JP', 'Kyoto Prefecture')], { wikidataID: 'Q999' }),
+          feature('d-jp', '神楽', [place('JP', 'Niigata Prefecture')], { wikidataID: 'Q1000' }),
+          feature('e-at', 'Nordkette', [place('AT', 'Tyrol')]),
+        ],
+      };
+      const input = join(tmp, 'in.geojson');
+      writeFileSync(input, JSON.stringify(geojson));
+      const out = join(tmp, 'out.json');
+      const profilesOut = join(tmp, 'profiles.json');
+      const cache = join(tmp, 'labels.json');
+      const cacheText = '{\n  "Q1000": "Kagura Ski Area"\n}\n';
+      writeFileSync(cache, cacheText);
+      writeFileSync(out, '[]\n');
+      const run = () =>
+        spawnSync(process.execPath, [SCRIPT_PATH, '--input', input, '--output', out, '--profiles-output', profilesOut, '--no-wikidata', '--wikidata-cache', cache], {
+          encoding: 'utf8',
+          env: { ...process.env, NODE_USE_ENV_PROXY: '', HTTPS_PROXY: '', https_proxy: '', HTTP_PROXY: '', http_proxy: '' },
+        });
+      const res = run();
+      expect(res.stderr).toBe('');
+      expect(res.status).toBe(0);
+      const areas = JSON.parse(readFileSync(out, 'utf8'));
+      const byId = Object.fromEntries(areas.map((a) => [a.id, a]));
+      expect(byId['a-ru']).toMatchObject({ name: 'Uyazy-Tau', originalName: 'Уязы-Тау', country: 'RU' });
+      expect(byId['b-cn']).toMatchObject({ name: 'Wanlong Ski Resort', originalName: '万龙滑雪场' });
+      expect(byId['c-jp'].name).toBe('祇園山');
+      expect(byId['c-jp']).not.toHaveProperty('originalName');
+      expect(byId['d-jp']).toMatchObject({ name: 'Kagura Ski Area', originalName: '神楽' });
+      expect(byId['e-at']).toEqual({ id: 'e-at', name: 'Nordkette', lat: 45, lon: 90, country: 'AT' });
+      expect(areas.some((a) => 'region' in a)).toBe(false);
+      const profiles = JSON.parse(readFileSync(profilesOut, 'utf8'));
+      expect(profiles['a-ru']).toEqual({ region: 'Bashkortostan' });
+      expect(profiles['e-at']).toEqual({ region: 'Tyrol' });
+      expect(res.stdout).toMatch(/Wrote 5 ski areas \(\d+ bytes, \+\d+ vs previous\)/);
+      expect(res.stdout).toMatch(/Wrote 5 ski-area profiles \(\d+ bytes, no previous file\)/);
+      expect(res.stdout).toMatch(/Names: 5 areas, 3 shown in English\/Latin with the original kept, 1 kept in the original script/);
+      expect(res.stdout).toMatch(/Kept non-Latin by country: JP 1/);
+      expect(res.stdout).toMatch(/Wikidata: 2 ids needed, 1 labels found \(0 fetched now\)/);
+      expect(readFileSync(cache, 'utf8')).toBe(cacheText);
+      const again = run();
+      expect(again.status).toBe(0);
+      expect(again.stdout).toMatch(/bytes, ±0 vs previous/);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('does not create the Wikidata cache with --no-wikidata when it is absent', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'ski-areas-'));
+    try {
+      const cache = join(tmp, 'labels.json');
+      const res = spawnSync(
+        process.execPath,
+        [SCRIPT_PATH, '--input', FIXTURE_PATH, '--output', join(tmp, 'o.json'), '--profiles-output', join(tmp, 'p.json'), '--no-wikidata', '--wikidata-cache', cache],
+        { encoding: 'utf8' },
+      );
+      expect(res.status).toBe(0);
+      expect(existsSync(cache)).toBe(false);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
@@ -411,7 +591,7 @@ describe('scripts/update-resorts.mjs', () => {
       writeFileSync(input, JSON.stringify({ type: 'FeatureCollection', features }));
       const out = join(tmp, 'out.json');
       const profilesOut = join(tmp, 'profiles.json');
-      const res = spawnSync(process.execPath, [SCRIPT_PATH, '--input', input, '--output', out, '--profiles-output', profilesOut], {
+      const res = spawnSync(process.execPath, [SCRIPT_PATH, '--input', input, '--output', out, '--profiles-output', profilesOut, '--no-wikidata', '--wikidata-cache', join(tmp, 'labels.json')], {
         encoding: 'utf8',
       });
       expect(res.status).toBe(1);

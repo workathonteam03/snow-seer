@@ -7,10 +7,11 @@ import { liftsRunsLabel } from '../lib/resortFacts.js';
 import { EMPTY_LIST_MESSAGE } from './emptyState.js';
 import { rowNavigate } from './rowNav.js';
 
-const TH = 'px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-navy-800';
-const TD = 'px-3 py-2.5 text-sm whitespace-nowrap';
+const TH = 'px-2 py-3 text-left text-xs font-semibold uppercase tracking-wide text-navy-800';
+const TD_WRAP = 'px-2 py-2.5 text-sm';
+const TD = `${TD_WRAP} whitespace-nowrap`;
 
-/** Resort table (shown from `lg`), in ranked order. `handlers`: resortHref(id) gives the resort-detail link of a name, onToggleCompare(id). */
+/** Resort table (shown from `lg`), in ranked order. `handlers`: resortHref(id) gives the resort-detail link of a name, onToggleCompare(id). The Resort cell wraps; other cells stay on one line, so all columns fit from `lg`. */
 export function renderTable(container, state, handlers) {
   const { rows, loading, compareIds, selectedResortId } = state;
 
@@ -51,14 +52,15 @@ export function renderTable(container, state, handlers) {
       ),
       h(
         'td',
-        { className: `${TD} font-medium` },
+        { className: `${TD_WRAP} font-medium` },
         h(
           'span',
-          { className: 'inline-flex items-center gap-2' },
-          h('a', { href: handlers.resortHref(resort.id), className: 'text-left font-semibold text-navy-900 hover:underline' }, resort.name),
+          { className: 'flex min-w-40 flex-wrap items-center gap-x-2 gap-y-1' },
+          h('a', { href: handlers.resortHref(resort.id), className: 'text-left font-semibold text-navy-900 wrap-anywhere hover:underline' }, resort.name),
           openSkiMapLink(resort),
           !loading.weather && powderAlarm ? powderBadge({ size: 'sm' }) : null,
         ),
+        resort.originalName ? h('span', { className: 'block text-xs font-normal text-slate-600' }, resort.originalName) : null,
         size ? h('span', { 'data-testid': 'resort-size', className: 'block text-xs font-normal text-slate-600' }, size) : null,
       ),
       h('td', { className: `${TD} text-right tabular-nums` }, fmtValue(resort.distanceKm, 1)),

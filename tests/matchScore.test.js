@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { matchScore, hasPowderAlarm, snowFactor, POWDER_CM, NEUTRAL } from '../src/lib/matchScore.js';
+import { matchScore, matchFactors, hasPowderAlarm, snowFactor, POWDER_CM, NEUTRAL } from '../src/lib/matchScore.js';
 import { SKIER_PROFILES, SKIER_LEVELS } from '../src/lib/decision.js';
 
 const P = SKIER_PROFILES;
@@ -135,5 +135,45 @@ describe('hasPowderAlarm', () => {
     expect(hasPowderAlarm(day({ snowfallCm: null }))).toBe(false);
     expect(hasPowderAlarm(day({ snowfallCm: NaN }))).toBe(false);
     expect(hasPowderAlarm(null)).toBe(false);
+  });
+});
+
+describe('matchFactors', () => {
+  const recombine = ({ totalWeight, parts }) =>
+    parts.length ? Math.min(100, Math.max(0, Math.round((100 * parts.reduce((sum, x) => sum + x.weight * x.factor, 0)) / totalWeight))) : 0;
+
+  it('reproduces matchScore for every level over a grid of conditions', () => {
+    const grid = [];
+    for (const windKmh of [0, 18, 25, 33, 48, 60, null]) {
+      for (const temperatureC of [-25, -12, -6, 4, null]) {
+        for (const snowfallCm of [0, 3, 12, 40, null]) {
+          for (const rainMmH of [0, 0.5, 5, null]) {
+            grid.push(day({ windKmh, temperatureC, feelsLikeC: temperatureC === null ? null : temperatureC - 3, snowfallCm, freshSnowCm: snowfallCm, rainMmH, visibilityM: rainMmH === null ? null : 800 }));
+          }
+        }
+      }
+    }
+    for (const level of SKIER_LEVELS) {
+      for (const c of grid) expect(recombine(matchFactors(c, P[level]))).toBe(matchScore(c, P[level]));
+    }
+  });
+
+  it('missing optional factors are neutral and known:false', () => {
+    const { parts } = matchFactors(day({ visibilityM: null, rainMmH: undefined, gustKmh: NaN }), P.intermediate);
+    for (const key of ['vis', 'rain', 'gust']) {
+      expect(parts.find((x) => x.key === key)).toMatchObject({ factor: NEUTRAL, known: false });
+    }
+    expect(parts.find((x) => x.key === 'snow').known).toBe(true);
+    expect(parts.map((x) => x.key)).toEqual(['snow', 'wind', 'temp', 'vis', 'rain', 'gust']);
+  });
+
+  it('no core factor gives empty parts', () => {
+    const none = day({ snowfallCm: null, freshSnowCm: null, snowDepthCm: null, windKmh: null, temperatureC: null, feelsLikeC: null });
+    expect(matchFactors(none, P.intermediate).parts).toEqual([]);
+    expect(matchScore(none, P.intermediate)).toBe(0);
+  });
+
+  it('null conditions gives null', () => {
+    expect(matchFactors(null, P.intermediate)).toBeNull();
   });
 });

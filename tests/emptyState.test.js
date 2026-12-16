@@ -8,7 +8,7 @@ import { renderDecisionCard } from '../src/ui/decisionCard.js';
 import { renderWeekTimeline } from '../src/ui/weekTimeline.js';
 import { renderResortCards } from '../src/ui/resortList.js';
 import { renderTable } from '../src/ui/table.js';
-import { renderSnowsureCard } from '../src/ui/snowsureCard.js';
+import { renderScoreHint } from '../src/ui/scoreHintCard.js';
 import { renderAlerts, renderRoadAlerts } from '../src/ui/alerts.js';
 import { renderSourcePill } from '../src/ui/sourceLabel.js';
 import { initSidebar, renderSidebar } from '../src/ui/sidebar.js';
@@ -16,7 +16,7 @@ import { initSidebar, renderSidebar } from '../src/ui/sidebar.js';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const html = readFileSync(join(root, 'index.html'), 'utf8');
 
-const LOADING = { location: false, resorts: false, weather: false, snowsure: false, geocode: false };
+const LOADING = { location: false, resorts: false, weather: false, geocode: false };
 const state = (over = {}) => ({
   location: null,
   locationMatches: null,
@@ -33,7 +33,6 @@ const state = (over = {}) => ({
   weatherError: null,
   selectedResortId: null,
   compareIds: [],
-  snowsure: null,
   ...over,
 });
 
@@ -88,9 +87,11 @@ describe('empty state with no location', () => {
     renderTable(table, s, {});
     expect(table.textContent).toBe('Enter a city or use your location to see resorts nearby.');
 
-    const snowsure = document.createElement('section');
-    renderSnowsureCard(snowsure, s);
-    expect(snowsure.textContent).toContain("SnowSure explains a resort's conditions once you pick a location.");
+    const hint = document.createElement('section');
+    hint.append(document.createElement('p'));
+    renderScoreHint(hint, s);
+    expect(hint.hidden).toBe(true);
+    expect(hint.childElementCount).toBe(0);
 
     const alerts = document.createElement('section');
     renderAlerts(alerts, []);
@@ -119,8 +120,9 @@ describe('empty state with no location', () => {
     const table = document.createElement('div');
     renderTable(table, s, {});
     expect(table.textContent).toBe('No resorts loaded yet.');
-    const snowsure = document.createElement('section');
-    renderSnowsureCard(snowsure, s);
-    expect(snowsure.textContent).toContain('Select a resort to get an explanation');
+    const hint = document.createElement('section');
+    renderScoreHint(hint, s);
+    expect(hint.hidden).toBe(true);
+    expect(hint.textContent).toBe('');
   });
 });

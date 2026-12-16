@@ -11,13 +11,13 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const html = readFileSync(join(root, 'index.html'), 'utf8');
 const css = readFileSync(join(root, 'src', 'style.css'), 'utf8');
 
-const KEPT = ['location-form', 'location-input', 'location-status', 'search-button', 'geolocate-button', 'current-location', 'date-input', 'level-select', 'compare-button', 'alerts', 'notices', 'decision-card', 'snowsure-card', 'resort-source', 'table-container', 'modal-root', 'brand-mark', 'hero', 'hero-art', 'hero-title', 'day-today', 'day-tomorrow', 'resorts', 'resorts-title', 'resort-cards', 'road-alerts', 'week-timeline', 'geolocate-hint', 'toasts'];
+const KEPT = ['location-form', 'location-input', 'location-status', 'search-button', 'geolocate-button', 'current-location', 'date-input', 'level-select', 'compare-button', 'alerts', 'notices', 'decision-card', 'score-hint', 'resort-source', 'table-container', 'modal-root', 'brand-mark', 'hero', 'hero-art', 'hero-title', 'day-today', 'day-tomorrow', 'resorts', 'resorts-title', 'resort-cards', 'road-alerts', 'week-timeline', 'geolocate-hint', 'toasts'];
 const NEW = ['home-link', 'step-bar', 'step-nav', 'search-summary', 'step-status', 'main', 'step-search', 'step-resorts', 'step-resort', 'back-to-resorts', 'resort-profile', 'step-legal', 'step-privacy', 'step-changelog', 'legal-title', 'privacy-title', 'changelog-title', 'legal-back', 'privacy-back', 'changelog-back', 'legal-content', 'privacy-content', 'changelog-content'];
 const PAGES = ['legal', 'privacy', 'changelog'];
 const $ = (id) => document.getElementById(id);
 const precedes = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-const LOADING = { location: false, resorts: false, weather: false, snowsure: false, geocode: false };
+const LOADING = { location: false, resorts: false, weather: false, geocode: false };
 const state = (over = {}) => ({
   date: todayISO(),
   level: 'intermediate',
@@ -146,7 +146,7 @@ describe('layout shell', () => {
     for (const id of ['alerts', 'resorts', 'compare-button']) expect($('step-resorts').contains($(id)), id).toBe(true);
   });
 
-  it('the resort step: back link, main column road alerts > decision > outlook, profile and SnowSure in an aside', () => {
+  it('the resort step: back link, main column road alerts > decision > outlook, profile and the score hint in an aside', () => {
     const step = $('step-resort');
     const back = $('back-to-resorts');
     expect(back.tagName).toBe('A');
@@ -161,7 +161,11 @@ describe('layout shell', () => {
     expect(aside).not.toBeNull();
     expect(aside.getAttribute('aria-label')).toBe('About this resort');
     expect(step.contains(aside)).toBe(true);
-    expect(aside.contains($('snowsure-card'))).toBe(true);
+    expect(aside.contains($('score-hint'))).toBe(true);
+    expect($('resort-profile').compareDocumentPosition($('score-hint')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect($('score-hint').tagName).toBe('SECTION');
+    expect($('score-hint').getAttribute('aria-labelledby')).toBe('score-hint-title');
+    expect($('score-hint').hidden).toBe(true);
     expect($('resort-profile').tagName).toBe('SECTION');
     expect($('resort-profile').getAttribute('aria-labelledby')).toBe('profile-title');
     expect($('road-alerts').hidden).toBe(true);

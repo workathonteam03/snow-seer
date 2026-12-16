@@ -4,6 +4,24 @@ All notable changes to Snow Seer are documented in this file. The format is base
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-16
+
+### Added
+
+- "Why this score?" hint on the resort detail step: the verdict, safety alerts first, the factors that moved the score with the rule they were judged by, what holds it back, and resort context. Rule-based, based on the forecast and resort data, no AI and no network request.
+
+### Changed
+
+- The ranked resort table fits its columns on desktop screens (#72).
+
+### Fixed
+
+- City search lists every place with the searched name (ski destinations first) instead of loading the first geocoder hit; "St Moritz" and "St. Anton" now find the ski towns (#2).
+
+### Removed
+
+- "Ask SnowSure" AI explanation card, its API client and the `VITE_SNOWSURE_API_KEY` setting.
+
 ## [1.1.0] - 2026-12-16
 
 ### Added
@@ -25,7 +43,6 @@ All notable changes to Snow Seer are documented in this file. The format is base
 ### Fixed
 
 - Location field: the focus ring follows the rounded field, and the gap above "Use my location" is even (#33).
-- City search lists every place with the searched name (ski destinations first) instead of loading the first geocoder hit; "St Moritz" and "St. Anton" now find the ski towns (#2).
 
 ## [1.0.0] - 2026-12-16
 

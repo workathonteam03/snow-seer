@@ -26,7 +26,6 @@ import { createProfileLoader } from './services/profiles.js';
 import { loadDashboard, buildRows } from './services/dashboard.js';
 import { createLocationFlow } from './services/locationFlow.js';
 import { createPlaceSearch } from './services/placeSearch.js';
-import { askSnowSure } from './api/snowsure.js';
 import { describeError, isAborted } from './api/http.js';
 import { initSidebar, renderSidebar } from './ui/sidebar.js';
 import { renderTable } from './ui/table.js';
@@ -35,7 +34,7 @@ import { renderSourcePill } from './ui/sourceLabel.js';
 import { renderAlerts, renderRoadAlerts } from './ui/alerts.js';
 import { renderDecisionCard } from './ui/decisionCard.js';
 import { renderWeekTimeline } from './ui/weekTimeline.js';
-import { renderSnowsureCard } from './ui/snowsureCard.js';
+import { renderScoreHint } from './ui/scoreHintCard.js';
 import { renderNotices, renderToasts } from './ui/notices.js';
 import { openCompareModal, closeCompareModal } from './ui/compareModal.js';
 import { renderStepNav } from './ui/stepNav.js';
@@ -45,9 +44,6 @@ import { mountFooter, updateFooterLinks } from './ui/footer.js';
 import { renderLegalNotice, renderPrivacy } from './ui/legalPages.js';
 import { renderChangelogPage } from './ui/changelogPage.js';
 
-// Optional demo key; every VITE_* value ends up in the public bundle (see README).
-const SNOWSURE_API_KEY = import.meta.env.VITE_SNOWSURE_API_KEY || '';
-
 const $ = (id) => document.getElementById(id);
 const els = {
   roadAlerts: $('road-alerts'),
@@ -56,7 +52,7 @@ const els = {
   toasts: $('toasts'),
   decision: $('decision-card'),
   timeline: $('week-timeline'),
-  snowsure: $('snowsure-card'),
+  scoreHint: $('score-hint'),
   table: $('table-container'),
   cards: $('resort-cards'),
   source: $('resort-source'),
@@ -86,18 +82,15 @@ const store = createStore({
   resortSource: null,
   forecasts: null,
   rows: [],
-  loading: { location: false, resorts: false, weather: false, snowsure: false, geocode: false },
+  loading: { location: false, resorts: false, weather: false, geocode: false },
   notices: [],
   weatherError: null,
   geoHint: null,
   // Comes only from the route: the Resort step's id, kept on the Resorts step to mark the last resort.
   selectedResortId: null,
   compareIds: [],
-  snowsure: null,
   profile: { resortId: null, status: 'loading', data: null },
 });
-
-const setLoading = (patch) => store.setState({ loading: { ...store.getState().loading, ...patch } });
 
 const notices = createNoticeCenter({
   getNotices: () => store.getState().notices,
@@ -106,7 +99,6 @@ const notices = createNoticeCenter({
 
 // One guard per request family: a newer request aborts the older one and stale results are dropped.
 const loadGuard = createLatestGuard();
-const snowsureGuard = createLatestGuard();
 const profileGuard = createLatestGuard();
 // A location the user commits while a geolocation request is pending wins over its late result.
 const userCommits = createCommitTracker();
@@ -130,7 +122,6 @@ async function selectLocation(loc, { force = false } = {}) {
   console.log('[SnowSeer] Location selected:', loc.label, 'lat', loc.lat, 'lon', loc.lon);
   const ticket = loadGuard.next();
   pendingKey = key;
-  snowsureGuard.next(); // drop any SnowSure answer for the previous list
   closeCompareModal();
   notices.clearScope('load');
   const s = store.getState();
@@ -140,8 +131,7 @@ async function selectLocation(loc, { force = false } = {}) {
     forecasts: null,
     rows: [],
     weatherError: null,
-    snowsure: null,
-    loading: { ...s.loading, resorts: true, weather: true, snowsure: false },
+    loading: { ...s.loading, resorts: true, weather: true },
   });
 
   try {
@@ -161,8 +151,7 @@ async function selectLocation(loc, { force = false } = {}) {
     });
     loadedKey = key;
     lastLoadFailed = Boolean(result.weatherError) || result.source === null;
-    if (checkMissingResort()) return;
-    refreshSnowSure();
+    checkMissingResort();
   } catch (err) {
     if (isAborted(err) || !ticket.isCurrent()) return;
     const state = store.getState();
@@ -240,26 +229,9 @@ async function onLocationCommit(text) {
 // Date, level, selection, compare
 // ---------------------------------------------------------------------------
 
-function rebuildRows(patch, { snowsure = true } = {}) {
+function rebuildRows(patch) {
   const next = { ...store.getState(), ...patch };
   store.setState({ ...patch, rows: rankRows(buildRows(next.resorts, next.forecasts, next.date, next.level)) });
-  if (snowsure) refreshSnowSure();
-}
-
-async function refreshSnowSure() {
-  const state = store.getState();
-  if (state.step !== 'resort') return;
-  const row = state.rows.find((r) => r.resort.id === state.selectedResortId);
-  if (!row) return;
-  const ticket = snowsureGuard.next();
-  setLoading({ snowsure: true });
-  const answer = await askSnowSure(
-    { resort: row.resort, date: state.date, conditions: row.conditions, decision: row.decision, powderAlarm: row.powderAlarm, road: row.road },
-    { apiKey: SNOWSURE_API_KEY, signal: ticket.signal },
-  );
-  if (!ticket.isCurrent()) return;
-  store.setState({ snowsure: answer });
-  setLoading({ snowsure: false });
 }
 
 /** Loads the offline profile of the shown resort; a newer id wins over an older answer. */
@@ -357,8 +329,7 @@ function onRoute(route, options) {
     ...(res.location ? { location: res.location } : {}),
     selectedResortId: routeSelection(res, state.selectedResortId),
   });
-  // The Resort step asks SnowSure once below; the rebuild must not ask it a second time.
-  if (res.date !== state.date || res.level !== state.level) rebuildRows({ date: res.date, level: res.level }, { snowsure: false });
+  if (res.date !== state.date || res.level !== state.level) rebuildRows({ date: res.date, level: res.level });
   if (res.load) selectLocation(res.location);
 
   for (const section of els.stepSections) section.hidden = section.dataset.step !== res.step;
@@ -375,7 +346,6 @@ function onRoute(route, options) {
     // Same location already loaded but an unknown id (e.g. edited URL): leave for the list.
     if (checkMissingResort()) return;
     loadProfile(res.resortId);
-    refreshSnowSure();
   }
 }
 
@@ -418,7 +388,7 @@ function render(state) {
   renderToasts(els.toasts, state.notices, handlers);
   renderDecisionCard(els.decision, state, { ...handlers, resortsHref: routeHref(state, 'resorts') });
   renderWeekTimeline(els.timeline, state, handlers);
-  renderSnowsureCard(els.snowsure, state);
+  renderScoreHint(els.scoreHint, state);
   renderResortCards(els.cards, state, handlers);
   renderTable(els.table, state, handlers);
   renderSourcePill(els.source, state.resortSource, state.rows.length);

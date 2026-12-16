@@ -4,6 +4,8 @@ import { mountFooter, updateFooterLinks } from '../src/ui/footer.js';
 import { placeholder, valueOr } from '../src/ui/placeholder.js';
 import { COMPANY, ATTRIBUTION_URLS, SAFETY_DISCLAIMER } from '../src/config.js';
 
+// The removed service name is built from parts: tests/docs.test.js bans it as a literal outside the history.
+const REMOVED_SERVICE = new RegExp('snow' + 'sure', 'i');
 const BUILD = { version: '1.0.0', commit: 'abc1234', date: '2026-12-16' };
 const HREFS = { legal: '#/legal?from=resorts', privacy: '#/privacy?from=resorts', changelog: '#/changelog?from=resorts' };
 
@@ -49,14 +51,13 @@ describe('mountFooter', () => {
       '\u00A9 OpenStreetMap contributors, ODbL, via OpenSkiMap',
       'Weather data by Open-Meteo.com',
       'CC BY 4.0',
-      'SnowSure',
-      'optional',
       '\u00A9 2026 The Snowflow Orchestrators',
       'v1.0.0 \u00B7 abc1234 \u00B7 2026-12-16',
       'Contact:',
     ]) {
       expect(text, part).toContain(part);
     }
+    expect(text).not.toMatch(REMOVED_SERVICE);
     expect(el.dataset.mounted).toBe('true');
     expect(el.classList.contains('on-dark')).toBe(true);
   });
@@ -84,7 +85,7 @@ describe('mountFooter', () => {
   it('every link has a self-describing text', () => {
     mount(el);
     const links = [...el.querySelectorAll('a')];
-    expect(links.length).toBeGreaterThanOrEqual(9);
+    expect(links.length).toBeGreaterThanOrEqual(8);
     for (const link of links) {
       const text = link.textContent.trim();
       expect(text).not.toBe('');

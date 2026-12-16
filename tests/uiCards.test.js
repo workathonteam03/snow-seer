@@ -3,7 +3,9 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { statusBadge, scoreRing } from '../src/ui/badges.js';
 import { sourceLabel, renderSourcePill } from '../src/ui/sourceLabel.js';
 import { renderDecisionCard } from '../src/ui/decisionCard.js';
-import { renderSnowsureCard } from '../src/ui/snowsureCard.js';
+import { renderScoreHint } from '../src/ui/scoreHintCard.js';
+import { HINT_NOTE } from '../src/lib/scoreHint.js';
+import { SAFETY_DISCLAIMER } from '../src/config.js';
 import { evaluateConditions, scoreConditions } from '../src/lib/decision.js';
 import { hasPowderAlarm } from '../src/lib/matchScore.js';
 import { powderBadge } from '../src/ui/badges.js';
@@ -44,8 +46,7 @@ const state = (over = {}) => ({
   date: '2026-12-15',
   level: 'intermediate',
   location: { label: 'Innsbruck', lat: 47.27, lon: 11.4 },
-  loading: { location: false, resorts: false, weather: false, snowsure: false, geocode: false },
-  snowsure: null,
+  loading: { location: false, resorts: false, weather: false, geocode: false },
   ...over,
 });
 
@@ -390,9 +391,17 @@ describe('renderDecisionCard hourly chart', () => {
     const before = container.querySelector('[data-testid="hourly-hint"]').textContent;
     renderDecisionCard(container, state({ rows, selectedResortId: 'a', level: 'beginner' }));
     expect(container.querySelector('[data-threshold="caution"]').dataset.value).toBe('20');
+    expect(container.querySelector('[data-threshold-line="caution"]')).not.toBeNull();
     const after = container.querySelector('[data-testid="hourly-hint"]').textContent;
     expect(after).not.toBe(before);
     expect(after).toContain('Wind picks up after 13:00');
+  });
+
+  it('an all-zero snowfall day shows the collapsed snow row', () => {
+    renderDecisionCard(container, state({ rows: [makeRow('a', 'A', day())], selectedResortId: 'a' }));
+    const snow = container.querySelector('g[data-panel="snow"]');
+    expect(snow.dataset.collapsed).toBe('true');
+    expect(snow.textContent).toContain('No snowfall expected');
   });
 
   it("switching resort shows that resort's hours", () => {
@@ -448,35 +457,95 @@ describe('renderDecisionCard hourly chart', () => {
   });
 });
 
-describe('renderSnowsureCard', () => {
-  it('snowsure card shows AI explanation header and engine pill', () => {
+describe('renderScoreHint', () => {
+  const hintOf = (s) => {
     const container = document.createElement('section');
-    renderSnowsureCard(container, state({ snowsure: { source: 'mock', note: 'No API key configured.', markdown: '**Why:** fresh' } }));
-    expect(container.textContent).toContain('AI explanation');
-    expect(container.querySelector('h2').textContent).toBe('Ask SnowSure');
-    expect(container.querySelector('h2 svg')).not.toBeNull();
-    expect(container.textContent).toContain('Local mock engine');
-    expect(container.textContent).toContain('No API key configured.');
-    expect(container.querySelector('.prose-lite strong').textContent).toBe('Why:');
+    renderScoreHint(container, s);
+    return container;
+  };
+  const selected = (row, over = {}) => state({ rows: [row], selectedResortId: row.resort.id, ...over });
+
+  it('shows the hint on the detail step for a GO, a MAYBE and a NO-GO resort', () => {
+    const cases = [
+      ['GO', makeRow('g', 'Golden', day())],
+      ['MAYBE', makeRow('m', 'Middle', day({ windKmh: 40 }))],
+      ['NO-GO', makeRow('n', 'Nope', day({ windKmh: 70 }))],
+    ];
+    for (const [label, row] of cases) {
+      const c = hintOf(selected(row));
+      expect(c.hidden).toBe(false);
+      expect(c.querySelector('h2#score-hint-title').textContent).toBe('Why this score?');
+      expect(c.querySelector('[data-testid="hint-resort"]').textContent).toBe(row.resort.name);
+      const verdict = c.querySelector('[data-testid="hint-verdict"]').textContent;
+      expect(verdict).toBe(`${label} · ${row.decision.score}/100 for Intermediate`);
+      expect(c.textContent).not.toMatch(/caution/i);
+      expect(c.querySelector('[data-testid="hint-factors"] li')).not.toBeNull();
+      expect(c.querySelector('[data-testid="hint-closing"]').textContent).toBe(SAFETY_DISCLAIMER);
+    }
   });
 
-  it('keeps the loading and empty texts', () => {
-    const container = document.createElement('section');
-    renderSnowsureCard(container, state({ loading: { snowsure: true } }));
-    expect(container.textContent).toContain('Asking SnowSure…');
-    renderSnowsureCard(container, state());
-    expect(container.textContent).toContain('Select a resort to get an explanation of the snow conditions.');
-    renderSnowsureCard(container, state({ snowsure: { source: 'snowsure', note: 'n', markdown: 'x' } }));
-    expect(container.textContent).toContain('SnowSure AI');
+  it('renders the safety list before the factors', () => {
+    const row = makeRow('n', 'Nope', day({ windKmh: 70, snowfallCm: 35 }));
+    const c = hintOf(selected(row));
+    const safety = c.querySelector('[data-testid="hint-safety"]');
+    const factors = c.querySelector('[data-testid="hint-factors"]');
+    expect(safety.querySelector('h3').textContent).toBe('Safety first');
+    expect(safety.querySelectorAll('li').length).toBeGreaterThanOrEqual(2);
+    expect(safety.compareDocumentPosition(factors) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(c.querySelector('[data-testid="hint-holdback"] h3').textContent).toBe('What holds it back');
   });
 
-  it('renders a SnowSure answer without images, forms or styles and with a safe link', () => {
-    const container = document.createElement('section');
-    const markdown = '<img src="https://evil/x.png">\n\n<form><input></form>\n\n<style>p{}</style>\n\n[ok](https://e.com)';
-    renderSnowsureCard(container, state({ snowsure: { source: 'snowsure', note: 'n', markdown } }));
-    const body = container.querySelector('.prose-lite');
-    expect(body.querySelector('img, form, input, style')).toBeNull();
-    expect(body.querySelectorAll('a[target="_blank"][rel="noopener noreferrer"]')).toHaveLength(1);
+  it('shows the no-AI note as visible text', () => {
+    const note = hintOf(selected(makeRow('g', 'Golden', day()))).querySelector('[data-testid="hint-note"]');
+    expect(note.textContent).toBe(HINT_NOTE);
+    expect(note.hidden).toBe(false);
+    expect(note.className).not.toContain('sr-only');
+    expect(note.closest('[hidden]')).toBeNull();
+  });
+
+  it('has no controls: no buttons, inputs, forms or links', () => {
+    const c = hintOf(selected(makeRow('n', 'Nope', day({ windKmh: 70 }))));
+    expect(c.querySelector('button, input, textarea, select, form, a')).toBeNull();
+  });
+
+  it('renders resort data with markup as text', () => {
+    const name = '<img src=x onerror=alert(1)>';
+    const c = hintOf(selected(makeRow('x', name, day())));
+    expect(c.querySelector('img')).toBeNull();
+    expect(c.querySelector('[data-testid="hint-resort"]').textContent).toBe(name);
+  });
+
+  it('is hidden and empty without a selected row, and waits for the forecast', () => {
+    const c = document.createElement('section');
+    c.append(document.createElement('p'));
+    renderScoreHint(c, state());
+    expect(c.hidden).toBe(true);
+    expect(c.childElementCount).toBe(0);
+    const row = makeRow('g', 'Golden', day());
+    renderScoreHint(c, selected(row, { loading: { ...state().loading, weather: true } }));
+    expect(c.hidden).toBe(false);
+    expect(c.textContent).toContain('The hint appears once the forecast has loaded.');
+    expect(c.querySelector('[data-testid="hint-verdict"]')).toBeNull();
+  });
+
+  it('uses the profile only when it is ready for the selected resort', () => {
+    const row = makeRow('g', 'Golden', day());
+    const data = { minElevationM: 1200, maxElevationM: 2400 };
+    const foreign = hintOf(selected(row, { profile: { resortId: 'other', status: 'ready', data } }));
+    expect(foreign.textContent).not.toContain('Elevation');
+    const own = hintOf(selected(row, { profile: { resortId: 'g', status: 'ready', data } }));
+    expect(own.querySelector('[data-testid="hint-context"]').textContent).toContain('Elevation 1,200–2,400 m (1,200 m vertical)');
+  });
+
+  it('makes no network request', () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    try {
+      hintOf(selected(makeRow('g', 'Golden', day())));
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

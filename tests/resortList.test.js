@@ -16,7 +16,7 @@ const makeRow = (id, name, conditions, distanceKm = 10) => ({
   week: [],
   goldenDay: conditions ? { date: '2026-12-17', status: 'GO', score: 88, snowfallCm: 8, windKmh: 12, powderAlarm: false } : null,
 });
-const LOADING = { location: false, resorts: false, weather: false, snowsure: false, geocode: false };
+const LOADING = { location: false, resorts: false, weather: false, geocode: false };
 const rows = () =>
   rankRows([makeRow('far', 'Far Peak', day({ windKmh: 55 }), 3), makeRow('near', 'Near Hill', day(), 20), makeRow('mid', 'Mid Alp', day({ windKmh: 33 }), 8)]);
 // A missing location now means "no location yet", so the default state carries one.

@@ -38,7 +38,7 @@ function setup(navOptions) {
     location: null,
     locationMatches: { query: 'P', places: [{ label: 'P', lat: 1, lon: 1 }] },
     geocodeError: 'old',
-    loading: { location: false, resorts: false, weather: false, snowsure: false, geocode: false },
+    loading: { location: false, resorts: false, weather: false, geocode: false },
     notices: [],
     geoHint: null,
   });

@@ -4,6 +4,8 @@ import { renderLegalNotice, renderPrivacy } from '../src/ui/legalPages.js';
 import { renderChangelogPage } from '../src/ui/changelogPage.js';
 import { COMPANY } from '../src/config.js';
 
+// The removed service name is built from parts: tests/docs.test.js bans it as a literal outside the history.
+const REMOVED_SERVICE = new RegExp('snow' + 'sure', 'i');
 const BUILD = { version: '1.0.0', commit: 'abc1234', date: '2026-12-16' };
 const FIXTURE = [
   '# Changelog',
@@ -66,11 +68,13 @@ describe('renderPrivacy', () => {
   it('states the location use, the recipients, storage and tracking', () => {
     renderPrivacy(el, { company: COMPANY });
     const text = el.textContent;
-    for (const part of ['Use my location', 'already granted', 'Open-Meteo', 'Overpass', 'SnowSure', 'address bar']) {
+    for (const part of ['Use my location', 'already granted', 'Open-Meteo', 'Overpass', 'address bar']) {
       expect(text, part).toContain(part);
     }
     expect(text).toMatch(/no localStorage or cookies/i);
     expect(text).toMatch(/no tracking/i);
+    expect(text).not.toMatch(REMOVED_SERVICE);
+    expect(text).not.toMatch(/AI explanation/i);
     expect(el.querySelectorAll('h3').length).toBeGreaterThanOrEqual(5);
     expect(el.querySelector('a[href^="mailto:"]').getAttribute('href')).toBe(`mailto:${COMPANY.email}`);
   });

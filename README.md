@@ -2,7 +2,7 @@
 
 A three-step ski-resort planner: search, ranked overview, resort detail. Pick a location and a date. Snow Seer finds ski resorts near you, fetches their
 forecast, and tells you per resort whether to **GO**, take **MAYBE** or stay home (**NO-GO**). It also shows severe
-weather alerts, road-safety warnings, an "Ask SnowSure" explanation, a skier-level selector with a per-level **Match
+weather alerts, road-safety warnings, a rule-based "Why this score?" hint, a skier-level selector with a per-level **Match
 Score**, a **❄️ POWDER ALARM** badge, a 7-day outlook with a **GOLDEN SKI DAY 🏆** and a two-resort comparison.
 
 **Layout.** A brand header (snowflake mark, "Snow Seer", "Less forecasting. More skiing." and a data-source pill at the
@@ -15,7 +15,7 @@ top right), then one of three steps:
   small screens and as a table from the `lg` breakpoint (1024 px).
 - **Resort** (`#/resort/<id>`): **All resorts**, the road-safety banners, the **decision card** (score ring, three stat
   tiles, a one-line summary, the hourly chart and an expandable **Details** section), the **7-day outlook**, the
-  **resort profile** and the SnowSure card.
+  **resort profile** and the "Why this score?" hint.
 
 Icons and illustrations are local inline SVG; there are no
 web fonts, no CDN and no photos (Inter is used only if it is installed locally, otherwise the system font).
@@ -121,7 +121,7 @@ notice, and the step bar is hidden there.
 5. **Date.** The **Today / Tomorrow** toggle sets the date in one click; the **Other date** field picks any day in the
    7-day window (then neither toggle button is pressed). The hero headline follows the date ("Is tomorrow a ski day?").
 6. **Ranking and selection.** The overview ranks the resorts (see [Ranking](#ranking)); open one by its name to see its
-   detail (`#/resort/<id>?…`) with the decision card, hourly chart, 7-day outlook, profile and SnowSure answer.
+   detail (`#/resort/<id>?…`) with the decision card, hourly chart, 7-day outlook, profile and the "Why this score?" hint.
    **All resorts** on the detail goes back to the overview. Distances are **straight-line** (great-circle) distances
    from your location, not road distances; the UI labels them "12.3 km, straight line". On the overview, tick two
    resorts and press **Compare (2/2)** to open the side-by-side comparison.
@@ -135,13 +135,12 @@ notice, and the step bar is hidden there.
 | Dataset cannot load or is empty | Overpass mirrors are queried in order, ring by ring; the header pill reads **Live OSM** |
 | Dataset unavailable and every Overpass mirror fails (timeout, HTTP error, bad JSON, `remark`, non-JSON type) | No resorts + a red inline error banner that stays until closed; the header pill is hidden; the next location search retries |
 | Weather request fails (timeout 15 s, HTTP error) | Values show "—", the status is UNKNOWN (grey), the score ring shows "–" / **No data**; an inline error banner with **Retry** |
-| No location yet | Empty state asking for a city or your location; no resort, weather, Overpass or SnowSure request is made |
+| No location yet | Empty state asking for a city or your location; no resort, weather or Overpass request is made |
 | Geolocation denied / blocked | A hint under **Use my location** says location is blocked and how to enable it; it stays until a position succeeds or the permission changes. No location is selected |
 | Position unavailable | Warning toast "Couldn't get a position, try again or type a city" |
 | Timeout (8 s) | Warning toast "Took too long, try again" |
 | Geolocation unsupported | A hint under **Use my location**: the browser can't share its location, type a city instead |
 | City not found / geocoding unreachable | Inline message under the location input |
-| No SnowSure key, or SnowSure fails | The local explanation engine answers; the card names the source and the reason |
 
 **Messages.** Messages that close by themselves appear as toasts in the bottom-right corner, outside the page flow, so
 nothing jumps: info and success close after 4 s, warnings from your own action after 7 s (with a close button). A toast
@@ -211,8 +210,7 @@ The status is shown as "Maybe"; the internal code remains `CAUTION`.
    20 cm) caps a GO at
    **MAYBE**. A cap never lifts a NO-GO-by-score.
 
-The status is always shown as a word next to its colour (pill, ring, summary). The SnowSure mock explanation still
-starts its heading with a coloured-circle emoji; that is markdown content, not a UI icon.
+The status is always shown as a word next to its colour (pill, ring, summary).
 
 ### Match Score
 
@@ -318,10 +316,14 @@ golden day.
 ## Hourly chart
 
 Below the verdict, the decision card charts the selected day **hour by hour from 08:00 to 17:00 in the resort's local
-time** (wider than the 09–16 window of the daily values). Four stacked panels share one time axis: temperature (with the
-level's ideal band and cold limit), snowfall (cm/h bars), wind (the level's caution and no-go lines) and visibility
-(1 km line, capped at "10+ km"). Missing samples are gaps, never 0. One hint above the chart reports the single most
-important change, safety first: **wind > visibility > snow > temperature** (e.g. "Wind picks up after 13:00 (up to 35
+time** (wider than the 09–16 window of the daily values). Four stacked metric cards share one time axis: temperature,
+snowfall (cm/h bars), wind and visibility (capped at "10+ km"). Each card's header gives the day's range and unit (for
+example "Wind 3–5 km/h") and a compact legend of the level's limits (ideal band and cold limit, wind caution and
+no-go, 1 km visibility). A limit is drawn as a line only when it lies near the data, and the ideal band only when it
+covers part of the plot, so a calm day is not squashed by a far-away limit. A dry day collapses snowfall to one
+"No snowfall expected" row (the tooltip still reports 0). The chart fills the width of the card with no horizontal
+scroll, and the hover readout is a bar above the chart that wraps on narrow screens. Missing samples are gaps, never 0. One hint above the chart reports the single
+most important change, safety first: **wind > visibility > snow > temperature** (e.g. "Wind picks up after 13:00 (up to 35
 km/h; Intermediate limit 30).", "Snow stops by 11:00."). Hover or tap an hour, or focus the chart and use the arrow
 keys, Home, End and Escape, to see all four values. "Show hourly table" gives the same numbers as text.
 
@@ -339,28 +341,22 @@ of downhill runs by difficulty, lifts by type) and a short fact list (distance, 
   detailed profile is available for this resort." (plus "It was found via OpenStreetMap." for Overpass resorts). The
   attribution line reads "Profile data: OpenStreetMap contributors via OpenSkiMap (ODbL)."
 
-## Ask SnowSure
+## Why this score?
 
-SnowSure is asked only on the Resort detail step, about the resort you opened; the answer appears in the card at the
-bottom of the detail. (With an API key this means one SnowSure request per opened resort, date and level.) The card
-always shows which engine answered:
-**SnowSure AI** or **Local mock engine**, with a note explaining why.
+The Resort detail step shows a short "Why this score?" hint under the resort profile. It is built locally by
+`buildScoreHint` (`src/lib/scoreHint.js`) from the decision, the Match Score and the resort profile, in six parts:
 
-To use the real API, create `.env.local` in the project root:
+1. **Verdict**: the status word, the displayed score and the level, e.g. "MAYBE · 64/100 for Intermediate".
+2. **Safety first**: the weather alerts and road-safety warnings, danger before warning.
+3. **What moved the score**: two to four forecast values with the level's rule, ordered by how far each pulled the
+   Match Score from neutral (its weight × distance from 0.5); missing values are left out.
+4. **What holds it back**: the MAYBE caps and NO-GO vetoes from the decision, and a capped score.
+5. **About the resort**: elevation, size and the run mix. The mix counts the level's difficulties (Beginner: beginner,
+   easy; Intermediate: intermediate; Expert: advanced, expert, extreme; Powder Chaser: those plus freeride) as a share
+   of the run km (or runs): from 30 % "a good fit", from 10 % "a partial fit", below "little". It never changes the score.
+6. The safety disclaimer, then the note "Based on the forecast and resort data. No AI."
 
-```bash
-VITE_SNOWSURE_API_KEY=your-demo-key
-```
-
-> **Warning:** every `VITE_*` value is **embedded in the public JavaScript bundle**. Anyone who loads the app can read
-> it. Only use a free-tier or demo key. Without a key, Snow Seer makes no SnowSure request at all and answers locally.
-
-With a key, the app sends `POST https://www.snowsure.ai/api/v1/ask` with `Authorization: Bearer <key>` and a JSON body
-containing the question, the resort, the weather values, the snow depth, the recommendation (status, level, level label,
-Match Score and reasons), the powder alarm and the road-safety flags (black ice, snow chains). Any failure (no CORS,
-HTTP error, timeout of 10 s, unknown response shape) falls back to the local engine. Answers are rendered as markdown
-through a DOMPurify allow-list: text formatting, headings, lists, code, quotes and tables only, no images, forms, inputs
-or styles. Only `http`/`https` links stay clickable, and they open in a new tab.
+No chat, no free text, no buttons: the hint makes no network request and uses no AI.
 
 ## Footer and legal pages
 
@@ -402,7 +398,7 @@ src/style.css         Tailwind v4 @theme (navy / ice palette, font), focus ring,
 src/data/skiAreas.json  bundled OpenSkiMap ski areas (generated by npm run update-resorts)
 src/data/skiAreaProfiles.json  OpenSkiMap statistics per ski area for the resort profile (generated, lazy chunk)
 src/lib/              pure logic: dates, geo, weather, decision (hybrid status), matchScore, roadSafety, goldenDay,
-                      ranking, summary, osm, explain, compare, debounce, latest, hourlyHint, geolocation,
+                      ranking, summary, osm, scoreHint, compare, debounce, latest, hourlyHint, geolocation,
                       notices (message model) and noticeCenter (message timers)
   skiAreas.js         OpenSkiMap transforms (areas and profiles) and the radius filter, widening 50–400 km (nearest 12)
   route.js            hash routes: parseRoute / formatRoute / withStep (#/, #/resorts, #/resort/<id>) and the pages
@@ -412,7 +408,7 @@ src/lib/              pure logic: dates, geo, weather, decision (hybrid status),
   changelog.js        CHANGELOG.md helpers: release gate check and What's new heading demotion
   hashNav.js          hash navigator (push / replace, hashchange)
   resortProfile.js    resort profile sentences, facts and fallback text
-src/api/              network: http (timeouts, error kinds), geocoding, overpass, openMeteo, snowsure
+src/api/              network: http (timeouts, error kinds), geocoding, overpass, openMeteo
 src/services/         loadResorts (widening rings, Overpass fallback), loadDashboard, buildRows, locationFlow
                       (startup and "Use my location")
   profiles.js         lazy, cached loader for src/data/skiAreaProfiles.json
@@ -434,7 +430,8 @@ src/ui/               DOM rendering per region:
   alerts.js           weather alert panel and road-safety banners
   notices.js          inline persistent banners and the corner toasts
   emptyState.js       the "no location yet" panel and texts
-  snowsureCard.js, sourceLabel.js
+  scoreHintCard.js    "Why this score?" hint (rule-based, no network)
+  sourceLabel.js
   badges.js           status pill, score ring and POWDER ALARM badge
   icons.js            local inline-SVG icon set
   illustrations.js    SVG mountain scenes and the snowflake mark
@@ -486,4 +483,3 @@ tests/                Vitest unit tests (+ fixtures)
 - [OpenStreetMap](https://www.openstreetmap.org/copyright) via the [Overpass API](https://overpass-api.de/): fallback
   only, when the dataset fails to load or is empty
 - [Open-Meteo](https://open-meteo.com/) forecast and geocoding APIs (no key needed). Footer credit: "Weather data by Open-Meteo.com (CC BY 4.0)".
-- SnowSure AI (optional), named in the footer as "AI explanations by SnowSure (optional, only when enabled)".

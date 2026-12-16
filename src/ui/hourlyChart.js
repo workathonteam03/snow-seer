@@ -1,5 +1,9 @@
-// Hourly ski-day chart: four stacked panels (temperature, snowfall, wind, visibility) on one 08–17 axis,
-// with the level's limits as threshold lines, a hint marker, a crosshair + tooltip and a table alternative.
+// Hourly ski-day chart: four stacked metric cards (temperature, snowfall, wind, visibility) in one responsive SVG
+// on a shared 08–17 axis, with the level's limits in each card's header (drawn as lines only when near the data),
+// a hint marker, a crosshair + readout bar and a table alternative.
+//
+// Geometry: no viewBox. Every horizontal coordinate is a percentage of the SVG width; every vertical coordinate
+// and font size is in px, so text keeps its real size at any width.
 import { h, fmtValue } from './dom.js';
 import { svgEl, icon } from './icons.js';
 import { PALETTE } from './palette.js';
@@ -11,6 +15,9 @@ export const CHART_COLORS = Object.freeze({
   snow: PALETTE['sky-mid'],
   caution: PALETTE.ring.CAUTION,
   noGo: PALETTE.ring['NO-GO'],
+  cautionText: PALETTE['amber-800'],
+  noGoText: PALETTE['red-800'],
+  card: PALETTE.white,
   band: PALETTE['ice-100'],
   grid: PALETTE['ice-200'],
   axisText: PALETTE['slate-600'],
@@ -20,28 +27,33 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const pad2 = (n) => String(n).padStart(2, '0');
 const hh = (hour) => `${pad2(hour)}:00`;
 
-const VB_W = 640;
-const LEFT = 64;
-const RIGHT = 24;
-const STEP = (VB_W - LEFT - RIGHT) / (CHART_HOURS.to - CHART_HOURS.from + 1);
-const PANEL_H = 76;
-const LABEL_H = 18;
-const PLOT_H = 48;
-const AXIS_H = 22;
+const LEFT_PCT = 11;
+const RIGHT_PCT = 2;
+const PLOT_PCT = 100 - LEFT_PCT - RIGHT_PCT;
+const STEP_PCT = PLOT_PCT / (CHART_HOURS.to - CHART_HOURS.from + 1);
+const HEADER_H = 38;
+const HEADER_H_NOLEGEND = 22;
+const PLOT_H = 60;
+const CARD_GAP = 8;
+const COLLAPSED_H = 30;
+const COLLAPSED_NOTE_H = 46;
+const AXIS_H = 20;
+const TEXT_X = 10;
 const VIS_CAP_M = 10000;
 const PANELS = ['temperature', 'snow', 'wind', 'visibility'];
-const VB_H = PANELS.length * PANEL_H + AXIS_H;
 const FIELD = { temperature: 'temperatureC', snow: 'snowfallCm', wind: 'windKmh', visibility: 'visibilityM' };
-const PANEL_LABEL = { temperature: 'Temperature °C', snow: 'Snowfall cm/h', wind: 'Wind km/h', visibility: 'Visibility km' };
 
-// Columns are centred in equal slots, so the first and last dots keep half a slot of room.
-const x = (hour) => LEFT + (hour - CHART_HOURS.from) * STEP + STEP / 2;
+// Columns are centred in equal slots, so the first and last dots keep half a slot of room. Returns a percentage.
+const x = (hour) => LEFT_PCT + (hour - CHART_HOURS.from) * STEP_PCT + STEP_PCT / 2;
+const pc = (n) => `${n.toFixed(2)}%`;
 const fmtNum = (n) => String(Math.round(n * 10) / 10);
+const round6 = (n) => Math.round(n * 1e6) / 1e6;
 
 let captionSeq = 0;
 
 const text = (attrs, content) =>
-  svgEl('text', { 'font-size': 10, fill: CHART_COLORS.axisText, 'font-family': 'inherit', ...attrs }, document.createTextNode(content));
+  svgEl('text', { 'font-size': 11, fill: CHART_COLORS.axisText, 'font-family': 'inherit', ...attrs }, document.createTextNode(content));
+const tspan = (attrs, content) => svgEl('tspan', attrs, document.createTextNode(content));
 
 function profileFor(level) {
   const p = SKIER_PROFILES[level];
@@ -49,117 +61,271 @@ function profileFor(level) {
   return p;
 }
 
-/** y domain per panel, from the data and the level's limits. */
-function domainFor(panel, values, p) {
-  const known = values.filter(isNum);
-  if (panel === 'temperature') {
-    return [Math.min(...known, p.idealMinTemp) - 2, Math.max(...known, p.idealMaxTemp) + 2];
-  }
-  if (panel === 'snow') return [0, Math.max(1, ...known)];
-  if (panel === 'wind') return [0, Math.max(p.noGoWind + 10, ...known)];
-  return [0, VIS_CAP_M];
+const STEPS = [0.5, 1, 2, 5, 10, 20, 50];
+const DEFAULT_DOMAIN = { temperature: [-10, 0], snow: [0, 1], wind: [0, 20], visibility: [0, 10] };
+
+/** The panel's limits in the unit of its scale (visibility in km). */
+function thresholdsFor(panel, p) {
+  if (panel === 'temperature') return [{ kind: 'cold', value: p.noGoCold }];
+  if (panel === 'wind') return [{ kind: 'caution', value: p.cautionWind }, { kind: 'nogo', value: p.noGoWind }];
+  if (panel === 'visibility') return [{ kind: 'lowvis', value: p.lowVisibility / 1000 }];
+  return [];
 }
 
-/** Line marks: one polyline per run of >= 2 known hours, a dot per known hour. */
-function lineMarks(hours, values, xy) {
+function dataDomain(panel, known) {
+  if (!known.length) return [...DEFAULT_DOMAIN[panel]];
+  const max = Math.max(...known);
+  if (panel === 'temperature') {
+    let lo = Math.min(...known) - 1;
+    let hi = max + 1;
+    if (hi - lo < 6) {
+      const mid = (lo + hi) / 2;
+      lo = mid - 3;
+      hi = mid + 3;
+    }
+    return [lo, hi];
+  }
+  if (panel === 'snow') return [0, Math.max(1, max)];
+  if (panel === 'wind') return [0, Math.max(10, max * 1.2)];
+  return [0, 10];
+}
+
+/**
+ * Own y domain per panel: `{ lo, hi, ticks[3], lines, band }`. A limit becomes a line only when it is near the
+ * data (within half the data span beyond it); the ideal band only when it covers part of the plot, not all of it.
+ * `values` are in the scale's unit (visibility in km, already capped at 10).
+ */
+export function panelScale(panel, values, profile) {
+  const known = values.filter(isNum);
+  let [lo, hi] = dataDomain(panel, known);
+  const span = hi - lo;
+  const lines = [];
+  for (const t of thresholdsFor(panel, profile)) {
+    if (t.value < lo - 0.5 * span || t.value > hi + 0.5 * span) continue;
+    lines.push(t);
+    if (panel === 'visibility') continue;
+    if (t.value > hi) hi = t.value + 0.05 * span;
+    else if (t.value < lo) lo = t.value - 0.05 * span;
+  }
+  if (panel !== 'visibility') {
+    const s = STEPS.find((step) => (hi - lo) / step <= 4) ?? 100;
+    lo = round6(Math.floor(lo / s + 1e-9) * s);
+    hi = round6(Math.ceil(hi / s - 1e-9) * s);
+  }
+  let band = null;
+  if (panel === 'temperature') {
+    const from = Math.max(profile.idealMinTemp, lo);
+    const to = Math.min(profile.idealMaxTemp, hi);
+    if (from < to && (from > lo || to < hi)) band = { from, to };
+  }
+  return { lo, hi, ticks: [lo, round6((lo + hi) / 2), hi], lines, band };
+}
+
+/** Header content from the raw values (visibility in m): title, range, limits legend, snowfall collapse. */
+export function panelSummary(panel, values, profile) {
+  const known = values.filter(isNum);
+  const lo = known.length ? Math.min(...known) : null;
+  const hi = known.length ? Math.max(...known) : null;
+  let title;
+  let range = 'no data';
+  let legend = [];
+  let collapsed = false;
+  let collapsedText;
+  let collapsedNote;
+  if (panel === 'temperature') {
+    title = 'Temperature';
+    if (known.length) {
+      const a = Math.round(lo);
+      const b = Math.round(hi);
+      range = a === b ? `${a} °C` : `${a} to ${b} °C`;
+    }
+    legend = [
+      { kind: 'ideal', value: profile.idealMinTemp, text: `ideal ${profile.idealMinTemp} to ${profile.idealMaxTemp}`, tone: 'band' },
+      { kind: 'cold', value: profile.noGoCold, text: `limit ${profile.noGoCold}`, tone: 'nogo' },
+    ];
+  } else if (panel === 'snow') {
+    title = 'Snowfall';
+    if (known.length) range = `max ${hi.toFixed(1)} cm/h · ${known.reduce((sum, v) => sum + v, 0).toFixed(1)} cm`;
+    collapsed = known.length > 0 && known.every((v) => v === 0);
+    if (collapsed) {
+      collapsedText = 'No snowfall expected';
+      if (known.length < values.length) collapsedNote = 'Some hours have no data';
+    }
+  } else if (panel === 'wind') {
+    title = 'Wind';
+    if (known.length) {
+      const a = Math.round(lo);
+      const b = Math.round(hi);
+      range = a === b ? `${a} km/h` : `${a}–${b} km/h`;
+    }
+    legend = [
+      { kind: 'caution', value: profile.cautionWind, text: `caution ${profile.cautionWind}`, tone: 'caution' },
+      { kind: 'nogo', value: profile.noGoWind, text: `limit ${profile.noGoWind} km/h`, tone: 'nogo' },
+    ];
+  } else {
+    title = 'Visibility';
+    if (known.length) {
+      const km = (m) => (m >= VIS_CAP_M ? '10+' : fmtNum(m / 1000));
+      const a = km(lo);
+      const b = km(hi);
+      range = a === b ? `${b} km` : `${a}–${b} km`;
+    }
+    legend = [{ kind: 'lowvis', value: profile.lowVisibility, text: `below ${profile.lowVisibility / 1000} km = caution`, tone: 'caution' }];
+  }
+  return { title, range, legend, collapsed, ...(collapsed ? { collapsedText, ...(collapsedNote ? { collapsedNote } : {}) } : {}) };
+}
+
+/** Line marks: one polyline per run of >= 2 known hours (in the nested plot svg), a dot per known hour (outer svg). */
+function lineMarks(hours, values, y, plotTop) {
   const runs = [];
   let run = [];
   hours.forEach((s, i) => {
-    if (isNum(values[i])) run.push(`${x(s.hour)},${xy(values[i])}`);
+    if (isNum(values[i])) run.push(`${(((x(s.hour) - LEFT_PCT) / PLOT_PCT) * 100).toFixed(3)},${(y(values[i]) - plotTop).toFixed(2)}`);
     else if (run.length) {
       runs.push(run);
       run = [];
     }
   });
   if (run.length) runs.push(run);
-  const lines = runs
+  const polylines = runs
     .filter((r) => r.length >= 2)
-    .map((r) => svgEl('polyline', { points: r.join(' '), fill: 'none', stroke: CHART_COLORS.line, 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    .map((r) =>
+      svgEl('polyline', {
+        points: r.join(' '),
+        fill: 'none',
+        stroke: CHART_COLORS.line,
+        'stroke-width': 2,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+        'vector-effect': 'non-scaling-stroke',
+      }),
+    );
   const dots = hours.flatMap((s, i) =>
-    isNum(values[i]) ? [svgEl('circle', { 'data-hour': s.hour, cx: x(s.hour), cy: xy(values[i]), r: 3, fill: CHART_COLORS.line, stroke: PALETTE.white, 'stroke-width': 1.5 })] : [],
+    isNum(values[i]) ? [svgEl('circle', { 'data-hour': s.hour, cx: pc(x(s.hour)), cy: y(values[i]), r: 3, fill: CHART_COLORS.line, stroke: PALETTE.white, 'stroke-width': 1.5 })] : [],
   );
-  return [...lines, ...dots];
+  return { polylines, dots };
 }
 
-function threshold(kind, value, yPos, color, label, x1 = LEFT, x2 = VB_W - RIGHT) {
-  return svgEl(
-    'g',
-    { 'data-threshold': kind, 'data-value': value },
-    svgEl('line', { x1, x2, y1: yPos, y2: yPos, stroke: color, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }),
-    label ? text({ x: x2 - 2, y: yPos - 3, 'text-anchor': 'end', 'font-size': 9 }, label) : null,
-  );
+const TONE_FILL = { caution: CHART_COLORS.cautionText, nogo: CHART_COLORS.noGoText, band: CHART_COLORS.axisText };
+const LINE_COLOR = { cold: CHART_COLORS.noGo, caution: CHART_COLORS.caution, nogo: CHART_COLORS.noGo, lowvis: CHART_COLORS.caution };
+
+function legendText(top, legend) {
+  const t = svgEl('text', { 'data-role': 'panel-legend', x: TEXT_X, y: top + 31, 'font-size': 11, 'font-family': 'inherit', fill: CHART_COLORS.axisText });
+  legend.forEach((item, i) => {
+    if (i) t.append(tspan({ fill: CHART_COLORS.axisText }, ' · '));
+    const attrs = item.kind === 'ideal' ? { 'data-band-legend': 'ideal' } : { 'data-threshold': item.kind, 'data-value': item.value };
+    t.append(tspan({ ...attrs, fill: TONE_FILL[item.tone] }, item.text));
+  });
+  return t;
 }
 
-function panelGroup(panel, index, hours, p, hint) {
-  const top = index * PANEL_H;
-  const plotTop = top + LABEL_H;
-  const base = plotTop + PLOT_H;
+function panelGroup(panel, top, hours, p, hint) {
   const raw = hours.map((s) => s[FIELD[panel]]);
-  const values = panel === 'visibility' ? raw.map((v) => (isNum(v) ? Math.min(v, VIS_CAP_M) : v)) : raw;
-  const [lo, hi] = domainFor(panel, values, p);
-  const y = (v) => base - ((v - lo) / (hi - lo)) * PLOT_H;
-
+  const summary = panelSummary(panel, raw, p);
   const g = svgEl('g', { 'data-panel': panel });
+  const label = tspan({ 'data-role': 'panel-label', 'font-weight': 600, fill: PALETTE['navy-900'] }, summary.title);
+
+  if (summary.collapsed) {
+    g.setAttribute('data-collapsed', 'true');
+    const cardH = summary.collapsedNote ? COLLAPSED_NOTE_H : COLLAPSED_H;
+    g.append(
+      svgEl('rect', { 'data-role': 'card', x: 0, y: top, width: '100%', height: cardH, rx: 10, fill: CHART_COLORS.card, stroke: CHART_COLORS.grid }),
+      svgEl('text', { 'data-role': 'panel-header', x: TEXT_X, y: top + 19, 'font-size': 13, 'font-family': 'inherit', fill: PALETTE['navy-900'] }, label),
+      text({ 'data-role': 'collapsed', x: TEXT_X + 74, y: top + 19, 'font-size': 12 }, summary.collapsedText),
+    );
+    if (summary.collapsedNote) g.append(text({ 'data-role': 'collapsed-note', x: TEXT_X, y: top + 37, 'font-size': 12 }, summary.collapsedNote));
+    return { g, y: null, values: raw, height: cardH, collapsed: true, label: summary.collapsedText };
+  }
+
+  const values = panel === 'visibility' ? raw.map((v) => (isNum(v) ? Math.min(v, VIS_CAP_M) : v)) : raw;
+  const unit = panel === 'visibility' ? 1000 : 1;
+  const scale = panelScale(panel, values.map((v) => (isNum(v) ? v / unit : v)), p);
+  const { lo, hi } = scale;
+  const headerH = summary.legend.length ? HEADER_H : HEADER_H_NOLEGEND;
+  const plotTop = top + headerH;
+  const base = plotTop + PLOT_H - 4;
+  const height = headerH + PLOT_H + 4;
+  const y = (v) => base - ((v / unit - lo) / (hi - lo)) * (base - plotTop);
+  const x1 = pc(LEFT_PCT);
+  const x2 = pc(100 - RIGHT_PCT);
+
   g.append(
-    text({ 'data-role': 'panel-label', x: LEFT, y: top + 12, 'font-size': 11, 'font-weight': 600 }, PANEL_LABEL[panel]),
-    svgEl('line', { x1: LEFT, x2: VB_W - RIGHT, y1: plotTop, y2: plotTop, stroke: CHART_COLORS.grid, 'stroke-width': 1 }),
+    svgEl('rect', { 'data-role': 'card', x: 0, y: top, width: '100%', height, rx: 10, fill: CHART_COLORS.card, stroke: CHART_COLORS.grid }),
+    svgEl(
+      'text',
+      { 'data-role': 'panel-header', x: TEXT_X, y: top + 16, 'font-size': 13, 'font-family': 'inherit', fill: PALETTE['navy-900'] },
+      label,
+      tspan({ 'data-role': 'panel-summary', dx: 6, 'font-size': 12, fill: CHART_COLORS.axisText }, summary.range),
+    ),
   );
+  if (summary.legend.length) g.append(legendText(top, summary.legend));
+
+  for (const t of scale.ticks) g.append(svgEl('line', { x1, x2, y1: y(t * unit), y2: y(t * unit), stroke: CHART_COLORS.grid, 'stroke-width': 1 }));
+  scale.ticks.forEach((t, i) => {
+    const role = i === 2 ? 'max' : i === 0 ? 'min' : 'tick';
+    const attrs = { 'data-role': role, x: pc(LEFT_PCT - 1), y: y(t * unit) + 4, 'text-anchor': 'end' };
+    if (role === 'max') attrs['data-y'] = plotTop;
+    g.append(text(attrs, panel === 'visibility' && role === 'max' ? '10+' : fmtNum(t)));
+  });
 
   // Level context first (under the data).
-  if (panel === 'temperature') {
-    const bandTop = y(Math.min(p.idealMaxTemp, hi));
-    const bandBottom = y(Math.max(p.idealMinTemp, lo));
-    g.append(svgEl('rect', { 'data-band': 'ideal', x: LEFT, width: VB_W - LEFT - RIGHT, y: bandTop, height: Math.max(0, bandBottom - bandTop), fill: CHART_COLORS.band }));
-    if (p.noGoCold >= lo && p.noGoCold <= hi) g.append(threshold('cold', p.noGoCold, y(p.noGoCold), CHART_COLORS.noGo, `limit ${p.noGoCold}`));
+  if (scale.band) {
+    g.append(svgEl('rect', { 'data-band': 'ideal', x: x1, width: pc(PLOT_PCT), y: y(scale.band.to), height: y(scale.band.from) - y(scale.band.to), fill: CHART_COLORS.band }));
   }
-  if (panel === 'wind') {
+  const limitValue = Object.fromEntries(summary.legend.map((item) => [item.kind, item.value]));
+  for (const line of scale.lines) {
+    if (panel === 'wind' && line.kind === 'caution') {
+      g.append(svgEl('rect', { 'data-shade': 'caution', x: x1, width: pc(PLOT_PCT), y: plotTop, height: y(line.value * unit) - plotTop, fill: CHART_COLORS.caution, 'fill-opacity': 0.08 }));
+    }
     g.append(
-      svgEl('rect', { 'data-shade': 'caution', x: LEFT, width: VB_W - LEFT - RIGHT, y: plotTop, height: y(p.cautionWind) - plotTop, fill: CHART_COLORS.caution, 'fill-opacity': 0.08 }),
-      threshold('caution', p.cautionWind, y(p.cautionWind), CHART_COLORS.caution, `${p.label} caution ${p.cautionWind}`, LEFT, (LEFT + VB_W - RIGHT) / 2),
-      threshold('nogo', p.noGoWind, y(p.noGoWind), CHART_COLORS.noGo, `limit ${p.noGoWind}`),
+      svgEl('line', {
+        'data-threshold-line': line.kind,
+        'data-value': limitValue[line.kind],
+        x1,
+        x2,
+        y1: y(line.value * unit),
+        y2: y(line.value * unit),
+        stroke: LINE_COLOR[line.kind],
+        'stroke-width': 1.5,
+        'stroke-dasharray': '4 3',
+      }),
     );
   }
-  if (panel === 'visibility') g.append(threshold('lowvis', p.lowVisibility, y(p.lowVisibility), CHART_COLORS.caution, '1 km'));
-
-  // Min / max ticks and baseline.
-  const maxLabel = panel === 'visibility' ? '10+ km' : fmtNum(hi);
-  const minLabel = panel === 'visibility' ? '0' : fmtNum(lo);
-  g.append(
-    text({ 'data-role': 'max', 'data-y': plotTop, x: LEFT - 6, y: plotTop + 4, 'text-anchor': 'end' }, maxLabel),
-    text({ 'data-role': 'min', x: LEFT - 6, y: base, 'text-anchor': 'end' }, minLabel),
-    svgEl('line', { x1: LEFT, x2: VB_W - RIGHT, y1: base, y2: base, stroke: CHART_COLORS.axisText, 'stroke-width': 1 }),
-  );
+  g.append(svgEl('line', { x1, x2, y1: base, y2: base, stroke: CHART_COLORS.axisText, 'stroke-width': 1 }));
 
   // Data marks.
   if (panel === 'snow') {
-    const w = STEP * 0.56;
+    const w = STEP_PCT * 0.56;
     hours.forEach((s, i) => {
       if (!isNum(values[i])) return;
       const yTop = y(values[i]);
-      g.append(svgEl('rect', { 'data-hour': s.hour, x: x(s.hour) - w / 2, y: yTop, width: w, height: Math.max(0, base - yTop), rx: 2, fill: CHART_COLORS.snow }));
+      g.append(svgEl('rect', { 'data-hour': s.hour, x: pc(x(s.hour) - w / 2), y: yTop, width: pc(w), height: Math.max(0, base - yTop), rx: 2, fill: CHART_COLORS.snow }));
     });
   } else {
-    g.append(...lineMarks(hours, values, y));
+    const { polylines, dots } = lineMarks(hours, values, y, plotTop);
+    const plot = svgEl('svg', { 'data-role': 'plot', x: x1, y: plotTop, width: pc(PLOT_PCT), height: PLOT_H, viewBox: `0 0 100 ${PLOT_H}`, preserveAspectRatio: 'none', overflow: 'visible' }, ...polylines);
+    g.append(plot, ...dots);
   }
 
   // Missing samples: a faint dashed tick on the baseline, never a 0 mark.
   hours.forEach((s, i) => {
     if (isNum(values[i])) return;
-    g.append(svgEl('line', { 'data-nodata': s.hour, x1: x(s.hour) - 6, x2: x(s.hour) + 6, y1: base - 2, y2: base - 2, stroke: CHART_COLORS.axisText, 'stroke-width': 1, 'stroke-dasharray': '2 2', opacity: 0.6 }));
+    g.append(svgEl('line', { 'data-nodata': s.hour, x1: pc(x(s.hour) - 1.2), x2: pc(x(s.hour) + 1.2), y1: base - 2, y2: base - 2, stroke: CHART_COLORS.axisText, 'stroke-width': 1, 'stroke-dasharray': '2 2', opacity: 0.6 }));
   });
 
   if (hint?.factor === panel && hint.hour != null) {
     const mx = x(hint.hour);
+    const right = mx > 50;
     g.append(
       svgEl(
         'g',
         { 'data-testid': 'hint-marker', 'data-hour': hint.hour },
-        svgEl('line', { x1: mx, x2: mx, y1: plotTop, y2: base, stroke: CHART_COLORS.line, 'stroke-width': 1.5, 'stroke-dasharray': '2 2' }),
-        text({ x: mx + 4, y: top + 12, 'font-size': 10, 'font-weight': 600, fill: PALETTE['navy-900'] }, hh(hint.hour)),
+        svgEl('line', { x1: pc(mx), x2: pc(mx), y1: plotTop, y2: base, stroke: CHART_COLORS.line, 'stroke-width': 1.5, 'stroke-dasharray': '2 2' }),
+        text({ x: pc(mx), y: plotTop + 11, dx: right ? -4 : 4, 'text-anchor': right ? 'end' : 'start', 'font-weight': 700, fill: PALETTE['navy-900'] }, hh(hint.hour)),
       ),
     );
   }
-  return { g, y, values, plotTop, base };
+  return { g, y, values, height, collapsed: false, label: `${summary.title} ${summary.range}` };
 }
 
 const tipValue = (v, digits, unit) => (isNum(v) ? `${v.toFixed(digits)} ${unit}` : 'no data');
@@ -240,29 +406,36 @@ export function hourlyChart(hours, { level, hint, activeHour = null, onActiveHou
   );
 
   const captionId = `hourly-caption-${(captionSeq += 1)}`;
-  const panels = PANELS.map((panel, i) => panelGroup(panel, i, hours, p, hint));
-  const chartBottom = PANELS.length * PANEL_H;
+  const panels = [];
+  let top = 0;
+  for (const panel of PANELS) {
+    const pg = panelGroup(panel, top, hours, p, hint);
+    panels.push(pg);
+    top += pg.height + CARD_GAP;
+  }
+  const chartBottom = top - CARD_GAP;
   const xAxis = svgEl(
     'g',
     { 'data-axis': 'x' },
-    ...hours.map((s) => text({ x: x(s.hour), y: chartBottom + 12, 'text-anchor': 'middle', 'font-size': 10 }, pad2(s.hour))),
+    ...hours.map((s) => text({ x: pc(x(s.hour)), y: chartBottom + 14, 'text-anchor': 'middle' }, pad2(s.hour))),
   );
   const activeLayer = svgEl('g', { 'data-layer': 'active', 'pointer-events': 'none' });
   const hours0 = hours[0].hour;
   const hoursN = hours[hours.length - 1].hour;
   const hitRects = hours.map((s) =>
-    svgEl('rect', { 'data-col': s.hour, x: x(s.hour) - STEP / 2, y: 0, width: STEP, height: chartBottom, fill: 'transparent', style: 'cursor: pointer' }),
+    svgEl('rect', { 'data-col': s.hour, x: pc(x(s.hour) - STEP_PCT / 2), y: 0, width: pc(STEP_PCT), height: chartBottom, fill: 'transparent', style: 'cursor: pointer' }),
   );
 
   const svg = svgEl(
     'svg',
     {
       'data-testid': 'hourly-svg',
-      viewBox: `0 0 ${VB_W} ${VB_H}`,
-      class: 'h-auto w-full',
+      width: '100%',
+      height: chartBottom + AXIS_H,
+      class: 'block w-full overflow-visible',
       tabindex: '0',
       role: 'img',
-      'aria-label': `Hourly forecast ${hh(CHART_HOURS.from)} to ${hh(CHART_HOURS.to)}: ${hintText} Use the arrow keys to read each hour.`,
+      'aria-label': `Hourly forecast ${hh(CHART_HOURS.from)} to ${hh(CHART_HOURS.to)}: ${hintText} ${panels.map((pg) => pg.label).join('; ')}. Use the arrow keys to read each hour.`,
       'aria-describedby': captionId,
     },
     ...panels.map((pg) => pg.g),
@@ -275,8 +448,9 @@ export function hourlyChart(hours, { level, hint, activeHour = null, onActiveHou
     'data-testid': 'hourly-tooltip',
     'aria-hidden': 'true',
     hidden: true,
-    className: 'pointer-events-none absolute top-1 z-10 whitespace-nowrap rounded-lg bg-navy-900 px-2.5 py-1.5 text-xs font-medium tabular-nums text-white shadow-md',
+    className: 'rounded-lg bg-navy-900 px-2.5 py-1.5 text-xs font-medium tabular-nums text-white shadow-md',
   });
+  const readout = h('div', { 'data-testid': 'hourly-readout', className: 'min-h-[2.75rem] sm:min-h-[2rem]' }, tooltip);
   const live = h('p', { className: 'sr-only', role: 'status', 'aria-live': 'polite', 'data-testid': 'hourly-live' });
 
   let active = null;
@@ -287,24 +461,14 @@ export function hourlyChart(hours, { level, hint, activeHour = null, onActiveHou
       return;
     }
     const s = hours.find((sample) => sample.hour === active);
-    const cx = x(active);
+    const cx = pc(x(active));
     activeLayer.append(svgEl('line', { 'data-testid': 'crosshair', 'data-hour': active, x1: cx, x2: cx, y1: 0, y2: chartBottom, stroke: PALETTE['navy-900'], 'stroke-width': 1, opacity: 0.5 }));
     for (const pg of panels) {
       const v = pg.values[hours.indexOf(s)];
-      if (!isNum(v)) continue;
+      if (pg.collapsed || !isNum(v)) continue;
       activeLayer.append(svgEl('circle', { 'data-active-dot': pg.g.dataset.panel, cx, cy: pg.y(v), r: 5, fill: pg.g.dataset.panel === 'snow' ? CHART_COLORS.snow : CHART_COLORS.line, stroke: PALETTE.white, 'stroke-width': 2 }));
     }
     tooltip.textContent = tooltipText(s);
-    const pct = (n) => `${((n / VB_W) * 100).toFixed(2)}%`;
-    // The tooltip is about half the chart wide: once the crosshair is past the middle, anchor it on the
-    // left of the crosshair so it never overflows (and never flashes a scrollbar on) the wrapper.
-    if (cx > VB_W / 2) {
-      tooltip.style.left = '';
-      tooltip.style.right = pct(VB_W - cx + 8);
-    } else {
-      tooltip.style.right = '';
-      tooltip.style.left = pct(cx + 8);
-    }
     tooltip.hidden = false;
   }
 
@@ -356,10 +520,6 @@ export function hourlyChart(hours, { level, hint, activeHour = null, onActiveHou
     paint();
   }
 
-  figure.append(
-    h('div', { className: 'overflow-x-auto' }, h('div', { className: 'relative min-w-[34rem]' }, svg, tooltip)),
-    live,
-    table(hours, captionId, p),
-  );
+  figure.append(h('div', { className: 'space-y-2' }, readout, h('div', { className: 'relative' }, svg)), live, table(hours, captionId, p));
   return figure;
 }

@@ -49,7 +49,6 @@ describe('config smoke', () => {
       ccBy40: 'https://creativecommons.org/licenses/by/4.0/',
       osmCopyright: 'https://www.openstreetmap.org/copyright',
       openSkiMap: 'https://openskimap.org',
-      snowsure: 'https://www.snowsure.ai',
     });
     expect(config.SAFETY_DISCLAIMER).toBe(
       'Forecasts can be wrong. Always check the local avalanche bulletin and resort information before you go.',

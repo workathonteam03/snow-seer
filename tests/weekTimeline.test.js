@@ -5,7 +5,7 @@ import { renderResortCards } from '../src/ui/resortList.js';
 import { findGoldenDay } from '../src/lib/goldenDay.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const LOADING = { location: false, resorts: false, weather: false, snowsure: false, geocode: false };
+const LOADING = { location: false, resorts: false, weather: false, geocode: false };
 const DATES = ['2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21'];
 const STATUSES = ['GO', 'NO-GO', 'CAUTION', 'GO', 'UNKNOWN', 'CAUTION', 'GO'];
 const SCORES = [82, 40, 70, 95, null, 60, 77];

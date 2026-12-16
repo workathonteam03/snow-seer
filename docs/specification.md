@@ -106,7 +106,7 @@ To ensure smooth and error-free development, WORCA should implement the project 
 * **User Story**: As a skier, I want to see the selected resort's temperature, snowfall, wind and visibility hour by hour from 08:00 to 17:00 with one plain-language hint, so that I know *when* to go, not only *whether*.
 * **Requirements**:
   - Inside the decision card, directly below the verdict, draw four stacked inline-SVG panels (temperature, snowfall, wind, visibility) on one shared 08–17 time axis in the resort's local time. The data comes from the existing batched Open-Meteo request.
-  - Show the selected skier level's limits as threshold lines and bands (ideal temperature range, cold limit, wind caution and no-go limits, 1 km visibility).
+  - Show the selected skier level's limits in each panel's header (ideal temperature range, cold limit, wind caution and no-go limits, 1 km visibility); draw them as threshold lines or bands only when they are within reach of the data.
   - Missing hourly samples are gaps (no bar, no dot, a split line, "—" in the table), never 0.
   - Above the chart, show one hint from a tested pure function, reporting the single most important change, safety first: wind > visibility > snow > temperature (e.g. "Wind picks up after 13:00 …", "Snow stops by 11:00.").
   - Hover, tap or keyboard focus shows a crosshair and a tooltip with all four values for that hour. Arrow keys, Home, End and Escape move through the hours, and a collapsible table gives a text alternative.

@@ -2,8 +2,8 @@
 // detail) and the pages (Legal notice, Privacy, What's new). Pure: no DOM, no time access, so `main.js` only wires them up.
 
 import { formatRoute, PAGES, STEPS } from './route.js';
-import { addDaysISO } from './dates.js';
-import { FORECAST_DAYS } from '../config.js';
+import { addDaysISO, todayISO } from './dates.js';
+import { FORECAST_DAYS, FORECAST_MAX_AGE_MS } from '../config.js';
 import { SKIER_LEVELS, DEFAULT_LEVEL, STATUS } from './decision.js';
 import { countLabel } from './resortFacts.js';
 
@@ -104,6 +104,23 @@ export function movesFocus(previous, next) {
  */
 export function retryOnCommit(location, { loadedKey, lastLoadFailed }) {
   return lastLoadFailed && loadedKey !== null && coordKey(location) === loadedKey;
+}
+
+/**
+ * Whether a forecast requested at `loadedAt` (epoch ms, null = never) is too old at `now`: by age,
+ * or because the local calendar day changed.
+ */
+export function isForecastStale(loadedAt, now, maxAgeMs = FORECAST_MAX_AGE_MS) {
+  if (loadedAt === null) return false;
+  return now - loadedAt >= maxAgeMs || todayISO(new Date(now)) !== todayISO(new Date(loadedAt));
+}
+
+/**
+ * Whether `location` is the loaded place, no load is running and its forecast is stale. A stale
+ * failed load is fetched again too.
+ */
+export function needsRefresh(location, { loadedKey, pendingKey, loadedAt, now }) {
+  return location != null && coordKey(location) === loadedKey && pendingKey === null && isForecastStale(loadedAt, now);
 }
 
 /**

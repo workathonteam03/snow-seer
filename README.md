@@ -124,8 +124,10 @@ notice, and the step bar is hidden there.
    `forecast_days=7`, `past_days=2`, `timezone=auto`; hourly temperature, apparent temperature,
    snowfall, precipitation, rain, wind, wind gusts, visibility, snow depth and `weather_code`).
    The two past days are input to the fresh-snow sum only and are never shown. Changing the date
-   (today … today + 6) or the skier level, opening a resort or going back to the overview re-uses the cached forecast
-   and makes no new request; only a new location (or **Retry**) does.
+   (today … today + 6) or the skier level, opening a resort or going back to the overview re-uses the loaded forecast
+   and makes no new request while it is fresh; a new location (or **Retry**) does. A forecast 1 hour old or older, or
+   from an earlier day, is fetched again on the next search, date or step change, or when you return to the tab. A day
+   before today never stays selected there (#43).
 5. **Date.** The **Today / Tomorrow** toggle sets the date in one click; the **Other date** field picks any day in the
    7-day window (then neither toggle button is pressed). The hero headline follows the date ("Is tomorrow a ski day?").
 6. **Ranking and selection.** The overview ranks the resorts (see [Ranking](#ranking)); open one by its name to see its

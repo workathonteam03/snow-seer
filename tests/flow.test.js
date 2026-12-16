@@ -13,6 +13,8 @@ import {
   movesFocus,
   retryOnCommit,
   pageLinkSearch,
+  isForecastStale,
+  needsRefresh,
 } from '../src/lib/flow.js';
 import { parseRoute, formatRoute, PAGES } from '../src/lib/route.js';
 import { SKIER_LEVELS } from '../src/lib/decision.js';
@@ -408,6 +410,98 @@ describe('retryOnCommit', () => {
     expect(retryOnCommit(munich, { loadedKey: key, lastLoadFailed: false })).toBe(false);
     expect(retryOnCommit(munich, { loadedKey: '0.0000,0.0000', lastLoadFailed: true })).toBe(false);
     expect(retryOnCommit(munich, { loadedKey: null, lastLoadFailed: false })).toBe(false);
+  });
+});
+
+/** Runs `fn` with the process time zone pinned (the day rule is local). */
+function inZone(zone, fn) {
+  const before = process.env.TZ;
+  process.env.TZ = zone;
+  try {
+    fn();
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+}
+
+const MINUTE = 60_000;
+
+describe('isForecastStale', () => {
+  const noon = Date.UTC(2026, 11, 16, 11, 0);
+
+  it('null loadedAt is never stale', () => {
+    expect(isForecastStale(null, noon)).toBe(false);
+  });
+
+  it('59 minutes on the same day is fresh', () => {
+    inZone('Europe/Berlin', () => expect(isForecastStale(noon, noon + 59 * MINUTE)).toBe(false));
+  });
+
+  it('exactly one hour is stale', () => {
+    inZone('Europe/Berlin', () => expect(isForecastStale(noon, noon + 60 * MINUTE)).toBe(true));
+  });
+
+  it('a local day change is stale even after 15 minutes', () => {
+    inZone('Europe/Berlin', () =>
+      expect(isForecastStale(Date.UTC(2026, 11, 16, 22, 50), Date.UTC(2026, 11, 16, 23, 5))).toBe(true),
+    );
+  });
+
+  it('a clock set back on the same day is not stale', () => {
+    inZone('Europe/Berlin', () => expect(isForecastStale(noon, noon - 5 * 60 * MINUTE)).toBe(false));
+  });
+
+  it('spring forward: 50 real minutes across 2026-03-29 02:00 is fresh', () => {
+    inZone('Europe/Berlin', () =>
+      expect(isForecastStale(Date.UTC(2026, 2, 29, 0, 30), Date.UTC(2026, 2, 29, 1, 20))).toBe(false),
+    );
+  });
+
+  it('fall back: 50 real minutes across 2026-10-25 03:00 is fresh although the wall clock went back', () => {
+    inZone('Europe/Berlin', () =>
+      expect(isForecastStale(Date.UTC(2026, 9, 25, 0, 30), Date.UTC(2026, 9, 25, 1, 20))).toBe(false),
+    );
+  });
+
+  it('honours a custom maxAgeMs', () => {
+    inZone('Europe/Berlin', () => expect(isForecastStale(noon, noon + 2 * MINUTE, MINUTE)).toBe(true));
+  });
+});
+
+describe('needsRefresh', () => {
+  const loadedAt = new Date(2026, 11, 16, 10, 0).getTime();
+  const freshness = (over = {}) => ({
+    loadedKey: coordKey(munich),
+    pendingKey: null,
+    loadedAt,
+    now: loadedAt + 61 * MINUTE,
+    ...over,
+  });
+
+  it('false without a location', () => {
+    expect(needsRefresh(null, freshness())).toBe(false);
+  });
+
+  it('false for a place other than the loaded one (e.g. a startup pre-fill)', () => {
+    expect(needsRefresh({ label: 'Elsewhere', lat: 1, lon: 2 }, freshness())).toBe(false);
+  });
+
+  it('false while a load is pending', () => {
+    expect(needsRefresh(munich, freshness({ pendingKey: coordKey(munich) }))).toBe(false);
+  });
+
+  it('false when fresh', () => {
+    expect(needsRefresh(munich, freshness({ now: loadedAt + MINUTE }))).toBe(false);
+  });
+
+  it('true for the loaded place once stale', () => {
+    expect(needsRefresh(munich, freshness())).toBe(true);
+  });
+
+  it('true for the loaded place after the day changed', () => {
+    const late = new Date(2026, 11, 16, 23, 50).getTime();
+    expect(needsRefresh(munich, freshness({ loadedAt: late, now: late + 15 * MINUTE }))).toBe(true);
   });
 });
 

@@ -110,6 +110,14 @@ describe('buildRows: road from the valley, everything else from the ski forecast
 });
 
 describe('loadDashboard', () => {
+  it('a second load for the same origin requests the forecast again (no cache)', async () => {
+    const fetchImpl = routedFetch({ meteo: perPoint });
+    await loadDashboard(INNSBRUCK, { fetchImpl });
+    const first = fetchImpl.count('meteo');
+    await loadDashboard(INNSBRUCK, { fetchImpl });
+    expect(fetchImpl.count('meteo')).toBe(2 * first);
+  });
+
   it('answers from the bundled dataset at Innsbruck: 0 Overpass calls, valley and mountain Open-Meteo calls', async () => {
     const fetchImpl = routedFetch({ meteo: perPoint });
     const res = await loadDashboard(INNSBRUCK, { fetchImpl });

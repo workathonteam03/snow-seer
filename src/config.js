@@ -21,6 +21,9 @@ export const FORECAST_DAYS = 7;
 /** Days of history requested only as input to the fresh-snow sum; never shown. */
 export const PAST_DAYS = 2;
 
+/** A loaded forecast this old (or from an earlier local day) is fetched again on the next user action or tab return (#43). */
+export const FORECAST_MAX_AGE_MS = 60 * 60 * 1000;
+
 export const GEO_TIMEOUT_MS = 8000;
 
 /** City search: results asked for per geocoder request, and the cap on the shown list. */

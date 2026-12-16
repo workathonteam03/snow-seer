@@ -20,6 +20,10 @@ describe('config smoke', () => {
     expect(config.RESORT_LIMIT).toBeLessThanOrEqual(15);
   });
 
+  it('FORECAST_MAX_AGE_MS is one hour', () => {
+    expect(config.FORECAST_MAX_AGE_MS).toBe(3_600_000);
+  });
+
   it('has no default location', () => {
     expect('DEFAULT_LOCATION' in config).toBe(false);
   });

@@ -40,7 +40,6 @@ export const OVERPASS_URLS = Object.freeze([
 ]);
 /** Timeout per Overpass mirror. */
 export const OVERPASS_TIMEOUT_MS = 10000;
-export const SNOWSURE_URL = 'https://www.snowsure.ai/api/v1/ask';
 
 /** Company data shown in the footer and the Legal notice. null = not known yet (rendered as a placeholder). */
 export const COMPANY = Object.freeze({
@@ -61,7 +60,6 @@ export const ATTRIBUTION_URLS = Object.freeze({
   ccBy40: 'https://creativecommons.org/licenses/by/4.0/',
   osmCopyright: 'https://www.openstreetmap.org/copyright',
   openSkiMap: 'https://openskimap.org',
-  snowsure: 'https://www.snowsure.ai',
 });
 
 /** Safety disclaimer shown in the footer. */

@@ -13,7 +13,7 @@ Snow Seer is a smart, localized ski resort recommendation dashboard that helps s
   - **Resort fallback rule**: the app never shows sample resorts. Within 50 km the nearest resorts are shown without a banner; beyond 50 km an info banner reads "No resorts within 50 km. Showing the nearest ones (closest: N km)." with the real distance. Nothing within 400 km gives no resorts and the warning "No ski resorts found within 400 km." (a loaded dataset never triggers Overpass). When the dataset is unavailable and Overpass fails, the user gets no resorts and a red error banner, the source pill is hidden, and the next location search retries.
   - **Location & Geocoding**: [Open-Meteo Geocoding API](https://open-meteo.com/en/docs) (`https://geocoding-api.open-meteo.com/v1/search`, no key needed).
   - **Weather & Snow Forecasts**: [Open-Meteo Forecast API](https://open-meteo.com/en/docs) (`https://api.open-meteo.com/v1/forecast`, no key needed; one batched request using `latitude`, `longitude`, `hourly=temperature_2m,snowfall,precipitation,rain,wind_speed_10m,visibility,snow_depth,weather_code,apparent_temperature,wind_gusts_10m`, `timezone=auto`, `forecast_days=7`, `past_days=2`, `wind_speed_unit=kmh`).
-  - **AI Grounded Recommendation (Why Panel)**: [SnowSure AI Developer Ask API](https://www.snowsure.ai/answer-engine) (`POST https://www.snowsure.ai/api/v1/ask` to fetch natural-language reasoning about snow quality). Optional: the API key comes from `VITE_SNOWSURE_API_KEY`; without a key, or when the call fails, a local mock explanation is shown instead.
+  - **Score hint ("Why this score?")**: local and rule-based, from the decision, the Match Score and the resort profile; no external API, no AI.
 
 ---
 
@@ -79,14 +79,17 @@ To ensure smooth and error-free development, WORCA should implement the project 
 
 ---
 
-### Release 5: AI Explanation via SnowSure Concierge (US05)
-* **Goal**: Integrate SnowSure AI to provide descriptive natural language explanations of resort viability.
+### Release 5: AI Explanation via SnowSure Concierge (US05) – replaced by the score hint (US19)
+* **Status**: Replaced in 1.2.0. The team gets no SnowSure API key, so SnowSure was removed; a local "Why this score?" hint takes its place.
+* **Goal**: Help the user judge a resort's score and the resort itself with a short, rule-based hint.
 * **Requirements**:
-  - Add an "Ask SnowSure" explanation card next to the GO/NO-GO recommendation panel.
-  - When a resort is selected, send a payload containing the resort name, current weather, and snow depth metrics to the **SnowSure Answer Engine API** (`POST https://www.snowsure.ai/api/v1/ask` or dynamic mock prompt engine fallback if offline) to obtain a verified, grounded trip evaluation summary.
-  - Format the returned markdown explanation nicely on the dashboard.
+  - On the Resort detail step, a "Why this score?" card under the resort profile shows, in order: the verdict (status word, score and level, e.g. "MAYBE · 64/100 for Intermediate"); the safety alerts first; two to four factors that moved the score, each with its value and the level's rule; what holds the score back (MAYBE caps, NO-GO vetoes, a capped score); resort context (elevation, size, run-mix fit for the level); the safety disclaimer.
+  - A visible note reads "Based on the forecast and resort data. No AI."
+  - The hint is built by a pure function from the decision, the Match Score factors and the resort profile. No chat, no free text, no follow-up questions, no AI claim and no network request.
+* **User Stories**:
+  - **US19 Score hint.** As a skier, I want a short "Why this score?" hint next to a resort's verdict, so that I can judge the score and the resort myself.
 * **Verification Prompt for WORCA**: 
-  > "Please verify that clicking on a resort triggers the AI explanation panel, showing a formatted descriptive summary explaining why the resort is categorized under the current status."
+  > "Please verify that opening a GO, a MAYBE and a NO-GO resort shows the 'Why this score?' hint with the matching verdict, safety alerts before the factors, and the note 'Based on the forecast and resort data. No AI.', and that no extra network request is made."
 
 ---
 
@@ -121,7 +124,7 @@ To ensure smooth and error-free development, WORCA should implement the project 
 * **User Stories**:
   - **US11 Search step.** As a skier, I want to enter a place (or use my location), a date and my level on one screen, so that I start with a clear question.
   - **US12 Resort overview.** As a skier, I want to see every nearby resort for my search ranked with GO / MAYBE / NO-GO, so that I can pick where to go.
-  - **US13 Resort detail.** As a skier, I want one resort's verdict, hourly chart, 7-day outlook, road warnings and SnowSure answer on its own page, so that I can plan the day there.
+  - **US13 Resort detail.** As a skier, I want one resort's verdict, hourly chart, 7-day outlook, road warnings and score hint on its own page, so that I can plan the day there.
   - **US14 Resort profile.** As a skier, I want a short description of the resort (elevation, km of runs by difficulty, lifts by type), so that I know if it suits me.
   - **US15 Shareable steps.** As a skier, I want the Back button and a copied link to bring me to the same step and search, so that I can share a resort with friends.
 * **Requirements**:
@@ -144,9 +147,9 @@ To ensure smooth and error-free development, WORCA should implement the project 
   - **US16 Company footer and legal pages.** As a visitor, I want to see who runs Snow Seer, how to contact them, the data sources and a safety disclaimer on every step, and to open a Legal notice and Privacy page, so that I can trust the app.
   - **US17 Visible release version.** As a user or tester, I want to see the version, build and date in the footer and what changed, so that I know which release I am using.
 * **Requirements**:
-  - **Footer** on every step and page: The Snowflow Orchestrators (legal form shown as a placeholder until decided), Sofia, Bulgaria, a mailto contact, "Legal notice" and "Privacy" links, the safety disclaimer, the data sources (© OpenStreetMap contributors, ODbL, via OpenSkiMap; Weather data by Open-Meteo.com (CC BY 4.0); AI explanations by SnowSure, optional), "© <year> The Snowflow Orchestrators" and the version line `v<version> · <commit> · <build date>`. All company data lives in `COMPANY` in `src/config.js`; unknown values are `null` and render as "[… – to be completed]", never as invented values.
+  - **Footer** on every step and page: The Snowflow Orchestrators (legal form shown as a placeholder until decided), Sofia, Bulgaria, a mailto contact, "Legal notice" and "Privacy" links, the safety disclaimer, the data sources (© OpenStreetMap contributors, ODbL, via OpenSkiMap; Weather data by Open-Meteo.com (CC BY 4.0)), "© <year> The Snowflow Orchestrators" and the version line `v<version> · <commit> · <build date>`. All company data lives in `COMPANY` in `src/config.js`; unknown values are `null` and render as "[… – to be completed]", never as invented values.
   - **Pages** as hash routes: `#/legal` (Legal notice), `#/privacy` (Privacy) and `#/changelog` (What's new). They carry the search and the step they were opened from (`from`, `rid`), so their Back link returns to that step with the same search. A page never loads data, redirects or shows a notice; its heading takes focus on entry and the step bar is hidden. Legal notice and Privacy show a visible "Draft – to be completed" note.
-  - **Privacy** text states the facts: location only after "Use my location" (or automatically when the browser permission was already granted), what Open-Meteo, the Overpass fallback and the optional SnowSure receive, the search in the URL, no storage and no tracking.
+  - **Privacy** text states the facts: location only after "Use my location" (or automatically when the browser permission was already granted), what Open-Meteo and the Overpass fallback receive, the search in the URL, no storage and no tracking.
   - **Version**: version, short git commit (`dev` without git) and UTC build date are injected at build time through Vite `define`, shown in the footer, linked to What's new and logged once to the console. What's new renders the bundled `CHANGELOG.md` (Keep a Changelog) and marks the running release.
   - **Release gate**: `npm test` fails when `CHANGELOG.md` has no `## [x.y.z] - YYYY-MM-DD` section for `package.json`'s version; `npm run release:patch|minor|major` bumps the version.
 * **Verification Prompt for WORCA**:
@@ -160,7 +163,7 @@ To ensure smooth and error-free development, WORCA should implement the project 
   - **US18 English resort names.** As a skier abroad, I want resort names in Latin letters with the local name underneath, so that I can read the name and still match it to signs and maps on site.
 * **Requirements**:
   - `npm run update-resorts` writes an English / Latin-script `name` and keeps the local form as `originalName` (only when they differ). Rules, first Latin result wins: an existing Latin part of the name; Cyrillic (per-country variant) and Greek transliteration; Chinese glossary plus pinyin; Japanese and Korean via a Latin Wikidata label, else Hepburn (kana) or Revised Romanization (Hangul); Persian / Arabic script via a Latin Wikidata label only. A name no rule converts stays as it is. Transliteration is not translation.
-  - The resort list, the table and the detail heading show `originalName` in smaller text under the name; the compare view, the SnowSure question, the "About" profile and `document.title` use the English name.
+  - The resort list, the table and the detail heading show `originalName` in smaller text under the name; the compare view, the score hint, the "About" profile and `document.title` use the English name.
   - Wikidata labels are cached in `scripts/wikidata-labels.json`; `--no-wikidata` uses only the cache. The script prints the name coverage per run.
 * **Verification Prompt for WORCA**:
   > "Search for 'Almaty' and open a resort with a Cyrillic name: verify the list, the table and the detail heading show the Latin name with the original underneath, and that the browser tab title shows the Latin name."
@@ -170,5 +173,4 @@ To ensure smooth and error-free development, WORCA should implement the project 
 ### Later
 * Filter out resorts with fewer than 3 lifts.
 * Fresh snow over the last 24 / 48 / 72 h.
-* Ski equipment checklist. The backlog calls this "US10 checklist", but US10 is the hourly chart (Release 7), so it must take a new number (US19 or later).
-* Ask SnowSure follow-up questions.
+* Ski equipment checklist. The backlog calls this "US10 checklist", but US10 is the hourly chart (Release 7), so it must take a new number (US20 or later).

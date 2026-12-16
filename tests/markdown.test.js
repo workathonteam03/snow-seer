@@ -2,8 +2,6 @@
 import { describe, it, expect } from 'vitest';
 import DOMPurify from 'dompurify';
 import { renderMarkdownSafe, mountMarkdown, MARKDOWN_ALLOWED_TAGS, MARKDOWN_ALLOWED_ATTR } from '../src/ui/markdown.js';
-import { buildMockExplanation } from '../src/lib/explain.js';
-import { evaluateConditions } from '../src/lib/decision.js';
 
 const render = (md) => {
   const el = document.createElement('div');
@@ -115,10 +113,8 @@ describe('renderMarkdownSafe', () => {
     expect(DOMPurify.sanitize('<a href="https://x">a</a>')).not.toContain('target');
   });
 
-  it('still renders the local mock explanation', () => {
-    const conditions = { date: '2026-12-17', temperatureC: -4.5, snowfallCm: 6.2, windKmh: 35, visibilityM: 800, rainMmH: 0, precipitationMm: 1.2, snowDepthCm: 92 };
-    const resort = { id: 'r1', name: 'Nordkette', lat: 47.3075, lon: 11.3797, distanceKm: 4.3 };
-    const html = renderMarkdownSafe(buildMockExplanation({ resort, date: '2026-12-17', conditions, decision: evaluateConditions(conditions, 'intermediate') }));
+  it('renders headings, emphasis and lists', () => {
+    const html = renderMarkdownSafe('### Nordkette\n\n**b** _e_\n\n- li');
     for (const part of ['<h3', '<strong>', '<em>', '<li>', 'Nordkette']) expect(html).toContain(part);
   });
 });

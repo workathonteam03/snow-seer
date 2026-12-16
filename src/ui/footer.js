@@ -52,7 +52,6 @@ function sourcesColumn(urls) {
         external(urls.openSkiMap, 'OpenSkiMap'),
       ),
       h('li', {}, 'Weather data by ', external(urls.openMeteo, 'Open-Meteo.com'), ' (', external(urls.ccBy40, 'CC BY 4.0'), ')'),
-      h('li', {}, 'AI explanations by ', external(urls.snowsure, 'SnowSure'), ' (optional, only when enabled)'),
     ),
   );
 }

@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "updatedAt": "2026-12-16T13:49:11Z",
+  "updatedAt": "2026-12-16T13:53:57Z",
   "updatedBy": "Pavlov Andrey",
   "title": "workathonteam03/snow-seer team policy",
-  "notes": "",
+  "notes": "| Title starts with | Meaning | Version | |---|---|---| | `feat: …` | New feature | 1.2.0 → 1.3.0 | | `fix: …` | Bug fix | 1.2.0 → 1.2.1 | | `feat!: …` | Breaking change | 1.2.0 → 2.0.0 | | `docs:` `chore:` `test:` `refactor:` `build:` `ci:` | No visible change | No release |",
   "fields": {},
   "workspaceRuns": {},
   "catalogs": {

@@ -202,9 +202,9 @@ describe('routeSelection', () => {
     expect(routeSelection({ step: 'resort', resortId: 'b', load: true }, 'a')).toBe('b');
   });
 
-  it('keeps the last viewed resort off the resort step while the search stays loaded', () => {
-    expect(routeSelection({ step: 'resorts', resortId: null, load: false }, 'a')).toBe('a');
-    expect(routeSelection({ step: 'search', resortId: null, load: false }, 'a')).toBe('a');
+  it('clears the selection off the resort step, even while the search stays loaded', () => {
+    expect(routeSelection({ step: 'resorts', resortId: null, load: false }, 'a')).toBeNull();
+    expect(routeSelection({ step: 'search', resortId: null, load: false }, 'a')).toBeNull();
   });
 
   it('drops the last viewed resort when a new location loads (it belongs to the old list)', () => {

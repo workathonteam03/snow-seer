@@ -1,0 +1,203 @@
+// @vitest-environment jsdom
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { initSidebar, renderSidebar } from '../src/ui/sidebar.js';
+import { addDaysISO, todayISO, heroTitle } from '../src/lib/dates.js';
+import { contrastOverSnow } from './helpers/contrast.js';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const html = readFileSync(join(root, 'index.html'), 'utf8');
+const css = readFileSync(join(root, 'src', 'style.css'), 'utf8');
+
+const KEPT = ['location-form', 'location-input', 'location-status', 'search-button', 'geolocate-button', 'current-location', 'date-input', 'level-select', 'compare-button', 'alerts', 'notices', 'decision-card', 'snowsure-card', 'resort-source', 'table-container', 'modal-root'];
+const NEW = ['brand-mark', 'hero', 'hero-art', 'hero-title', 'day-today', 'day-tomorrow', 'resorts', 'resorts-title', 'resort-cards'];
+
+const LOADING = { location: false, resorts: false, weather: false, snowsure: false, geocode: false };
+const state = (over = {}) => ({
+  date: todayISO(),
+  level: 'intermediate',
+  location: null,
+  locationPreview: null,
+  geocodeError: null,
+  loading: LOADING,
+  compareIds: [],
+  ...over,
+});
+
+function loadPage() {
+  document.documentElement.innerHTML = html.replace(/^<!doctype html>\s*/i, '').replace(/^<html[^>]*>|<\/html>\s*$/g, '');
+}
+
+describe('layout shell', () => {
+  beforeEach(loadPage);
+
+  it('every kept and new id exists exactly once', () => {
+    for (const id of [...KEPT, ...NEW]) expect(document.querySelectorAll(`#${id}`).length, id).toBe(1);
+  });
+
+  it('road alerts come first in <main>; the 7-day outlook sits between the decision card and the list', () => {
+    const ids = [...document.querySelector('main').children].map((el) => el.id);
+    expect(ids[0]).toBe('road-alerts');
+    expect(ids[1]).toBe('alerts');
+    expect(ids.indexOf('week-timeline')).toBe(ids.indexOf('decision-card') + 1);
+    expect(ids.indexOf('resorts')).toBe(ids.indexOf('week-timeline') + 1);
+    expect(document.getElementById('road-alerts').hidden).toBe(true);
+    expect(document.getElementById('week-timeline').getAttribute('aria-label')).toBe('7-day outlook');
+  });
+
+  it('header shows brand and tagline', () => {
+    const header = document.querySelector('header');
+    expect(header.querySelector('h1').textContent.trim()).toBe('Snow Seer');
+    expect(header.textContent).toContain('Less forecasting. More skiing.');
+    expect(header.querySelector('#brand-mark')).not.toBeNull();
+    expect(header.querySelector('#resort-source')).not.toBeNull();
+  });
+
+  it('has no bottom navigation or extra screens', () => {
+    expect(document.querySelector('nav')).toBeNull();
+    for (const word of ['Explore', 'Saved', 'Profile']) expect(document.body.textContent).not.toContain(word);
+  });
+
+  it('hero holds the controls with the right labels', () => {
+    const hero = document.getElementById('hero');
+    expect(hero.classList.contains('on-dark')).toBe(true);
+    expect(hero.getAttribute('aria-labelledby')).toBe('hero-title');
+    for (const id of ['location-form', 'geolocate-button', 'day-today', 'day-tomorrow', 'date-input', 'level-select', 'search-button']) {
+      expect(hero.querySelector(`#${id}`), id).not.toBeNull();
+    }
+    expect(document.getElementById('search-button').textContent).toContain('Check conditions');
+    expect(document.getElementById('search-button').getAttribute('type')).toBe('submit');
+    expect(document.getElementById('geolocate-button').textContent).toContain('Use my location');
+    expect(document.querySelector('label[for="date-input"]').textContent).toContain('Other date');
+    const group = document.querySelector('[role="group"][aria-label="Day"]');
+    expect(group.querySelector('#day-today').getAttribute('aria-pressed')).not.toBeNull();
+    expect(group.querySelector('#day-tomorrow').getAttribute('aria-pressed')).not.toBeNull();
+    expect(document.getElementById('day-today').getAttribute('type')).toBe('button');
+  });
+
+  it('list section: cards below lg, table from lg, compare button in the header', () => {
+    const list = document.getElementById('resorts');
+    expect(list.tagName).toBe('SECTION');
+    expect(document.getElementById('resorts-title').getAttribute('tabindex')).toBe('-1');
+    expect(document.getElementById('resort-cards').tagName).toBe('OL');
+    expect(document.getElementById('resort-cards').classList.contains('lg:hidden')).toBe(true);
+    const table = document.getElementById('table-container');
+    expect(table.classList.contains('hidden')).toBe(true);
+    expect(table.classList.contains('lg:block')).toBe(true);
+    expect(list.querySelector('#compare-button')).not.toBeNull();
+    expect(list.textContent).toContain('Tick two resorts to compare them.');
+  });
+
+  it('keeps a mobile-first single column and a desktop grid', () => {
+    const grid = document.getElementById('hero').parentElement.parentElement;
+    expect(grid.className).toContain('grid-cols-1');
+    expect(grid.className).toContain('lg:grid-cols-[26rem_1fr]');
+  });
+
+  it('controls on white surfaces inside the hero sit in an .on-light container', () => {
+    const hero = document.getElementById('hero');
+    for (const id of ['location-input', 'day-today', 'day-tomorrow', 'date-input', 'level-select', 'search-button']) {
+      const surface = document.getElementById(id).closest('.on-light');
+      expect(surface, id).not.toBeNull();
+      expect(hero.contains(surface), id).toBe(true);
+      expect(surface.className, id).toMatch(/(^|\s)bg-white(\s|$)/);
+    }
+    // The geolocate button sits directly on the dark hero and keeps the white outline.
+    expect(document.getElementById('geolocate-button').closest('.on-light')).toBeNull();
+  });
+
+  it('#current-location has its own backing that reaches 4.5:1 over the snowy foreground', () => {
+    expect(contrastOverSnow(document.getElementById('current-location').className)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('has no unpaired focus:outline-none', () => {
+    for (const el of document.querySelectorAll('[class*="focus:outline-none"]')) {
+      expect(el.className).toMatch(/focus-visible:ring/);
+    }
+  });
+
+  it('shows the OpenSkiMap / ODbL licence line once, in a footer outside the header', () => {
+    const footers = document.querySelectorAll('footer');
+    expect(footers).toHaveLength(1);
+    expect(footers[0].textContent).toContain('© OpenStreetMap contributors, ODbL, via OpenSkiMap');
+    expect(document.querySelector('header').contains(footers[0])).toBe(false);
+  });
+
+  it('no external resources', () => {
+    expect(html).not.toMatch(/https?:\/\//);
+    expect(css).not.toMatch(/https?:\/\//);
+    expect(html).not.toMatch(/<link[^>]+stylesheet/);
+  });
+});
+
+describe('controls', () => {
+  let handlers;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 31, 10, 0));
+    loadPage();
+    handlers = { onInput: vi.fn(), onCommit: vi.fn(), onGeolocate: vi.fn(), onDate: vi.fn(), onLevel: vi.fn(), onCompare: vi.fn() };
+    initSidebar(handlers);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('mounts the hero art and the brand mark', () => {
+    expect(document.querySelector('#hero-art svg')).not.toBeNull();
+    expect(document.querySelector('#brand-mark svg')).not.toBeNull();
+  });
+
+  it('clicking the day buttons calls onDate inside the date window', () => {
+    document.getElementById('day-tomorrow').click();
+    expect(handlers.onDate).toHaveBeenLastCalledWith('2027-01-01');
+    expect(handlers.onDate).toHaveBeenLastCalledWith(addDaysISO(todayISO(), 1));
+    document.getElementById('day-today').click();
+    expect(handlers.onDate).toHaveBeenLastCalledWith('2026-12-31');
+    renderSidebar(null, state(), {});
+    const input = document.getElementById('date-input');
+    expect(input.min <= '2027-01-01' && '2027-01-01' <= input.max).toBe(true);
+  });
+
+  it('aria-pressed follows state.date; an other date un-presses both', () => {
+    const today = document.getElementById('day-today');
+    const tomorrow = document.getElementById('day-tomorrow');
+    renderSidebar(null, state({ date: '2026-12-31' }), {});
+    expect([today.getAttribute('aria-pressed'), tomorrow.getAttribute('aria-pressed')]).toEqual(['true', 'false']);
+    renderSidebar(null, state({ date: '2027-01-01' }), {});
+    expect([today.getAttribute('aria-pressed'), tomorrow.getAttribute('aria-pressed')]).toEqual(['false', 'true']);
+    renderSidebar(null, state({ date: '2027-01-03' }), {});
+    expect([today.getAttribute('aria-pressed'), tomorrow.getAttribute('aria-pressed')]).toEqual(['false', 'false']);
+    expect(document.getElementById('date-input').value).toBe('2027-01-03');
+  });
+
+  it('hero title follows date', () => {
+    for (const date of ['2026-12-31', '2027-01-01', '2027-01-04']) {
+      renderSidebar(null, state({ date }), {});
+      expect(document.getElementById('hero-title').textContent).toBe(heroTitle(date, '2026-12-31'));
+    }
+    expect(document.getElementById('hero-title').textContent).toBe('Is Mon 4 Jan a ski day?');
+  });
+
+  it('keeps the existing sidebar behaviour', () => {
+    const onPreviewCommit = vi.fn();
+    renderSidebar(null, state({ compareIds: ['a', 'b'], location: { label: 'Innsbruck', lat: 47.2692, lon: 11.4041 }, locationPreview: { label: 'Munich', lat: 48, lon: 11 } }), { onPreviewCommit });
+    expect(document.getElementById('compare-button').textContent).toContain('Compare (2/2)');
+    expect(document.getElementById('compare-button').disabled).toBe(false);
+    expect(document.getElementById('current-location').textContent).toBe('Showing resorts near Innsbruck (47.2692, 11.4041)');
+    const preview = document.querySelector('#location-status button');
+    expect(preview.textContent).toBe('Munich');
+    expect(preview.classList.contains('on-light')).toBe(true);
+    expect(preview.querySelector('svg')).not.toBeNull();
+    expect(preview.title).toBe('Load resorts near this place');
+    preview.click();
+    expect(onPreviewCommit).toHaveBeenCalledWith({ label: 'Munich', lat: 48, lon: 11 });
+    const options = [...document.getElementById('level-select').options];
+    expect(options.map((o) => [o.value, o.textContent])).toEqual([
+      ['beginner', 'Beginner'],
+      ['intermediate', 'Intermediate'],
+      ['expert', 'Expert'],
+      ['powder', 'Powder Chaser'],
+    ]);
+  });
+});

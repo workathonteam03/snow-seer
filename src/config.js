@@ -1,0 +1,35 @@
+// Central configuration. Numbers that are planner decisions (see README) live here.
+
+/** Default location used when geolocation is denied, unavailable or too slow (D6). */
+export const DEFAULT_LOCATION = Object.freeze({ label: 'Innsbruck, Tyrol, Austria', lat: 47.2692, lon: 11.4041 });
+
+/** Nearest N named resorts kept after deduplication (D7). */
+export const RESORT_LIMIT = 12;
+
+/** Number of mock resorts shown as the fallback. */
+export const MOCK_RESORT_COUNT = 5;
+
+/** Overpass search radius in metres (spec). */
+export const SEARCH_RADIUS_M = 50000;
+
+/** Ski hours (local resort time, inclusive). */
+export const SKI_HOURS = Object.freeze({ from: 9, to: 16 });
+
+/** Forecast window: today … today + (FORECAST_DAYS - 1) (D5). */
+export const FORECAST_DAYS = 7;
+
+export const GEO_TIMEOUT_MS = 8000;
+export const DEBOUNCE_MS = 600;
+export const MIN_QUERY_LEN = 2;
+
+export const OPEN_METEO_FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
+export const OPEN_METEO_GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
+/** Overpass mirrors, tried in order when the bundled OpenSkiMap dataset has nothing nearby. */
+export const OVERPASS_URLS = Object.freeze([
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+]);
+/** Timeout per Overpass mirror. */
+export const OVERPASS_TIMEOUT_MS = 10000;
+export const SNOWSURE_URL = 'https://www.snowsure.ai/api/v1/ask';

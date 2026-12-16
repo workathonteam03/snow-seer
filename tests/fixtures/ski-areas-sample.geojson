@@ -1,0 +1,87 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "b-point",
+        "name": "Point Peak",
+        "status": "operating",
+        "activities": ["downhill"],
+        "places": [{ "iso3166_1Alpha2": "AT", "iso3166_2": "AT-7" }],
+        "statistics": {
+          "lifts": { "byType": { "chair_lift": { "count": 2 }, "cable_car": { "count": 1 } } },
+          "runs": {
+            "byActivity": {
+              "downhill": { "byDifficulty": { "easy": { "count": 4 }, "advanced": { "count": 1 } } }
+            }
+          }
+        }
+      },
+      "geometry": { "type": "Point", "coordinates": [11.123456789, 47.987654321] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "a-polygon", "name": "Polygon Pistes", "status": "operating", "activities": ["downhill"] },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[10, 46], [12, 46], [12, 48], [10, 48], [10, 46]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "c-multipolygon",
+        "name": "Multi Mountain",
+        "status": null,
+        "activities": ["downhill", "nordic"],
+        "places": [],
+        "statistics": {
+          "runs": {
+            "byActivity": {
+              "downhill": { "byDifficulty": { "intermediate": { "count": 3 } } },
+              "nordic": { "byDifficulty": { "other": { "count": 2 } } }
+            }
+          }
+        }
+      },
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [[[0, 0], [2, 0], [2, 2], [0, 0]]],
+          [[[4, 0], [6, 0], [6, 2], [4, 0]]]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "d-line", "name": "Line Lift", "status": "operating", "activities": [] },
+      "geometry": { "type": "LineString", "coordinates": [[8, 45], [9, 46]] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "e-nameless", "name": null, "status": "operating", "activities": ["downhill"] },
+      "geometry": { "type": "Point", "coordinates": [11, 47] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "f-abandoned", "name": "Ghost Hill", "status": "abandoned", "activities": ["downhill"] },
+      "geometry": { "type": "Point", "coordinates": [11, 47] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "g-disused", "name": "Rusty Lift", "status": "disused", "activities": ["downhill"] },
+      "geometry": { "type": "Point", "coordinates": [11, 47] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "h-nordic", "name": "Langlauf Loipe", "status": "operating", "activities": ["nordic"] },
+      "geometry": { "type": "Point", "coordinates": [11, 47] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "b-point", "name": "Point Peak Duplicate", "status": "operating", "activities": ["downhill"] },
+      "geometry": { "type": "Point", "coordinates": [1, 1] }
+    }
+  ]
+}

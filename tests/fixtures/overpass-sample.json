@@ -1,0 +1,16 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API (fixture)",
+  "elements": [
+    { "type": "node", "id": 1, "lat": 47.3075, "lon": 11.3797, "tags": { "sport": "skiing", "name": "Nordkette" } },
+    { "type": "way", "id": 2, "center": { "lat": 47.195, "lon": 11.3017 }, "nodes": [10, 11], "tags": { "sport": "skiing", "name": "Axamer Lizum" } },
+    { "type": "node", "id": 3, "lat": 47.25, "lon": 11.4, "tags": { "sport": "skiing" } },
+    { "type": "node", "id": 4, "lat": 47.26, "lon": 11.41, "tags": { "sport": "skiing", "name": "   " } },
+    { "type": "way", "id": 5, "nodes": [12, 13], "tags": { "sport": "skiing", "name": "Broken Way" } },
+    { "type": "node", "id": 1, "lat": 47.3075, "lon": 11.3797, "tags": { "sport": "skiing", "name": "Nordkette" } },
+    { "type": "way", "id": 6, "center": { "lat": 47.2089, "lon": 11.4608 }, "tags": { "sport": "skiing", "name": "Patscherkofel" } },
+    { "type": "node", "id": 7, "lat": 47.5, "lon": 11.9, "tags": { "sport": "skiing", "name": "patscherkofel " } },
+    { "type": "relation", "id": 8, "center": { "lat": 47.22, "lon": 11.42 }, "tags": { "sport": "skiing", "name": "Relation Resort" } },
+    { "type": "node", "id": 9, "lat": 47.235, "lon": 11.53, "tags": { "sport": "skiing", "name": " Glungezer " } }
+  ]
+}

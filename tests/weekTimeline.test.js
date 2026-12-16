@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { renderWeekTimeline } from '../src/ui/weekTimeline.js';
+import { renderResortCards } from '../src/ui/resortList.js';
+import { findGoldenDay } from '../src/lib/goldenDay.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const LOADING = { location: false, resorts: false, weather: false, snowsure: false, geocode: false };
+const DATES = ['2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21'];
+const STATUSES = ['GO', 'NO-GO', 'CAUTION', 'GO', 'UNKNOWN', 'CAUTION', 'GO'];
+const SCORES = [82, 40, 70, 95, null, 60, 77];
+const week = DATES.map((date, i) => ({ date, status: STATUSES[i], score: SCORES[i], snowfallCm: i === 3 ? 18 : 2, windKmh: 10, powderAlarm: i === 3 }));
+const row = (over = {}) => ({
+  resort: { id: 'r', name: 'Nordkette', distanceKm: 5 },
+  conditions: null,
+  decision: { status: 'GO', level: 'intermediate', reasons: [], alerts: [] },
+  score: 82,
+  powderAlarm: false,
+  week,
+  goldenDay: findGoldenDay(week),
+  ...over,
+});
+const state = (over = {}) => ({ rows: [row()], selectedResortId: 'r', date: '2026-12-15', loading: LOADING, compareIds: [], ...over });
+
+describe('renderWeekTimeline', () => {
+  let container;
+  let handlers;
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    container = document.createElement('section');
+    document.body.append(container);
+    handlers = { onDate: vi.fn() };
+  });
+
+  it('renders 7 day buttons with day labels, status words and scores', () => {
+    renderWeekTimeline(container, state(), handlers);
+    expect(container.hidden).toBe(false);
+    expect(container.querySelector('h2').textContent).toBe('7-day outlook – Nordkette');
+    const buttons = [...container.querySelectorAll('ol li > button[data-date]')];
+    expect(buttons).toHaveLength(7);
+    expect(buttons[0].textContent).toContain('Tue 15 Dec');
+    expect(buttons[0].textContent).toContain('GO');
+    expect(buttons[0].textContent).toContain('82/100');
+    expect(buttons[1].textContent).toContain('NO-GO');
+    expect(buttons[4].textContent).toContain('UNKNOWN');
+    expect(buttons[4].textContent).toContain('—');
+    for (const b of buttons) expect(b.querySelector('svg')).not.toBeNull();
+    expect(container.querySelector('ol').className).toContain('overflow-x-auto');
+  });
+
+  it('draws an SVG score trend with an accessible label, broken at missing scores', () => {
+    renderWeekTimeline(container, state(), handlers);
+    const svg = container.querySelector('svg[data-testid="score-trend"]');
+    expect(svg.namespaceURI).toBe(SVG_NS);
+    expect(svg.getAttribute('role')).toBe('img');
+    expect(svg.getAttribute('viewBox')).toBe('0 0 700 60');
+    expect(svg.getAttribute('aria-label')).toBe(
+      'Match Score trend: Tue 15 Dec 82, Wed 16 Dec 40, Thu 17 Dec 70, Fri 18 Dec 95, Sat 19 Dec no data, Sun 20 Dec 60, Mon 21 Dec 77',
+    );
+    const lines = [...svg.querySelectorAll('polyline')];
+    expect(lines).toHaveLength(2);
+    expect(lines[0].getAttribute('points')).toBe('50,14 150,35 250,20 350,7.5');
+    expect(lines[1].getAttribute('points')).toBe('550,25 650,16.5');
+  });
+
+  it('marks exactly one GOLDEN SKI DAY on row.goldenDay', () => {
+    renderWeekTimeline(container, state(), handlers);
+    const ribbons = container.querySelectorAll('[data-testid="golden-day"]');
+    expect(ribbons).toHaveLength(1);
+    expect(ribbons[0].textContent).toBe('GOLDEN SKI DAY \u{1F3C6}');
+    expect(ribbons[0].closest('button').dataset.date).toBe('2026-12-18');
+    expect(container.querySelectorAll('[data-testid="powder-alarm"]')).toHaveLength(1);
+  });
+
+  it('ribbon date equals the list label date', () => {
+    renderWeekTimeline(container, state(), handlers);
+    const list = document.createElement('ol');
+    renderResortCards(list, state(), { onSelect: vi.fn(), onToggleCompare: vi.fn() });
+    const ribbonButton = container.querySelector('[data-testid="golden-day"]').closest('button');
+    expect(ribbonButton.textContent).toContain('Fri 18 Dec');
+    expect(list.textContent).toContain('Golden ski day Fri 18 Dec');
+  });
+
+  it('says so when there is no golden day', () => {
+    renderWeekTimeline(container, state({ rows: [row({ goldenDay: null })] }), handlers);
+    expect(container.querySelector('[data-testid="golden-day"]')).toBeNull();
+    expect(container.textContent).toContain('No golden ski day this week');
+  });
+
+  it('clicking a day calls onDate with its date; aria-pressed marks state.date', () => {
+    renderWeekTimeline(container, state({ date: '2026-12-17' }), handlers);
+    const buttons = [...container.querySelectorAll('button[data-date]')];
+    expect(buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.date)).toEqual(['2026-12-17']);
+    buttons[5].click();
+    expect(handlers.onDate).toHaveBeenCalledWith('2026-12-20');
+  });
+
+  it('no selected row or an empty week → hidden', () => {
+    renderWeekTimeline(container, state(), handlers);
+    renderWeekTimeline(container, state({ selectedResortId: null }), handlers);
+    expect(container.hidden).toBe(true);
+    expect(container.textContent).toBe('');
+    renderWeekTimeline(container, state({ rows: [row({ week: [], goldenDay: null })] }), handlers);
+    expect(container.hidden).toBe(true);
+  });
+});

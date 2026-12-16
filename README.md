@@ -1,0 +1,272 @@
+# Snow Seer
+
+A single-page ski-resort dashboard. Pick a location and a date. Snow Seer finds ski resorts near you, fetches their
+forecast, and tells you per resort whether to **GO**, take **CAUTION** or stay home (**NO-GO**). It also shows severe
+weather alerts, road-safety warnings, an "Ask SnowSure" explanation, a skier-level selector with a per-level **Match
+Score**, a **❄️ POWDER ALARM** badge, a 7-day outlook with a **GOLDEN SKI DAY 🏆** and a two-resort comparison.
+
+**Layout.** A brand header (snowflake mark, "Snow Seer", "Less forecasting. More skiing." and a data-source pill at the
+top right), then a hero with an illustrated winter scene that holds every control. Next to it (or below it on a phone)
+come the road-safety banners for the selected resort, the weather alerts, the **decision card** for the selected resort
+(score ring, three stat tiles, a one-line summary and an expandable **Details** section), the **7-day outlook**, the
+**ranked resorts** and the SnowSure card. The ranked list shows as cards on small
+screens and as a table from the `lg` breakpoint (1024 px). Icons and illustrations are local inline SVG; there are no
+web fonts, no CDN and no photos (Inter is used only if it is installed locally, otherwise the system font).
+
+Built with vanilla JavaScript (ES modules), Vite, Tailwind CSS v4, `marked` + `DOMPurify` and Vitest.
+
+## Quick start
+
+```bash
+npm install
+npm run dev              # http://localhost:5173
+PORT=3000 npm run dev    # any port; when PORT is set, a busy port fails instead of moving
+npm test                 # unit tests (Vitest)
+npm run build            # production build in dist/
+npm run preview          # serve dist/
+npm run update-resorts   # refresh the OpenSkiMap resort dataset
+```
+
+## How it works
+
+1. **Location.** On start the browser asks for your position once (8 s timeout). If it is denied, unavailable or too
+   slow, Snow Seer uses **Innsbruck (47.2692, 11.4041)** and shows an info notice. Every selected location is logged to
+   the console: `[SnowSeer] Location selected: <label> lat <lat> lon <lon>`.
+2. **City search.** Typing (debounced 600 ms, at least 2 characters) only **previews** the match
+   (`Munich, Bavaria, Germany`) via the Open-Meteo geocoding API. Press **Enter**, click **Check conditions** or click the
+   preview to load that place. Typing alone never queries OpenStreetMap or the weather API. With an empty field,
+   **Check conditions** scrolls to the decision card of the loaded location.
+3. **Resorts.** Three sources, tried in order; the header pill names the one that answered:
+   - **OpenSkiMap dataset (primary).** `src/data/skiAreas.json` bundles about 5,100 named OpenSkiMap ski areas
+     (`{id, name, lat, lon, country?, lifts?, runs?}`: the centroid of each area's geometry, coordinates rounded to 5
+     decimals; abandoned/disused and nordic-only areas are dropped). It is loaded lazily as a separate chunk, not in
+     the main bundle. Areas within 50 km (`SEARCH_RADIUS_M`) are sorted by distance, deduplicated by name, and the
+     **nearest 12** are kept. Pill: **OpenSkiMap**.
+   - **Overpass (fallback only)**, when the dataset has nothing within 50 km: OpenStreetMap `node` and `way` features
+     with `sport=skiing` within 50 km (`out center`), tried on overpass-api.de, overpass.kumi.systems and
+     overpass.private.coffee in that order (about 10 s timeout each; the first valid JSON wins). Nameless entries are
+     skipped, duplicates are merged by id and by name (the nearest wins), and the nearest 12 are kept. Note: some
+     Overpass rows may be individual pistes or lifts rather than whole resorts. Pill: **Live OSM**.
+   - **Sample resorts**, when both give nothing: 5 sample resorts around Innsbruck and a warning banner. Pill:
+     **Demo data**. There is no warning when the dataset answered.
+
+   To refresh the dataset run `npm run update-resorts`: it re-downloads the OpenSkiMap ski areas and rewrites
+   `src/data/skiAreas.json` (commit the result). Behind a proxy Node's `fetch` needs
+   `NODE_USE_ENV_PROXY=1 npm run update-resorts`; offline, convert a downloaded file with
+   `node scripts/update-resorts.mjs --input <file.geojson>`.
+4. **Weather.** One batched Open-Meteo request for all resorts (`forecast_days=7`, `timezone=auto`; hourly temperature,
+   snowfall, precipitation, rain, wind, visibility, snow depth and `weather_code`). Changing the date
+   (today … today + 6) or the skier level re-uses the cached forecast and makes no new request.
+5. **Date.** The **Today / Tomorrow** toggle sets the date in one click; the **Other date** field picks any day in the
+   7-day window (then neither toggle button is pressed). The hero headline follows the date ("Is tomorrow a ski day?").
+6. **Ranking and selection.** Resorts are ranked (see [Ranking](#ranking)) and the **#1 resort is selected
+   automatically** after each location load, so the decision card and SnowSure answer appear without a click. Pick any
+   other resort by its name. Distances are **straight-line** (great-circle) distances from your location, not road
+   distances; the UI labels them "12.3 km, straight line". **Compare resorts →** on the decision card scrolls to the ranked list; tick two resorts and
+   press **Compare (2/2)** to open the side-by-side comparison.
+
+### Fallbacks and errors
+
+| Situation | Behaviour |
+|---|---|
+| OpenSkiMap dataset has no ski area within 50 km | Overpass mirrors are queried in order; the header pill reads **Live OSM** |
+| Dataset empty and every Overpass mirror fails (timeout, HTTP error, bad JSON) or finds no named resort | 5 sample resorts around Innsbruck + a warning banner; the header pill reads **Demo data** |
+| Weather request fails (timeout 15 s, HTTP error) | Values show "—", the status is UNKNOWN (grey), the score ring shows "–" / **No data**; an error banner with **Retry** |
+| City not found / geocoding unreachable | Inline message under the location input |
+| No SnowSure key, or SnowSure fails | The local explanation engine answers; the card names the source and the reason |
+
+The sample resorts are Nordkette, Axamer Lizum, Stubaier Gletscher, Patscherkofel and Seefeld (Rosshütte).
+
+## Daily values
+
+For the selected date, in the resort's local time zone:
+
+- **Snow forecast** = sum of all 24 hourly snowfall values (cm).
+- Over the ski hours **09:00–16:00** (8 hourly samples): **temperature** = mean, **wind** = max, **visibility** = min,
+  **rain** = max (mm/h), **precipitation** = sum, **snow depth** = last known value (m → cm).
+- Missing samples are ignored; a value with no samples is "unknown".
+- Snowfall, precipitation, temperature and snow depth are rounded to 0.1 before the decision, so floating-point sums
+  cannot flip the "> 2 cm" or "> 15 cm" boundaries. The powder alarm, the snow-chains rule and the 7-day outlook all use
+  this same rounded whole-day snowfall.
+
+## Decision thresholds
+
+Units: °C, cm of fresh snow per 24 h, km/h of wind, metres of visibility, mm/h of rain.
+**Intermediate is the default and equals the specification.**
+
+| Threshold | Beginner | Intermediate (spec) | Expert | Powder Chaser |
+|---|---|---|---|---|
+| Ideal temperature (score; inclusive) | −8 … +2 | −10 … +2 | −12 … −3 | −12 … −3 |
+| Fresh snow reason (SNOW_FRESH strictly above) | 2 | 2 | 2 | 2 |
+| CAUTION wind from (cap) | 20 | 30 | 40 | 40 |
+| NO-GO wind (strictly above, veto) | 35 | 50 | 65 | **55** |
+| NO-GO cold (strictly below, veto) | −15 | −20 | −28 | −28 |
+| Heavy rain NO-GO (from, mm/h, veto) | 4.0 | 4.0 | 4.0 | 4.0 |
+| Light rain CAUTION (from, mm/h, cap) | 0.1 | 0.1 | 0.1 | 0.1 |
+| Low visibility CAUTION (below, m, cap) | 1000 | 1000 | 1000 | 1000 |
+
+Expert is the former "Advanced" level. Powder Chaser has Expert's safety limits except a lower storm-wind limit
+(55 km/h), so a 60 km/h day with 30 cm of fresh snow is still NO-GO for a Powder Chaser.
+
+"Light rain" is `0.1 ≤ rain < 4.0` mm/h (0.1 mm/h is Open-Meteo's resolution), "heavy rain" is `≥ 4.0` mm/h, and "low
+visibility" is below 1000 m (the WMO definition of fog).
+
+**Rule order (hybrid status):**
+
+1. No forecast for the date → **UNKNOWN** (grey), no score.
+2. Any NO-GO safety trigger (wind, cold, heavy rain) → **NO-GO** (red). A veto always wins: no score, bonus or level
+   lifts it.
+3. Otherwise, if temperature, fresh snow or wind is unknown → **CAUTION** (amber) with "incomplete data".
+4. Otherwise the **Match Score** decides: **GO** from 75, **CAUTION** 45–74, **NO-GO** below 45 ("not worth the trip";
+   this NO-GO raises no safety alert).
+5. Any CAUTION trigger (wind between the CAUTION and NO-GO limits, light rain, low visibility) caps a GO at
+   **CAUTION**. A cap never lifts a NO-GO-by-score.
+
+The status is always shown as a word next to its colour (pill, ring, summary). The SnowSure mock explanation still
+starts its heading with a coloured-circle emoji; that is markdown content, not a UI icon.
+
+### Match Score
+
+`evaluateConditions(conditions, level)` (in `src/lib/decision.js`) returns the status, the displayed `score` and the
+`rawScore`; `scoreConditions(conditions, level)` returns the displayed score. The raw score comes from
+`matchScore(conditions, profile)` in `src/lib/matchScore.js`:
+
+```
+base    = 100 × Σ(weight × factor) / Σ(weights of the known factors)   (unknown factors dropped; none known → 0)
+bonus   = powder bonus if fresh snow > 15 cm, else 0
+penalty = min(max, perKmh × (wind − from))  +  min(max, perDeg × (below − temperature))   (levels that have them)
+raw     = clamp(round(base + bonus − penalty), 0, 100)
+```
+
+Each factor is clamped to [0, 1]: snow = `snowfall / full snow`, wind = `1 − wind / NO-GO wind limit`, temperature =
+1 inside the ideal range, else `1 − (°C outside the range) / 8`, visibility = `visibility / 5000 m`, rain =
+`1 − rain / 4.0 mm/h`.
+
+| Level | Snow | Wind | Temp | Visibility | Rain | Full snow (cm) | Powder bonus | Wind penalty | Cold penalty |
+|---|---|---|---|---|---|---|---|---|---|
+| Beginner | 0.25 | 0.35 | 0.25 | 0.10 | 0.05 | 5 | 0 | 1.5 per km/h above 25, max 30 | 3 per °C below −8, max 30 |
+| Intermediate | 0.35 | 0.25 | 0.20 | 0.10 | 0.10 | 10 | 0 | 1 per km/h above 30, max 20 | 2 per °C below −10, max 20 |
+| Expert | 0.45 | 0.20 | 0.20 | 0.10 | 0.05 | 20 | 15 | — | — |
+| Powder Chaser | 0.60 | 0.15 | 0.15 | 0.05 | 0.05 | 25 | 25 | — | — |
+
+So deep snow raises the score most for a Powder Chaser and least for a Beginner, while wind and cold lower a Beginner's
+score fastest.
+
+The displayed score is capped to its status so the ring never contradicts the badge:
+
+| Status | Displayed score |
+|---|---|
+| GO | raw (75–100) |
+| CAUTION | at most 74 |
+| NO-GO | at most 44 |
+| UNKNOWN | no score (`null`); the ring shows "–" and "No data" |
+
+There is no lower clamp: a capped CAUTION day can show a low number; its colour and word come from the status.
+
+### Ranking
+
+The cards and the table share one order: status **GO → CAUTION → NO-GO → UNKNOWN**, then the higher score, then the
+nearer resort, then the name. The rank number (#) is the same in both views.
+
+### Severe weather alerts
+
+| Alert | Level | When |
+|---|---|---|
+| Storm-force wind | danger | wind above the level's NO-GO limit |
+| Extreme cold | danger | temperature below the level's NO-GO limit |
+| Heavy rain – wet-snow avalanche risk | danger | rain ≥ 4.0 mm/h |
+| Blizzard risk | danger | fresh snow ≥ 5 cm **and** wind ≥ the level's CAUTION limit |
+| Heavy fresh snow – avalanche risk | warning | fresh snow ≥ 30 cm |
+
+Alerts follow the selected skier level, so every NO-GO caused by a safety veto shows at least one danger alert. A NO-GO
+only because the Match Score is below 45 ("not worth the trip") is not a safety alert.
+
+### Powder alarm
+
+A **❄️ POWDER ALARM** badge appears in the ranked cards, the table, the decision card and the 7-day outlook when the
+day's fresh snow is **more than 15 cm** (the rounded whole-day sum, so 15.0 cm does not trigger). The badge glows and
+pulses gently; with `prefers-reduced-motion: reduce` the pulse stops and the static glow stays. The snowflake is
+decorative; the words "POWDER ALARM" carry the meaning.
+
+### Road safety
+
+For the **selected resort on the selected date**, urgent banners appear above the weather alerts
+(`src/lib/roadSafety.js`). All 24 hours of the calendar day count, because people drive up early:
+
+| Banner | Level | When |
+|---|---|---|
+| HIGH RISK OF BLACK ICE | danger | any hour with freezing drizzle or freezing rain (WMO `weather_code` 56, 57, 66, 67), or rain > 0 at −2 … +1 °C in the same hour |
+| SNOW CHAINS RECOMMENDED | warning | 20 cm or more of fresh snow over the day |
+
+Both warnings are for the **resort area** and say so: check road reports for your route; local authorities decide
+whether chains are required.
+
+### Golden ski day
+
+The **7-day outlook** under the decision card shows a Match Score trend line and one button per day (date, status
+word, score, powder alarm). Clicking a day selects that date and re-ranks every resort. The **GOLDEN SKI DAY 🏆** is the
+GO or CAUTION day with the **highest displayed Match Score**, then the **most fresh snow** (rounded to 0.1 cm), then the
+**least wind**, then the **earliest** date. NO-GO and UNKNOWN days are never golden; when no day qualifies the outlook
+says "No golden ski day this week". The ranked cards, the table, the decision card and the comparison show the same
+golden day.
+
+## Ask SnowSure
+
+The top-ranked resort is selected automatically after each location load; click another resort name to ask about it.
+The answer appears in the card below the ranked list. (With an API key this means one SnowSure request per location
+load.) The card always shows which engine answered:
+**SnowSure AI** or **Local mock engine**, with a note explaining why.
+
+To use the real API, create `.env.local` in the project root:
+
+```bash
+VITE_SNOWSURE_API_KEY=your-demo-key
+```
+
+> **Warning:** every `VITE_*` value is **embedded in the public JavaScript bundle**. Anyone who loads the app can read
+> it. Only use a free-tier or demo key. Without a key, Snow Seer makes no SnowSure request at all and answers locally.
+
+With a key, the app sends `POST https://www.snowsure.ai/api/v1/ask` with `Authorization: Bearer <key>` and a JSON body
+containing the question, the resort, the weather values, the snow depth, the recommendation (status, level, level label,
+Match Score and reasons), the powder alarm and the road-safety flags (black ice, snow chains). Any failure (no CORS,
+HTTP error, timeout of 10 s, unknown response shape) falls back to the local engine. Answers are rendered as markdown
+and sanitized with DOMPurify.
+
+## Project layout
+
+```
+index.html            layout shell
+src/main.js           orchestration (state, events, loading)
+src/config.js         constants (default location, limits, URLs)
+src/style.css         Tailwind v4 @theme (navy / ice palette, font), focus ring, reduced motion, markdown styles
+src/data/skiAreas.json  bundled OpenSkiMap ski areas (generated by npm run update-resorts)
+src/lib/              pure logic: dates, geo, weather, decision (hybrid status), matchScore, roadSafety, goldenDay,
+                      ranking, summary, osm, explain, compare, debounce, latest
+  skiAreas.js         OpenSkiMap transform and the 50 km radius filter (nearest 12)
+src/api/              network: http (timeouts, error kinds), geocoding, overpass, openMeteo, snowsure
+src/services/         loadResorts (with fallback), loadDashboard, buildRows
+src/ui/               DOM rendering per region:
+  sidebar.js          hero controls (location, Today / Tomorrow, date, level, Compare button)
+  decisionCard.js     decision card with score ring, tiles, summary and Details
+  resortList.js       ranked resort cards (below lg)
+  table.js            ranked resort table (from lg)
+  compareModal.js     comparison dialog
+  weekTimeline.js     7-day outlook: score trend, day strip, GOLDEN SKI DAY ribbon
+  alerts.js           weather alert panel and road-safety banners
+  notices.js, snowsureCard.js, sourceLabel.js
+  badges.js           status pill, score ring and POWDER ALARM badge
+  icons.js            local inline-SVG icon set
+  illustrations.js    SVG mountain scenes and the snowflake mark
+  palette.js          palette hex values (mirrors @theme) and a WCAG contrast helper
+scripts/update-resorts.mjs  downloads OpenSkiMap ski areas and writes src/data/skiAreas.json
+tests/                Vitest unit tests (+ fixtures)
+```
+
+## Data sources
+
+- [OpenSkiMap](https://openskimap.org) ski areas: the primary resort source, bundled as `src/data/skiAreas.json`.
+  © OpenStreetMap contributors, ODbL, via OpenSkiMap (this line is also shown in the page footer).
+- [OpenStreetMap](https://www.openstreetmap.org/copyright) via the [Overpass API](https://overpass-api.de/): fallback
+  only, when the dataset has no ski area within 50 km
+- [Open-Meteo](https://open-meteo.com/) forecast and geocoding APIs (no key needed)
+- SnowSure AI (optional)

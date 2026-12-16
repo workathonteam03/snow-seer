@@ -1,0 +1,294 @@
+// @vitest-environment jsdom
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { statusBadge, scoreRing } from '../src/ui/badges.js';
+import { sourceLabel, renderSourcePill } from '../src/ui/sourceLabel.js';
+import { renderDecisionCard } from '../src/ui/decisionCard.js';
+import { renderSnowsureCard } from '../src/ui/snowsureCard.js';
+import { evaluateConditions, scoreConditions } from '../src/lib/decision.js';
+import { hasPowderAlarm } from '../src/lib/matchScore.js';
+import { powderBadge } from '../src/ui/badges.js';
+import { contrastOverSnow } from './helpers/contrast.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const day = (over = {}) => ({
+  date: '2026-12-15',
+  temperatureC: -5,
+  snowfallCm: 5,
+  windKmh: 10,
+  visibilityM: 10000,
+  rainMmH: 0,
+  precipitationMm: 0,
+  snowDepthCm: 80,
+  ...over,
+});
+const makeRow = (id, name, conditions, extra = {}) => ({
+  resort: { id, name, distanceKm: 12.34, lat: 47, lon: 11 },
+  conditions,
+  decision: evaluateConditions(conditions, 'intermediate'),
+  score: scoreConditions(conditions, 'intermediate'),
+  powderAlarm: hasPowderAlarm(conditions),
+  week: [],
+  goldenDay: { date: '2026-12-17', status: 'GO', score: 88, snowfallCm: 8, windKmh: 12, powderAlarm: false },
+  ...extra,
+});
+const state = (over = {}) => ({
+  rows: [],
+  selectedResortId: null,
+  date: '2026-12-15',
+  level: 'intermediate',
+  location: { label: 'Innsbruck', lat: 47.27, lon: 11.4 },
+  loading: { location: false, resorts: false, weather: false, snowsure: false, geocode: false },
+  snowsure: null,
+  ...over,
+});
+
+describe('statusBadge', () => {
+  it.each([
+    ['GO', 'GO'],
+    ['CAUTION', 'CAUTION'],
+    ['NO-GO', 'NO-GO'],
+    ['UNKNOWN', 'UNKNOWN'],
+  ])('%s pill shows the status text and an SVG icon', (status, text) => {
+    const pill = statusBadge(status);
+    expect(pill.textContent.trim()).toBe(text);
+    const svg = pill.querySelector('svg');
+    expect(svg.namespaceURI).toBe(SVG_NS);
+    expect(svg.getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+describe('powderBadge', () => {
+  it('shows an aria-hidden snowflake and the words, with a label and high contrast', () => {
+    for (const size of ['sm', 'md']) {
+      const b = powderBadge({ size });
+      expect(b.dataset.testid).toBe('powder-alarm');
+      expect(b.classList.contains('powder-alarm')).toBe(true);
+      expect(b.textContent).toContain('POWDER ALARM');
+      expect(b.querySelector('[aria-hidden="true"]').textContent).toBe('\u2744\uFE0F');
+      expect(b.getAttribute('aria-label')).toBe('Powder alarm: more than 15 cm of fresh snow');
+      expect(b.getAttribute('title')).toBe('Powder alarm: more than 15 cm of fresh snow');
+      expect(contrastOverSnow(b.className)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe('scoreRing', () => {
+  it('GO lg ring: aria-label and the status word inside', () => {
+    const ring = scoreRing(89, 'GO', { size: 'lg' });
+    expect(ring.getAttribute('role')).toBe('img');
+    expect(ring.getAttribute('aria-label')).toBe('GO, score 89 out of 100');
+    expect(ring.textContent).toContain('GO');
+    const circles = ring.querySelectorAll('circle');
+    expect(circles).toHaveLength(2);
+    const arc = circles[1];
+    const len = Number(arc.getAttribute('stroke-dasharray'));
+    expect(Number(arc.getAttribute('stroke-dashoffset'))).toBeCloseTo(len * 0.11, 1);
+  });
+
+  it('sm ring shows the score number', () => {
+    const ring = scoreRing(42, 'CAUTION', { size: 'sm' });
+    expect(ring.textContent).toBe('42');
+    expect(ring.getAttribute('aria-label')).toBe('CAUTION, score 42 out of 100');
+  });
+
+  it('UNKNOWN ring: "No data" label and "–"', () => {
+    const sm = scoreRing(null, 'UNKNOWN', { size: 'sm' });
+    expect(sm.getAttribute('aria-label')).toBe('No data');
+    expect(sm.textContent).toBe('–');
+    const lg = scoreRing(null, 'UNKNOWN');
+    expect(lg.getAttribute('aria-label')).toBe('No data');
+    expect(lg.textContent).toContain('–');
+    const arc = lg.querySelectorAll('circle')[1];
+    expect(Number(arc.getAttribute('stroke-dashoffset'))).toBeCloseTo(Number(arc.getAttribute('stroke-dasharray')), 5);
+  });
+});
+
+describe('sourceLabel / renderSourcePill', () => {
+  it('openskimap, overpass, sample and unknown sources', () => {
+    expect(sourceLabel('openskimap', 12)).toEqual({
+      text: 'OpenSkiMap · 12 resorts',
+      title: 'Resorts from OpenSkiMap (data: OpenStreetMap contributors, ODbL)',
+    });
+    expect(sourceLabel('overpass', 7)).toEqual({
+      text: 'Live OSM · 7 resorts',
+      title: 'Resorts from OpenStreetMap via the Overpass API',
+    });
+    expect(sourceLabel('sample', 5)).toEqual({
+      text: 'Demo data · 5 resorts',
+      title: 'Sample resorts – resort data unavailable for this location',
+    });
+    expect(sourceLabel(null, 0)).toBeNull();
+    expect(sourceLabel('osm', 3)).toBeNull();
+    expect(sourceLabel('mock', 3)).toBeNull();
+    expect(sourceLabel('other', 3)).toBeNull();
+  });
+
+  it('renderSourcePill sets text, title, tone and hidden', () => {
+    const el = document.createElement('span');
+    renderSourcePill(el, 'sample', 5);
+    expect(el.hidden).toBe(false);
+    expect(el.textContent).toBe('Demo data · 5 resorts');
+    expect(el.title).toBe('Sample resorts – resort data unavailable for this location');
+    expect(el.className).toContain('bg-amber-50');
+    expect(el.className).not.toContain('bg-ice-100');
+    renderSourcePill(el, 'openskimap', 12);
+    expect(el.hidden).toBe(false);
+    expect(el.textContent).toBe('OpenSkiMap · 12 resorts');
+    expect(el.title).toBe('Resorts from OpenSkiMap (data: OpenStreetMap contributors, ODbL)');
+    expect(el.className).toContain('bg-ice-100');
+    expect(el.className).not.toContain('bg-amber-50');
+    renderSourcePill(el, 'overpass', 7);
+    expect(el.textContent).toBe('Live OSM · 7 resorts');
+    expect(el.title).toBe('Resorts from OpenStreetMap via the Overpass API');
+    expect(el.className).toContain('bg-ice-100');
+    expect(el.className).not.toContain('bg-amber-50');
+    renderSourcePill(el, null, 0);
+    expect(el.hidden).toBe(true);
+    expect(el.textContent).toBe('');
+  });
+});
+
+describe('renderDecisionCard', () => {
+  let container;
+  let handlers;
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    container = document.createElement('section');
+    document.body.append(container);
+    handlers = { onShowList: vi.fn() };
+  });
+
+  it('empty state', () => {
+    renderDecisionCard(container, state(), handlers);
+    expect(container.querySelector('h2').textContent).toBe('Your ski day');
+    expect(container.textContent).toContain('Select a resort in the list to see why it gets its badge.');
+  });
+
+  it('banner title and location line sit on their own backing that reaches 4.5:1 over snow', () => {
+    renderDecisionCard(container, state({ rows: [makeRow('a', 'Nordkette', day())], selectedResortId: 'a' }), handlers);
+    const title = container.querySelector('#decision-title');
+    const backing = title.parentElement;
+    const line = title.nextElementSibling;
+    expect(line.parentElement).toBe(backing);
+    expect(contrastOverSnow(`${backing.className} ${title.className}`)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastOverSnow(`${backing.className} ${line.className}`)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('shows ring, score, three tiles, summary, hint and compare button', () => {
+    const row = makeRow('a', 'Nordkette', day());
+    renderDecisionCard(container, state({ rows: [row], selectedResortId: 'a' }), handlers);
+
+    const title = container.querySelector('h2#decision-title');
+    expect(title.textContent).toBe('Nordkette');
+    expect(title.getAttribute('tabindex')).toBe('-1');
+    expect(container.textContent).toContain('12.3 km, straight line from Innsbruck · Tue 15 Dec');
+    expect(container.querySelector('svg[preserveAspectRatio]')).not.toBeNull();
+
+    const ring = container.querySelector('[role="img"]');
+    expect(ring.getAttribute('aria-label')).toBe(`GO, score ${row.score} out of 100`);
+    expect(ring.textContent).toContain('GO');
+    expect(container.querySelector('[data-testid="score-line"]').textContent).toBe(`${row.score} / 100`);
+
+    const tiles = container.querySelector('[data-testid="stat-tiles"]');
+    expect(tiles.children).toHaveLength(3);
+    expect(tiles.textContent).toContain('Temperature');
+    expect(tiles.textContent).toContain('-5.0 °C');
+    expect(tiles.textContent).toContain('Wind');
+    expect(tiles.textContent).toContain('10 km/h');
+    expect(tiles.textContent).toContain('Fresh snow');
+    expect(tiles.textContent).toContain('5.0 cm');
+    expect(tiles.querySelectorAll('svg')).toHaveLength(3);
+
+    expect(container.querySelector('[data-testid="decision-summary"]').textContent).toBe('Fresh snow, light winds and comfortable temperatures.');
+    expect(container.textContent).toContain('Check official lift status before leaving.');
+
+    const btn = [...container.querySelectorAll('button')].find((b) => b.textContent.includes('Compare resorts'));
+    expect(btn.type).toBe('button');
+    btn.click();
+    expect(handlers.onShowList).toHaveBeenCalledTimes(1);
+  });
+
+  it('details contain all six values, reasons and the golden ski day', () => {
+    const row = makeRow('a', 'Nordkette', day());
+    renderDecisionCard(container, state({ rows: [row], selectedResortId: 'a' }), handlers);
+    const details = container.querySelector('details#decision-details');
+    expect(details.open).toBe(false);
+    expect(details.querySelector('summary').textContent).toContain('Details');
+    const terms = [...details.querySelectorAll('dt')].map((d) => d.textContent);
+    expect(terms).toEqual(['Temperature', 'Fresh snow', 'Snow depth', 'Wind (max)', 'Visibility (min)', 'Rain (max)']);
+    expect(details.querySelectorAll('li')).toHaveLength(row.decision.reasons.length);
+    for (const r of row.decision.reasons) expect(details.textContent).toContain(r.message);
+    expect(details.querySelectorAll('li svg').length).toBe(row.decision.reasons.length);
+    expect(details.textContent).toContain('Golden ski day: Thu 17 Dec (Match Score 88, 8.0 cm snow)');
+    expect(details.textContent).toContain('12.3 km, straight line');
+    expect(details.textContent).toContain('level Intermediate');
+  });
+
+  it('details stay open on re-render of the same resort and close on a new resort', () => {
+    const rows = [makeRow('a', 'A', day()), makeRow('b', 'B', day({ windKmh: 33 }))];
+    renderDecisionCard(container, state({ rows, selectedResortId: 'a' }), handlers);
+    container.querySelector('#decision-details').open = true;
+    renderDecisionCard(container, state({ rows, selectedResortId: 'a' }), handlers);
+    expect(container.querySelector('#decision-details').open).toBe(true);
+    renderDecisionCard(container, state({ rows, selectedResortId: 'b' }), handlers);
+    expect(container.querySelector('#decision-details').open).toBe(false);
+    expect(container.dataset.resortId).toBe('b');
+  });
+
+  it('UNKNOWN card shows "–" and "No data"', () => {
+    const row = makeRow('u', 'Unknown Peak', null, { goldenDay: null });
+    renderDecisionCard(container, state({ rows: [row], selectedResortId: 'u' }), handlers);
+    expect(container.querySelector('[role="img"]').getAttribute('aria-label')).toBe('No data');
+    expect(container.querySelector('[data-testid="score-line"]').textContent).toBe('– · No data');
+    expect(container.querySelector('[data-testid="stat-tiles"]').textContent).toContain('—');
+    expect(container.querySelector('[data-testid="decision-summary"]').textContent).toBe('No forecast data for this date.');
+    expect(container.textContent).toContain('Golden ski day: none this week.');
+  });
+
+  it('shows the powder alarm next to the title at 15.1 cm, not at 15 cm', () => {
+    renderDecisionCard(container, state({ rows: [makeRow('p', 'Powder Bowl', day({ snowfallCm: 15.1 }))], selectedResortId: 'p' }), handlers);
+    const badge = container.querySelector('[data-testid="powder-alarm"]');
+    expect(badge.textContent).toContain('POWDER ALARM');
+    expect(badge.previousElementSibling.id).toBe('decision-title');
+    renderDecisionCard(container, state({ rows: [makeRow('q', 'Fifteen', day({ snowfallCm: 15 }))], selectedResortId: 'q' }), handlers);
+    expect(container.querySelector('[data-testid="powder-alarm"]')).toBeNull();
+  });
+
+  it('level label comes from the new profiles', () => {
+    const conditions = day();
+    const row = makeRow('e', 'E', conditions, { decision: evaluateConditions(conditions, 'powder'), score: scoreConditions(conditions, 'powder') });
+    renderDecisionCard(container, state({ rows: [row], selectedResortId: 'e' }), handlers);
+    expect(container.textContent).toContain('level Powder Chaser');
+  });
+
+  it('name with markup renders as text', () => {
+    const row = makeRow('x', '<img src=x onerror=alert(1)>', day());
+    renderDecisionCard(container, state({ rows: [row], selectedResortId: 'x', location: { label: '<b>bold</b>' } }), handlers);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('b')).toBeNull();
+    expect(container.querySelector('#decision-title').textContent).toBe('<img src=x onerror=alert(1)>');
+  });
+});
+
+describe('renderSnowsureCard', () => {
+  it('snowsure card shows AI explanation header and engine pill', () => {
+    const container = document.createElement('section');
+    renderSnowsureCard(container, state({ snowsure: { source: 'mock', note: 'No API key configured.', markdown: '**Why:** fresh' } }));
+    expect(container.textContent).toContain('AI explanation');
+    expect(container.querySelector('h2').textContent).toBe('Ask SnowSure');
+    expect(container.querySelector('h2 svg')).not.toBeNull();
+    expect(container.textContent).toContain('Local mock engine');
+    expect(container.textContent).toContain('No API key configured.');
+    expect(container.querySelector('.prose-lite strong').textContent).toBe('Why:');
+  });
+
+  it('keeps the loading and empty texts', () => {
+    const container = document.createElement('section');
+    renderSnowsureCard(container, state({ loading: { snowsure: true } }));
+    expect(container.textContent).toContain('Asking SnowSure…');
+    renderSnowsureCard(container, state());
+    expect(container.textContent).toContain('Select a resort to get an explanation of the snow conditions.');
+    renderSnowsureCard(container, state({ snowsure: { source: 'snowsure', note: 'n', markdown: 'x' } }));
+    expect(container.textContent).toContain('SnowSure AI');
+  });
+});

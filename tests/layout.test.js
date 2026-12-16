@@ -304,6 +304,14 @@ describe('controls', () => {
     ]);
   });
 
+  it('the geocode error wraps a long unbroken query instead of overflowing', () => {
+    const geocodeError = `No place found for "${'x'.repeat(45)}".`;
+    renderSidebar(null, state({ geocodeError }), {});
+    const message = document.querySelector('#location-status [role="status"]');
+    expect(message.textContent).toBe(geocodeError);
+    expect([...message.classList]).toEqual(expect.arrayContaining(['wrap-anywhere', 'max-w-full']));
+  });
+
   it('with no location and not locating, #current-location is empty (no endless "Locating…")', () => {
     renderSidebar(null, state(), {});
     expect(document.getElementById('current-location').textContent).toBe('');

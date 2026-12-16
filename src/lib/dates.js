@@ -33,6 +33,11 @@ export function formatDayLabel(iso) {
   return `${get('weekday')} ${get('day')} ${get('month')}`;
 }
 
+/** `date` moved forward to `today` when it is missing or already past. */
+export function rollToToday(date, today) {
+  return date == null || date < today ? today : date;
+}
+
 /** Which day button matches `date`: 'today', 'tomorrow' or 'other'. */
 export function dayChoice(date, today) {
   if (date === today) return 'today';

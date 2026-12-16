@@ -1,7 +1,7 @@
 import './style.css';
 import { COMPANY, ATTRIBUTION_URLS } from './config.js';
 import { createStore } from './state.js';
-import { todayISO } from './lib/dates.js';
+import { todayISO, rollToToday } from './lib/dates.js';
 import { DEFAULT_LEVEL, SKIER_LEVELS, collectAlerts } from './lib/decision.js';
 import { createLatestGuard, createCommitTracker } from './lib/latest.js';
 import { toggleCompareSelection, pruneSelection } from './lib/compare.js';
@@ -16,12 +16,15 @@ import {
   routeSelection,
   movesFocus,
   retryOnCommit,
+  isForecastStale,
+  needsRefresh,
   pageLinkSearch,
   STEP_FOCUS,
   documentTitle,
   stepStatusText,
 } from './lib/flow.js';
 import { createHashNavigator } from './lib/hashNav.js';
+import { watchTabReturn } from './lib/tabReturn.js';
 import { createProfileLoader } from './services/profiles.js';
 import { loadDashboard, buildRows } from './services/dashboard.js';
 import { createLocationFlow } from './services/locationFlow.js';
@@ -109,6 +112,11 @@ const profiles = createProfileLoader();
 let loadedKey = null;
 let pendingKey = null;
 let lastLoadFailed = false;
+// When the finished load of `loadedKey` was started (epoch ms): the data is as old as the request.
+let loadedAt = null;
+
+/** The load bookkeeping `needsRefresh` reads. */
+const freshness = () => ({ loadedKey, pendingKey, loadedAt, now: Date.now() });
 
 // ---------------------------------------------------------------------------
 // Location loading
@@ -118,7 +126,9 @@ async function selectLocation(loc, { force = false } = {}) {
   // No default location: without one nothing is selected and nothing is requested.
   if (!loc) return;
   const key = coordKey(loc);
-  if (!force && (key === pendingKey || (key === loadedKey && !lastLoadFailed && pendingKey === null))) return;
+  const loaded = key === loadedKey && !lastLoadFailed && pendingKey === null && !isForecastStale(loadedAt, Date.now());
+  if (!force && (key === pendingKey || loaded)) return;
+  const startedAt = Date.now();
 
   console.log('[SnowSeer] Location selected:', loc.label, 'lat', loc.lat, 'lon', loc.lon);
   const ticket = loadGuard.next();
@@ -154,6 +164,7 @@ async function selectLocation(loc, { force = false } = {}) {
       loading: { ...state.loading, resorts: false, weather: false },
     });
     loadedKey = key;
+    loadedAt = startedAt;
     lastLoadFailed = Boolean(result.weatherError) || result.source === null;
     checkMissingResort();
   } catch (err) {
@@ -164,6 +175,7 @@ async function selectLocation(loc, { force = false } = {}) {
       loading: { ...state.loading, resorts: false, weather: false },
     });
     loadedKey = key;
+    loadedAt = startedAt;
     lastLoadFailed = true;
   } finally {
     if (ticket.isCurrent()) pendingKey = null;
@@ -241,6 +253,27 @@ function rebuildRows(patch) {
   });
 }
 
+/**
+ * After a date change or a return to the tab: a day before today never stays selected, and a stale
+ * forecast is fetched again. Safe to call repeatedly; it never touches the search field.
+ */
+function refreshStaleForecast() {
+  const state = store.getState();
+  if (PAGES.includes(state.step)) return;
+  const date = rollToToday(state.date, todayISO());
+  if (date !== state.date) {
+    if (state.step !== 'search') {
+      // The route carries the date on a result step; onRoute rebuilds the rows and reloads.
+      const resortId = state.step === 'resort' ? state.selectedResortId : null;
+      nav.go(routeHref({ ...state, date }, state.step, resortId), { replace: true });
+      return;
+    }
+    // No route change on Search: it would reset a search the user is typing.
+    rebuildRows({ date });
+  }
+  if (needsRefresh(state.location, freshness())) selectLocation(state.location);
+}
+
 /** Loads the offline profile of the shown resort; a newer id wins over an older answer. */
 async function loadProfile(id) {
   const { profile } = store.getState();
@@ -275,13 +308,15 @@ const searchOf = (state) => ({ location: state.location, date: state.date, level
 const routeHref = (state, step, resortId = null) => formatRoute({ step, resortId, search: searchOf(state) });
 
 /**
- * Search commit: the results route for a location with the current date and level; onRoute loads
- * it. Committing the location whose last load failed retries that load.
+ * Search commit: the results route for a location with the current date (today if that is past) and
+ * level; onRoute loads it. Committing a location whose last load failed or went stale loads it again.
  */
 function goToResults(location) {
   const { date, level } = store.getState();
-  if (retryOnCommit(location, { loadedKey, lastLoadFailed })) selectLocation(location);
-  nav.go(formatRoute({ step: 'resorts', resortId: null, search: { location, date, level } }));
+  if (retryOnCommit(location, { loadedKey, lastLoadFailed }) || needsRefresh(location, freshness()))
+    selectLocation(location);
+  const search = { location, date: rollToToday(date, todayISO()), level };
+  nav.go(formatRoute({ step: 'resorts', resortId: null, search }));
 }
 
 /** Resort id not in the loaded list: back to the Resorts step of the same search, with a notice. */
@@ -339,6 +374,7 @@ function onRoute(route, options) {
   });
   if (res.date !== state.date || res.level !== state.level) rebuildRows({ date: res.date, level: res.level });
   if (res.load) selectLocation(res.location);
+  else if (!isPage && needsRefresh(res.location, freshness())) selectLocation(res.location);
 
   for (const section of els.stepSections) section.hidden = section.dataset.step !== res.step;
   document.title = documentTitle(store.getState());
@@ -373,17 +409,20 @@ const handlers = {
   onFocusLocation: () => els.locationInput.focus(),
   onRetry: () => {
     const { location } = store.getState();
-    if (location) selectLocation(location, { force: true });
+    if (!location) return;
+    selectLocation(location, { force: true });
+    refreshStaleForecast(); // a Retry after midnight moves the date on too
   },
   // 7-day outlook: on the detail a day button replaces the route (Back does not walk every day).
   onDate: (date) => {
     const state = store.getState();
     if (state.step !== 'resort') {
       rebuildRows({ date });
-      return;
+    } else {
+      const current = { step: state.step, resortId: state.selectedResortId, search: { ...searchOf(state), date } };
+      nav.go(formatRoute(withStep(current, 'resort', state.selectedResortId)), { replace: true });
     }
-    const current = { step: state.step, resortId: state.selectedResortId, search: { ...searchOf(state), date } };
-    nav.go(formatRoute(withStep(current, 'resort', state.selectedResortId)), { replace: true });
+    refreshStaleForecast(); // the selected day leaves the route as it is
   },
 };
 
@@ -446,7 +485,10 @@ initSidebar({
     placeSearch.reset(); // the click is newer than a running search
     flow.useMyLocation();
   },
-  onDate: (date) => rebuildRows({ date }),
+  onDate: (date) => {
+    rebuildRows({ date });
+    refreshStaleForecast();
+  },
   onLevel: (level) => {
     if (SKIER_LEVELS.includes(level)) rebuildRows({ level });
   },
@@ -463,5 +505,6 @@ console.info(`Snow Seer ${formatVersion(BUILD_INFO)}`);
 
 render(store.getState());
 nav.start();
+watchTabReturn({ onReturn: refreshStaleForecast });
 // Startup geolocation only pre-fills, and only when the link carries no location.
 if (parseRoute(window.location.hash).search.location === null) flow.start();

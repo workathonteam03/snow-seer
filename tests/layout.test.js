@@ -12,7 +12,8 @@ const html = readFileSync(join(root, 'index.html'), 'utf8');
 const css = readFileSync(join(root, 'src', 'style.css'), 'utf8');
 
 const KEPT = ['location-form', 'location-input', 'location-status', 'search-button', 'geolocate-button', 'current-location', 'date-input', 'level-select', 'compare-button', 'alerts', 'notices', 'decision-card', 'snowsure-card', 'resort-source', 'table-container', 'modal-root', 'brand-mark', 'hero', 'hero-art', 'hero-title', 'day-today', 'day-tomorrow', 'resorts', 'resorts-title', 'resort-cards', 'road-alerts', 'week-timeline', 'geolocate-hint', 'toasts'];
-const NEW = ['home-link', 'step-bar', 'step-nav', 'search-summary', 'step-status', 'main', 'step-search', 'step-resorts', 'step-resort', 'back-to-resorts', 'resort-profile'];
+const NEW = ['home-link', 'step-bar', 'step-nav', 'search-summary', 'step-status', 'main', 'step-search', 'step-resorts', 'step-resort', 'back-to-resorts', 'resort-profile', 'step-legal', 'step-privacy', 'step-changelog', 'legal-title', 'privacy-title', 'changelog-title', 'legal-back', 'privacy-back', 'changelog-back', 'legal-content', 'privacy-content', 'changelog-content'];
+const PAGES = ['legal', 'privacy', 'changelog'];
 const $ = (id) => document.getElementById(id);
 const precedes = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
@@ -39,15 +40,45 @@ describe('layout shell', () => {
     for (const id of [...KEPT, ...NEW]) expect(document.querySelectorAll(`#${id}`).length, id).toBe(1);
   });
 
-  it('<main> holds exactly the three steps in order; only the search step is visible at first', () => {
+  it('<main> holds exactly the three steps, then the three pages, in order; only the search step is visible at first', () => {
     const main = document.querySelector('main');
     expect(main.id).toBe('main');
     const children = [...main.children];
-    expect(children.map((el) => el.dataset.step)).toEqual(['search', 'resorts', 'resort']);
-    expect(children.map((el) => el.id)).toEqual(['step-search', 'step-resorts', 'step-resort']);
-    expect(children.map((el) => el.tagName)).toEqual(['SECTION', 'SECTION', 'SECTION']);
-    expect(children.map((el) => el.hidden)).toEqual([false, true, true]);
-    expect(document.querySelectorAll('[data-step]')).toHaveLength(3);
+    const steps = ['search', 'resorts', 'resort', ...PAGES];
+    expect(children.map((el) => el.dataset.step)).toEqual(steps);
+    expect(children.map((el) => el.id)).toEqual(steps.map((step) => `step-${step}`));
+    expect(children.map((el) => el.tagName)).toEqual(steps.map(() => 'SECTION'));
+    expect(children.map((el) => el.hidden)).toEqual([false, true, true, true, true, true]);
+    expect(document.querySelectorAll('[data-step]')).toHaveLength(6);
+  });
+
+  it.each(PAGES)('the %s page: labelled by its one focusable h2, a Back link and a content container', (page) => {
+    const section = $(`step-${page}`);
+    expect(section.getAttribute('aria-labelledby')).toBe(`${page}-title`);
+    const headings = section.querySelectorAll('h2');
+    expect(headings).toHaveLength(1);
+    expect(headings[0].id).toBe(`${page}-title`);
+    expect(headings[0].getAttribute('tabindex')).toBe('-1');
+    const back = $(`${page}-back`);
+    expect(back.tagName).toBe('A');
+    expect(back.getAttribute('href')).toBe('#/');
+    expect(back.textContent.trim()).toBe('Back');
+    expect(back.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
+    for (const id of [`${page}-back`, `${page}-content`]) expect(section.contains($(id)), id).toBe(true);
+  });
+
+  it('the legal and privacy pages show a visible draft note; What\'s new does not', () => {
+    expect($('legal-title').textContent.trim()).toBe('Legal notice');
+    expect($('privacy-title').textContent.trim()).toBe('Privacy');
+    expect($('changelog-title').textContent.trim()).toBe("What's new");
+    for (const page of ['legal', 'privacy']) {
+      const note = $(`step-${page}`).querySelector('.draft-note');
+      expect(note, page).not.toBeNull();
+      expect(note.textContent.trim()).toBe('Draft – to be completed');
+      expect(note.getAttribute('role')).toBe('note');
+      expect(note.hidden).toBe(false);
+    }
+    expect($('step-changelog').querySelector('.draft-note')).toBeNull();
   });
 
   it('#notices and #step-status sit outside and before <main>', () => {
@@ -225,6 +256,15 @@ describe('layout shell', () => {
     expect(footers).toHaveLength(1);
     expect(footers[0].textContent).toContain('© OpenStreetMap contributors, ODbL, via OpenSkiMap');
     expect(document.querySelector('header').contains(footers[0])).toBe(false);
+  });
+
+  it('the footer is the dark #data-licence band outside <main>, directly before #toasts', () => {
+    const footer = document.querySelector('footer');
+    expect(footer.id).toBe('data-licence');
+    expect(footer.classList.contains('on-dark')).toBe(true);
+    expect(footer.classList.contains('bg-navy-950')).toBe(true);
+    expect(document.querySelector('main').contains(footer)).toBe(false);
+    expect(footer.nextElementSibling.id).toBe('toasts');
   });
 
   it('no external resources', () => {

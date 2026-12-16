@@ -38,3 +38,29 @@ export const OVERPASS_URLS = Object.freeze([
 /** Timeout per Overpass mirror. */
 export const OVERPASS_TIMEOUT_MS = 10000;
 export const SNOWSURE_URL = 'https://www.snowsure.ai/api/v1/ask';
+
+/** Company data shown in the footer and the Legal notice. null = not known yet (rendered as a placeholder). */
+export const COMPANY = Object.freeze({
+  name: 'The Snowflow Orchestrators',
+  legalForm: null, // 'OOD' (ООД, several owners) or 'EOOD' (ЕООД, one owner) – not decided
+  city: 'Sofia',
+  country: 'Bulgaria',
+  email: 'info@thesnowfloworchestrators.eu',
+  registeredAddress: null, // street address in Sofia
+  uic: null, // UIC / ЕИК from the Bulgarian Commercial Register
+  vatNumber: null, // BG + UIC once VAT-registered
+  managingDirector: null,
+});
+
+/** Optional external links used by the footer (JS only: index.html must stay free of URLs). */
+export const ATTRIBUTION_URLS = Object.freeze({
+  openMeteo: 'https://open-meteo.com/',
+  ccBy40: 'https://creativecommons.org/licenses/by/4.0/',
+  osmCopyright: 'https://www.openstreetmap.org/copyright',
+  openSkiMap: 'https://openskimap.org',
+  snowsure: 'https://www.snowsure.ai',
+});
+
+/** Safety disclaimer shown in the footer. */
+export const SAFETY_DISCLAIMER =
+  'Forecasts can be wrong. Always check the local avalanche bulletin and resort information before you go.';

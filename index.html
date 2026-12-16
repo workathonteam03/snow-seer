@@ -182,9 +182,47 @@
           </aside>
         </div>
       </section>
+
+      <section id="step-legal" data-step="legal" class="mx-auto max-w-3xl space-y-4 p-4" aria-labelledby="legal-title" hidden>
+        <a id="legal-back" href="#/" class="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold text-navy-800 hover:bg-ice-100">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <line x1="20" y1="12" x2="4" y2="12" />
+            <path d="M10 6l-6 6 6 6" />
+          </svg>
+          Back
+        </a>
+        <h2 id="legal-title" tabindex="-1" class="text-2xl font-bold text-navy-900">Legal notice</h2>
+        <p class="draft-note inline-block rounded-full border border-navy-900 bg-ice-100 px-3 py-1 text-sm font-semibold text-navy-900" role="note">Draft – to be completed</p>
+        <div id="legal-content" class="space-y-4 rounded-2xl bg-white p-6 text-navy-900 shadow-sm"></div>
+      </section>
+
+      <section id="step-privacy" data-step="privacy" class="mx-auto max-w-3xl space-y-4 p-4" aria-labelledby="privacy-title" hidden>
+        <a id="privacy-back" href="#/" class="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold text-navy-800 hover:bg-ice-100">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <line x1="20" y1="12" x2="4" y2="12" />
+            <path d="M10 6l-6 6 6 6" />
+          </svg>
+          Back
+        </a>
+        <h2 id="privacy-title" tabindex="-1" class="text-2xl font-bold text-navy-900">Privacy</h2>
+        <p class="draft-note inline-block rounded-full border border-navy-900 bg-ice-100 px-3 py-1 text-sm font-semibold text-navy-900" role="note">Draft – to be completed</p>
+        <div id="privacy-content" class="space-y-4 rounded-2xl bg-white p-6 text-navy-900 shadow-sm"></div>
+      </section>
+
+      <section id="step-changelog" data-step="changelog" class="mx-auto max-w-3xl space-y-4 p-4" aria-labelledby="changelog-title" hidden>
+        <a id="changelog-back" href="#/" class="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold text-navy-800 hover:bg-ice-100">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <line x1="20" y1="12" x2="4" y2="12" />
+            <path d="M10 6l-6 6 6 6" />
+          </svg>
+          Back
+        </a>
+        <h2 id="changelog-title" tabindex="-1" class="text-2xl font-bold text-navy-900">What's new</h2>
+        <div id="changelog-content" class="space-y-4 rounded-2xl bg-white p-6 text-navy-900 shadow-sm"></div>
+      </section>
     </main>
 
-    <footer id="data-licence" class="mx-auto max-w-7xl px-4 pb-6 text-xs text-slate-600">&copy; OpenStreetMap contributors, ODbL, via OpenSkiMap</footer>
+    <footer id="data-licence" class="on-dark mt-10 bg-navy-950 text-ice-100 text-sm"><p class="mx-auto max-w-7xl px-4 py-6">&copy; OpenStreetMap contributors, ODbL, via OpenSkiMap</p></footer>
 
     <div id="toasts" class="pointer-events-none fixed bottom-4 right-4 z-40 flex w-[22rem] max-w-[calc(100vw-2rem)] flex-col gap-2" role="region" aria-label="Messages"></div>
     <div id="modal-root"></div>

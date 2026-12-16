@@ -1,5 +1,5 @@
 import './style.css';
-import { DEBOUNCE_MS, MIN_QUERY_LEN } from './config.js';
+import { DEBOUNCE_MS, MIN_QUERY_LEN, COMPANY, ATTRIBUTION_URLS } from './config.js';
 import { createStore } from './state.js';
 import { todayISO } from './lib/dates.js';
 import { DEFAULT_LEVEL, SKIER_LEVELS, collectAlerts } from './lib/decision.js';
@@ -8,7 +8,8 @@ import { createLatestGuard, createCommitTracker } from './lib/latest.js';
 import { toggleCompareSelection, pruneSelection } from './lib/compare.js';
 import { rankRows } from './lib/ranking.js';
 import { createNoticeCenter } from './lib/noticeCenter.js';
-import { parseRoute, formatRoute, withStep } from './lib/route.js';
+import { parseRoute, formatRoute, withStep, toPage, backFrom, PAGES } from './lib/route.js';
+import { BUILD_INFO, formatVersion } from './lib/buildInfo.js';
 import {
   resolveRoute,
   coordKey,
@@ -16,6 +17,7 @@ import {
   routeSelection,
   movesFocus,
   retryOnCommit,
+  pageLinkSearch,
   STEP_FOCUS,
   documentTitle,
   stepStatusText,
@@ -40,6 +42,9 @@ import { openCompareModal, closeCompareModal } from './ui/compareModal.js';
 import { renderStepNav } from './ui/stepNav.js';
 import { renderSearchSummary } from './ui/searchSummary.js';
 import { renderResortProfile } from './ui/resortProfileCard.js';
+import { mountFooter, updateFooterLinks } from './ui/footer.js';
+import { renderLegalNotice, renderPrivacy } from './ui/legalPages.js';
+import { renderChangelogPage } from './ui/changelogPage.js';
 
 // Optional demo key; every VITE_* value ends up in the public bundle (see README).
 const SNOWSURE_API_KEY = import.meta.env.VITE_SNOWSURE_API_KEY || '';
@@ -66,6 +71,9 @@ const els = {
   backToResorts: $('back-to-resorts'),
   resortsTitle: $('resorts-title'),
   stepSections: [...document.querySelectorAll('#main > [data-step]')],
+  footer: $('data-licence'),
+  pageBack: { legal: $('legal-back'), privacy: $('privacy-back'), changelog: $('changelog-back') },
+  pageContent: { legal: $('legal-content'), privacy: $('privacy-content'), changelog: $('changelog-content') },
 };
 
 const store = createStore({
@@ -346,6 +354,15 @@ function checkMissingResort() {
 let redirectingInitial = false;
 // Step and resort last shown: only a change of either moves scroll and focus.
 let lastShown = null;
+// On a page (Legal notice, Privacy, What's new): the flow step it was opened from, for Back and
+// for the footer links (page to page keeps it). Null on the flow steps.
+let pageFrom = null;
+
+const PAGE_RENDERERS = {
+  legal: (el) => renderLegalNotice(el, COMPANY),
+  privacy: (el) => renderPrivacy(el, { company: COMPANY }),
+  changelog: (el) => renderChangelogPage(el, { build: BUILD_INFO }),
+};
 
 function onRoute(route, options) {
   const initial = options.initial || redirectingInitial;
@@ -362,6 +379,10 @@ function onRoute(route, options) {
   closeCompareModal();
   // Never overwrite a draft the user is typing.
   if (res.location && res.step === 'search' && els.locationInput.value === '') els.locationInput.value = res.location.label;
+
+  const isPage = PAGES.includes(res.step);
+  pageFrom = isPage ? res.from : null;
+  if (isPage) PAGE_RENDERERS[res.step](els.pageContent[res.step]);
 
   const state = store.getState();
   store.setState({
@@ -444,6 +465,22 @@ function render(state) {
   renderSearchSummary(els.searchSummary, state, { changeHref: routeHref(state, 'search') });
   renderResortProfile(els.profile, state);
   els.backToResorts.href = hasSearch ? routeHref(state, 'resorts') : '#/';
+
+  // A Search origin (the Search step, or a page opened from it) links only a loaded location.
+  const originStep = pageFrom ? pageFrom.step : state.step;
+  const current = {
+    step: state.step,
+    resortId: state.step === 'resort' ? state.selectedResortId : null,
+    search: pageLinkSearch(searchOf(state), { originStep, loadedKey, pendingKey }),
+    ...(pageFrom ? { from: pageFrom } : {}),
+  };
+  updateFooterLinks(els.footer, {
+    legal: formatRoute(toPage(current, 'legal')),
+    privacy: formatRoute(toPage(current, 'privacy')),
+    changelog: formatRoute(toPage(current, 'changelog')),
+  });
+  const backHref = formatRoute(backFrom(current));
+  for (const back of Object.values(els.pageBack)) if (back.getAttribute('href') !== backHref) back.setAttribute('href', backHref);
   const resortsTitle = hasSearch ? `Resorts near ${state.location.label}` : 'Resorts';
   if (els.resortsTitle.textContent !== resortsTitle) els.resortsTitle.textContent = resortsTitle;
   const status = stepStatusText(state);
@@ -463,6 +500,9 @@ initSidebar({
   },
   onCompare: openCompare,
 });
+
+mountFooter(els.footer, { company: COMPANY, build: BUILD_INFO, year: new Date().getFullYear(), urls: ATTRIBUTION_URLS });
+console.info(`Snow Seer ${formatVersion(BUILD_INFO)}`);
 
 render(store.getState());
 nav.start();

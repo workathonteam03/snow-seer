@@ -1,7 +1,7 @@
 // Rules the app applies on every hash change of the three-step flow (Search, Resorts, Resort
-// detail). Pure: no DOM, no time access, so `main.js` only wires them up.
+// detail) and the pages (Legal notice, Privacy, What's new). Pure: no DOM, no time access, so `main.js` only wires them up.
 
-import { formatRoute } from './route.js';
+import { formatRoute, PAGES, STEPS } from './route.js';
 import { addDaysISO } from './dates.js';
 import { FORECAST_DAYS } from '../config.js';
 import { SKIER_LEVELS, DEFAULT_LEVEL, STATUS } from './decision.js';
@@ -9,7 +9,18 @@ import { SKIER_LEVELS, DEFAULT_LEVEL, STATUS } from './decision.js';
 const APP_NAME = 'Snow Seer';
 
 /** Heading id that takes focus when a step is shown. */
-export const STEP_FOCUS = Object.freeze({ search: 'hero-title', resorts: 'resorts-title', resort: 'decision-title' });
+export const STEP_FOCUS = Object.freeze({
+  search: 'hero-title',
+  resorts: 'resorts-title',
+  resort: 'decision-title',
+  legal: 'legal-title',
+  privacy: 'privacy-title',
+  changelog: 'changelog-title',
+});
+
+const PAGE_TITLES = Object.freeze({ legal: 'Legal notice', privacy: 'Privacy', changelog: "What's new" });
+
+const isPage = (step) => PAGES.includes(step);
 
 /** Identity of a loaded location: coordinates rounded to the precision the URL carries. */
 export const coordKey = (loc) => `${loc.lat.toFixed(4)},${loc.lon.toFixed(4)}`;
@@ -31,6 +42,8 @@ const selectedRow = (state) => state.rows.find((row) => row.resort.id === state.
  * 4. Unknown level → DEFAULT_LEVEL, silent redirect. 5. `load` when the location is not the loaded one.
  * The Search step gets normalised date and level too, but never a redirect or a notice: its URL is
  * only the form's starting point, so `#/` (and any rule-1 target) settles without a redirect loop.
+ * A page (Legal notice, Privacy, What's new) is treated like Search, and it never loads: a deep link
+ * to a page fetches nothing until Back returns to a flow step. `from` passes the page's origin on.
  */
 export function resolveRoute(route, { today, loadedKey }) {
   const { location } = route.search;
@@ -39,12 +52,12 @@ export function resolveRoute(route, { today, loadedKey }) {
   let redirect = null;
   const notices = [];
 
-  if (step !== 'search' && location === null) {
+  if (STEPS.includes(step) && step !== 'search' && location === null) {
     redirect = formatRoute({ step: 'search', resortId: null, search: { location: null, date, level } });
     step = 'search';
     resortId = null;
   }
-  const onSearch = step === 'search';
+  const onSearch = step === 'search' || isPage(step);
   let changed = false;
 
   if (date == null) {
@@ -63,8 +76,8 @@ export function resolveRoute(route, { today, loadedKey }) {
     redirect = formatRoute({ step, resortId, search: { location, date, level } });
   }
 
-  const load = location !== null && coordKey(location) !== loadedKey;
-  return { step, resortId, location, date, level, load, redirect, notices };
+  const load = !isPage(step) && location !== null && coordKey(location) !== loadedKey;
+  return { step, resortId, location, date, level, load, redirect, notices, from: route.from ?? null };
 }
 
 /**
@@ -94,6 +107,19 @@ export function retryOnCommit(location, { loadedKey, lastLoadFailed }) {
 }
 
 /**
+ * The search a page link (footer links, a page's Back) carries. Opened from Search, it carries the
+ * location only when it is the loaded (or loading) one: a startup geolocation only pre-fills the
+ * search, and a pre-fill in the URL would make Back to `#/?loc=…` load it (rule 5) with no search
+ * committed. `pendingKey` counts because `selectLocation` renders before it sets `loadedKey`.
+ */
+export function pageLinkSearch(search, { originStep, loadedKey, pendingKey = null }) {
+  const { location } = search;
+  const key = location === null ? null : coordKey(location);
+  const keep = originStep !== 'search' || (key !== null && (key === loadedKey || key === pendingKey));
+  return { ...search, location: keep ? location : null };
+}
+
+/**
  * On the Resort step, once a load has finished, a resort id that is not in the list sends the user
  * back to the Resorts step of the same search. Null while loading and after a failed load (the
  * failure notice and its Retry cover that case).
@@ -115,6 +141,7 @@ export function missingResort(state) {
 }
 
 export function documentTitle(state) {
+  if (isPage(state.step)) return `${PAGE_TITLES[state.step]} – ${APP_NAME}`;
   if (state.step === 'resorts' && state.location) return `Resorts near ${state.location.label} – ${APP_NAME}`;
   if (state.step === 'resort') {
     const row = isLoading(state) ? null : selectedRow(state);
@@ -127,6 +154,7 @@ const countStatus = (rows, status) => rows.filter((row) => row.decision?.status 
 
 /** Text for the step's live region. */
 export function stepStatusText(state) {
+  if (isPage(state.step)) return '';
   if (state.step === 'search' || !state.location) return '';
   const { label } = state.location;
   if (isLoading(state)) return `Loading resorts near ${label}…`;

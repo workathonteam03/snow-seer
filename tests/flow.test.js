@@ -12,8 +12,9 @@ import {
   routeSelection,
   movesFocus,
   retryOnCommit,
+  pageLinkSearch,
 } from '../src/lib/flow.js';
-import { parseRoute, formatRoute } from '../src/lib/route.js';
+import { parseRoute, formatRoute, PAGES } from '../src/lib/route.js';
 import { SKIER_LEVELS } from '../src/lib/decision.js';
 
 const TODAY = '2026-12-16';
@@ -97,6 +98,7 @@ describe('resolveRoute', () => {
       load: true,
       redirect: null,
       notices: [],
+      from: null,
     });
   });
 
@@ -141,6 +143,27 @@ describe('resolveRoute', () => {
     it('keeps a location on the search step and loads it', () => {
       const res = resolve(route('search', {}, null));
       expect(res).toMatchObject({ step: 'search', location: munich, redirect: null, load: true });
+    });
+  });
+
+  describe('pages', () => {
+    const FROM = { step: 'resort', resortId: 'a' };
+    const page = (step, over = {}) => ({ ...route(step, over, null), from: FROM });
+
+    it.each(PAGES)('keeps %s without a location: no redirect, no notice, no load', (step) => {
+      const res = resolveRoute(parseRoute(`#/${step}`), { today: TODAY, loadedKey: null });
+      expect(res).toMatchObject({ step, resortId: null, location: null, redirect: null, notices: [], load: false });
+      expect(res.from).toEqual({ step: 'search', resortId: null });
+    });
+
+    it.each(PAGES)('never loads, redirects or posts a notice on %s, even with a new location and a bad date', (step) => {
+      const res = resolve(page(step, { date: '2020-01-01', level: 'yeti' }), null);
+      expect(res).toMatchObject({ step, location: munich, date: TODAY, level: 'intermediate', load: false, redirect: null, notices: [] });
+      expect(res.from).toEqual(FROM);
+    });
+
+    it('gives from null on flow routes', () => {
+      expect(resolve(route('resorts')).from).toBeNull();
     });
   });
 });
@@ -221,13 +244,22 @@ describe('missingResort', () => {
 describe('STEP_FOCUS', () => {
   it('is frozen and names the step headings', () => {
     expect(Object.isFrozen(STEP_FOCUS)).toBe(true);
-    expect(STEP_FOCUS).toEqual({ search: 'hero-title', resorts: 'resorts-title', resort: 'decision-title' });
+    expect(STEP_FOCUS).toEqual({
+      search: 'hero-title',
+      resorts: 'resorts-title',
+      resort: 'decision-title',
+      legal: 'legal-title',
+      privacy: 'privacy-title',
+      changelog: 'changelog-title',
+    });
   });
 
   it('names ids that exist in index.html', () => {
     const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'index.html'), 'utf8');
-    expect(html).toContain(`id="${STEP_FOCUS.search}"`);
-    expect(html).toContain(`id="${STEP_FOCUS.resorts}"`);
+    // decision-title is rendered by the decision card, not the static shell.
+    const staticIds = Object.values(STEP_FOCUS).filter((id) => id !== STEP_FOCUS.resort);
+    expect(staticIds).toHaveLength(5);
+    for (const id of staticIds) expect(html).toContain(`id="${id}"`);
   });
 });
 
@@ -236,6 +268,12 @@ describe('documentTitle', () => {
     expect(documentTitle(state({ step: 'search' }))).toBe('Snow Seer – Is it a ski day?');
     expect(documentTitle(state({ step: 'resorts' }))).toBe('Resorts near Munich – Snow Seer');
     expect(documentTitle(state())).toBe('Alpha – Snow Seer');
+  });
+
+  it('titles the pages', () => {
+    expect(documentTitle(state({ step: 'legal' }))).toBe('Legal notice – Snow Seer');
+    expect(documentTitle(state({ step: 'privacy' }))).toBe('Privacy – Snow Seer');
+    expect(documentTitle(state({ step: 'changelog' }))).toBe("What's new – Snow Seer");
   });
 
   it('shows a loading title while the resort rows load', () => {
@@ -253,6 +291,11 @@ describe('stepStatusText', () => {
 
   it('is empty on the search step', () => {
     expect(stepStatusText(state({ step: 'search' }))).toBe('');
+  });
+
+  it.each(PAGES)('is empty on the %s page, even with a location and while loading', (step) => {
+    expect(stepStatusText(state({ step }))).toBe('');
+    expect(stepStatusText(state({ step, loading: { resorts: true, weather: false } }))).toBe('');
   });
 
   it('announces loading', () => {
@@ -288,6 +331,8 @@ describe('movesFocus', () => {
     expect(movesFocus(shown('search'), shown('resorts'))).toBe(true);
     expect(movesFocus(shown('resort', 'a'), shown('resorts'))).toBe(true);
     expect(movesFocus(shown('resort', 'a'), shown('resort', 'b'))).toBe(true);
+    expect(movesFocus(shown('resort', 'a'), shown('legal'))).toBe(true);
+    expect(movesFocus(shown('legal'), shown('privacy'))).toBe(true);
   });
 
   it('keeps focus and scroll on a same-step route change (a day click in the outlook, a date reset)', () => {
@@ -309,5 +354,37 @@ describe('retryOnCommit', () => {
     expect(retryOnCommit(munich, { loadedKey: key, lastLoadFailed: false })).toBe(false);
     expect(retryOnCommit(munich, { loadedKey: '0.0000,0.0000', lastLoadFailed: true })).toBe(false);
     expect(retryOnCommit(munich, { loadedKey: null, lastLoadFailed: false })).toBe(false);
+  });
+});
+
+describe('pageLinkSearch', () => {
+  const key = coordKey(munich);
+
+  it('drops a location that is not loaded when the origin is Search (a startup pre-fill)', () => {
+    const out = pageLinkSearch(search(), { originStep: 'search', loadedKey: null });
+    expect(out).toEqual(search({ location: null }));
+    expect(pageLinkSearch(search(), { originStep: 'search', loadedKey: '0.0000,0.0000' }).location).toBeNull();
+  });
+
+  it('keeps the loaded location on Search, and any location on Resorts and Resort', () => {
+    expect(pageLinkSearch(search(), { originStep: 'search', loadedKey: key })).toEqual(search());
+    // A load in flight for this location (rendered before loadedKey is set) counts as committed.
+    expect(pageLinkSearch(search(), { originStep: 'search', loadedKey: null, pendingKey: key })).toEqual(search());
+    expect(pageLinkSearch(search(), { originStep: 'resorts', loadedKey: null })).toEqual(search());
+    expect(pageLinkSearch(search(), { originStep: 'resort', loadedKey: null })).toEqual(search());
+  });
+
+  it('keeps date and level and copies the search', () => {
+    const input = search({ level: 'expert' });
+    const out = pageLinkSearch(input, { originStep: 'search', loadedKey: null });
+    expect(out).toEqual({ location: null, date: TODAY, level: 'expert' });
+    expect(input.location).toBe(munich);
+    expect(pageLinkSearch(search({ location: null }), { originStep: 'search', loadedKey: null }).location).toBeNull();
+  });
+
+  it('Back from a page opened on Search with a pre-fill does not load', () => {
+    const linked = pageLinkSearch(search(), { originStep: 'search', loadedKey: null });
+    const back = parseRoute(formatRoute({ step: 'search', resortId: null, search: linked }));
+    expect(resolve(back, null).load).toBe(false);
   });
 });

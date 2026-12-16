@@ -14,7 +14,8 @@ const STEPS = [
  * `container` is the `#step-bar` element (the wrapper holding `#step-nav` and `#search-summary`).
  * Rebuilds the `<ol>` items of `#step-nav` on every call, so it works whatever the static HTML had.
  * `hrefs` is `{ search, resorts, resort|null }`; a null `resort` renders the Resort item as a plain span.
- * The bar is hidden on the search step.
+ * The bar is shown only on the Resorts and Resort steps: it is hidden on the search step and on the
+ * pages (Legal notice, Privacy, What's new), whose own Back link replaces it.
  */
 export function renderStepNav(container, state, hrefs) {
   const nav = container.querySelector('#step-nav') ?? container.appendChild(h('nav', { id: 'step-nav', 'aria-label': 'Steps' }));
@@ -31,5 +32,5 @@ export function renderStepNav(container, state, hrefs) {
     }),
   );
 
-  container.hidden = state.step === 'search';
+  container.hidden = !(state.step === 'resorts' || state.step === 'resort');
 }

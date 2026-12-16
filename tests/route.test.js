@@ -1,19 +1,144 @@
 import { describe, it, expect } from 'vitest';
 import * as routeModule from '../src/lib/route.js';
-import { STEPS, parseRoute, formatRoute, withStep } from '../src/lib/route.js';
+import { STEPS, PAGES, parseRoute, formatRoute, withStep, toPage, backFrom } from '../src/lib/route.js';
 
 const EMPTY_SEARCH = { location: null, date: null, level: null };
 const MUNICH = { label: 'Munich', lat: 48.1374, lon: 11.5755 };
 const QUERY = 'loc=Munich&lat=48.1374&lon=11.5755&date=2026-12-17&level=expert';
 
 describe('module surface', () => {
-  it('exports exactly STEPS, parseRoute, formatRoute, withStep', () => {
-    expect(Object.keys(routeModule).sort()).toEqual(['STEPS', 'formatRoute', 'parseRoute', 'withStep']);
+  it('exports exactly STEPS, PAGES, parseRoute, formatRoute, withStep, toPage, backFrom', () => {
+    expect(Object.keys(routeModule).sort()).toEqual([
+      'PAGES',
+      'STEPS',
+      'backFrom',
+      'formatRoute',
+      'parseRoute',
+      'toPage',
+      'withStep',
+    ]);
   });
 
   it('STEPS is the frozen list of the three steps', () => {
     expect(STEPS).toEqual(['search', 'resorts', 'resort']);
     expect(Object.isFrozen(STEPS)).toBe(true);
+  });
+
+  it('PAGES is the frozen list of the three pages', () => {
+    expect(PAGES).toEqual(['legal', 'privacy', 'changelog']);
+    expect(Object.isFrozen(PAGES)).toBe(true);
+  });
+});
+
+describe('page routes', () => {
+  const SEARCH = { location: MUNICH, date: '2026-12-17', level: 'expert' };
+  const FROM_SEARCH = { step: 'search', resortId: null };
+
+  it.each(PAGES)('parses #/%s as the page coming from search', (page) => {
+    expect(parseRoute(`#/${page}`)).toEqual({ step: page, resortId: null, search: EMPTY_SEARCH, from: FROM_SEARCH });
+  });
+
+  it('reads the search and a resort origin from the page query', () => {
+    expect(parseRoute(`#/privacy?${QUERY}&from=resort&rid=a%2Fb`)).toEqual({
+      step: 'privacy',
+      resortId: null,
+      search: SEARCH,
+      from: { step: 'resort', resortId: 'a/b' },
+    });
+  });
+
+  it('reads a resorts origin without an id', () => {
+    expect(parseRoute(`#/legal?${QUERY}&from=resorts&rid=x`).from).toEqual({ step: 'resorts', resortId: null });
+  });
+
+  it.each([
+    ['an unknown origin', 'from=foo'],
+    ['a page origin', 'from=legal'],
+    ['a resort origin without an id', 'from=resort'],
+    ['a resort origin with an empty id', 'from=resort&rid='],
+  ])('falls back to a search origin for %s', (_name, query) => {
+    expect(parseRoute(`#/legal?${QUERY}&${query}`).from).toEqual(FROM_SEARCH);
+  });
+
+  it('formats the page path, the shared params, then from and rid', () => {
+    const route = { step: 'privacy', resortId: null, search: SEARCH, from: { step: 'resort', resortId: 'a/b' } };
+    expect(formatRoute(route)).toBe(`#/privacy?${QUERY}&from=resort&rid=a%2Fb`);
+  });
+
+  it('omits from=search and writes rid only for a resort origin', () => {
+    expect(formatRoute({ step: 'legal', resortId: null, search: EMPTY_SEARCH, from: FROM_SEARCH })).toBe('#/legal');
+    expect(formatRoute({ step: 'changelog', resortId: null, search: EMPTY_SEARCH, from: { step: 'resorts', resortId: 'x' } })).toBe(
+      '#/changelog?from=resorts',
+    );
+  });
+
+  it.each([
+    { step: 'legal', resortId: null, search: SEARCH, from: FROM_SEARCH },
+    { step: 'privacy', resortId: null, search: SEARCH, from: { step: 'resorts', resortId: null } },
+    { step: 'changelog', resortId: null, search: EMPTY_SEARCH, from: { step: 'resort', resortId: 'way/7 ä' } },
+  ])('parseRoute(formatRoute(r)) equals r for page $step', (route) => {
+    expect(parseRoute(formatRoute(route))).toEqual(route);
+  });
+
+  it('flow routes carry no from key', () => {
+    for (const hash of ['#/', `#/resorts?${QUERY}`, `#/resort/x?${QUERY}&from=resorts`]) {
+      expect(parseRoute(hash)).not.toHaveProperty('from');
+    }
+    expect(formatRoute({ step: 'resorts', resortId: null, search: SEARCH, from: { step: 'resort', resortId: 'x' } })).toBe(
+      `#/resorts?${QUERY}`,
+    );
+  });
+});
+
+describe('toPage and backFrom', () => {
+  const search = { location: { ...MUNICH }, date: '2026-12-17', level: 'expert' };
+  const flowRoutes = [
+    { step: 'search', resortId: null, search },
+    { step: 'resorts', resortId: null, search },
+    { step: 'resort', resortId: 'osm-way-1', search },
+  ];
+
+  it.each(flowRoutes)('toPage from $step records the origin and copies the search', (route) => {
+    const page = toPage(route, 'legal');
+    expect(page).toEqual({ step: 'legal', resortId: null, search, from: { step: route.step, resortId: route.resortId } });
+    page.search.location.label = 'Changed';
+    expect(route.search.location.label).toBe('Munich');
+  });
+
+  it('drops a stray resortId on a non-resort origin', () => {
+    expect(toPage({ step: 'resorts', resortId: 'x', search }, 'privacy').from).toEqual({ step: 'resorts', resortId: null });
+  });
+
+  it('keeps the original origin when moving page to page, so Back lands on the flow step', () => {
+    const legal = toPage(flowRoutes[2], 'legal');
+    const privacy = toPage(legal, 'privacy');
+    expect(privacy.from).toEqual({ step: 'resort', resortId: 'osm-way-1' });
+    expect(backFrom(privacy)).toEqual(flowRoutes[2]);
+  });
+
+  it('throws a TypeError for an unknown page', () => {
+    expect(() => toPage(flowRoutes[0], 'imprint')).toThrow(new TypeError('unknown page: imprint'));
+    expect(() => toPage(flowRoutes[0], 'resorts')).toThrow(TypeError);
+  });
+
+  it.each(flowRoutes)('backFrom(toPage(r, p)) gives r for step $step', (route) => {
+    for (const page of PAGES) expect(backFrom(toPage(route, page))).toEqual(route);
+  });
+
+  it('backFrom a parsed page goes to its origin with the search, through the URL', () => {
+    const hash = formatRoute(toPage(flowRoutes[2], 'changelog'));
+    expect(formatRoute(backFrom(parseRoute(hash)))).toBe(formatRoute(flowRoutes[2]));
+  });
+
+  it('backFrom a flow route returns a copy of it', () => {
+    const back = backFrom(flowRoutes[1]);
+    expect(back).toEqual(flowRoutes[1]);
+    back.search.location.label = 'Changed';
+    expect(search.location.label).toBe('Munich');
+  });
+
+  it('backFrom a page without from goes to search', () => {
+    expect(backFrom({ step: 'legal', resortId: null, search })).toEqual({ step: 'search', resortId: null, search });
   });
 });
 

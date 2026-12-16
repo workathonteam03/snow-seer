@@ -1,13 +1,21 @@
 // Hash routes for the three-step flow: Search (#/), Resorts overview (#/resorts?…) and
-// Resort detail (#/resort/<id>?…). Pure: no DOM, no time access.
+// Resort detail (#/resort/<id>?…), plus the pages Legal notice (#/legal), Privacy (#/privacy)
+// and What's new (#/changelog). A page route carries the search and the flow step it was opened
+// from (`from`, `rid`), so its Back link returns there. Pure: no DOM, no time access.
 
 export const STEPS = Object.freeze(['search', 'resorts', 'resort']);
+
+export const PAGES = Object.freeze(['legal', 'privacy', 'changelog']);
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const emptySearch = () => ({ location: null, date: null, level: null });
 
 const searchRoute = () => ({ step: 'search', resortId: null, search: emptySearch() });
+
+const searchOrigin = () => ({ step: 'search', resortId: null });
+
+const copySearch = ({ location, date, level }) => ({ location: location ? { ...location } : null, date, level });
 
 // A coordinate param is valid only when present, non-blank, finite and within its range.
 function readCoord(params, key, limit) {
@@ -33,10 +41,24 @@ function readSearch(params) {
   };
 }
 
+// The flow step a page was opened from. Missing, unknown or page origins and a Resort origin
+// without an id fall back to Search.
+function readOrigin(params) {
+  const step = params.get('from');
+  if (step === 'resorts') return { step, resortId: null };
+  if (step === 'resort') {
+    const rid = params.get('rid');
+    return rid ? { step, resortId: rid } : searchOrigin();
+  }
+  return searchOrigin();
+}
+
 // Returns the step and resort id for a hash path, or null when the path is not a known route.
 function readPath(path) {
   if (path === '' || path === '/') return { step: 'search', resortId: null };
   if (path === '/resorts') return { step: 'resorts', resortId: null };
+  const page = PAGES.find((name) => path === `/${name}`);
+  if (page) return { step: page, resortId: null };
   const match = /^\/resort\/([^/]+)$/.exec(path);
   if (!match) return null;
   try {
@@ -53,12 +75,17 @@ export function parseRoute(hash) {
   const query = queryAt === -1 ? '' : text.slice(queryAt + 1);
   const target = readPath(path);
   if (!target) return searchRoute();
-  return { ...target, search: readSearch(new URLSearchParams(query)) };
+  const params = new URLSearchParams(query);
+  const route = { ...target, search: readSearch(params) };
+  if (PAGES.includes(target.step)) route.from = readOrigin(params);
+  return route;
 }
 
 export function formatRoute(route) {
   let path = '#/';
-  if (route.step === 'resorts') path = '#/resorts';
+  const isPage = PAGES.includes(route.step);
+  if (isPage) path = `#/${route.step}`;
+  else if (route.step === 'resorts') path = '#/resorts';
   else if (route.step === 'resort') path = `#/resort/${encodeURIComponent(route.resortId)}`;
 
   const { location, date, level } = route.search ?? emptySearch();
@@ -70,15 +97,31 @@ export function formatRoute(route) {
   }
   if (date != null) params.set('date', date);
   if (level != null) params.set('level', level);
+  const from = route.from;
+  if (isPage && from && from.step !== 'search') {
+    params.set('from', from.step);
+    if (from.step === 'resort') params.set('rid', from.resortId);
+  }
   const query = params.toString();
   return query ? `${path}?${query}` : path;
 }
 
 export function withStep(route, step, resortId = null) {
-  const { location, date, level } = route.search;
-  return {
-    step,
-    resortId,
-    search: { location: location ? { ...location } : null, date, level },
-  };
+  return { step, resortId, search: copySearch(route.search) };
+}
+
+/** The page route for `page`, opened from `route`. From a page it keeps that page's origin. */
+export function toPage(route, page) {
+  if (!PAGES.includes(page)) throw new TypeError(`unknown page: ${page}`);
+  const from = PAGES.includes(route.step)
+    ? { ...(route.from ?? searchOrigin()) }
+    : { step: route.step, resortId: route.step === 'resort' ? route.resortId : null };
+  return { step: page, resortId: null, search: copySearch(route.search), from };
+}
+
+/** The flow route a page's Back link returns to; a flow route gives a copy of itself. */
+export function backFrom(route) {
+  if (!PAGES.includes(route.step)) return withStep(route, route.step, route.resortId);
+  const from = route.from ?? searchOrigin();
+  return withStep(route, from.step, from.resortId);
 }

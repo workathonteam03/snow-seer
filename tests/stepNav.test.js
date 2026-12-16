@@ -73,6 +73,14 @@ describe('renderStepNav', () => {
     expect(bar.hidden).toBe(true);
   });
 
+  it.each(['legal', 'privacy', 'changelog'])('hides the step bar on the %s page', (step) => {
+    renderStepNav(bar, { step: 'resort' }, HREFS);
+    renderStepNav(bar, { step }, HREFS);
+    expect(bar.hidden).toBe(true);
+    renderStepNav(bar, { step: 'resort' }, HREFS);
+    expect(bar.hidden).toBe(false);
+  });
+
   it('builds the list when the static markup has no items', () => {
     bar.querySelector('ol').replaceChildren();
     renderStepNav(bar, { step: 'resorts' }, HREFS);

@@ -138,8 +138,24 @@ To ensure smooth and error-free development, WORCA should implement the project 
 
 ---
 
+### Release 9: Footer, legal pages and release version (US16–US17)
+* **Goal**: Show who runs Snow Seer, how to reach them, where the data comes from and which release is running, on every step, with a Legal notice, a Privacy page and a What's new view.
+* **User Stories**:
+  - **US16 Company footer and legal pages.** As a visitor, I want to see who runs Snow Seer, how to contact them, the data sources and a safety disclaimer on every step, and to open a Legal notice and Privacy page, so that I can trust the app.
+  - **US17 Visible release version.** As a user or tester, I want to see the version, build and date in the footer and what changed, so that I know which release I am using.
+* **Requirements**:
+  - **Footer** on every step and page: The Snowflow Orchestrators (legal form shown as a placeholder until decided), Sofia, Bulgaria, a mailto contact, "Legal notice" and "Privacy" links, the safety disclaimer, the data sources (© OpenStreetMap contributors, ODbL, via OpenSkiMap; Weather data by Open-Meteo.com (CC BY 4.0); AI explanations by SnowSure, optional), "© <year> The Snowflow Orchestrators" and the version line `v<version> · <commit> · <build date>`. All company data lives in `COMPANY` in `src/config.js`; unknown values are `null` and render as "[… – to be completed]", never as invented values.
+  - **Pages** as hash routes: `#/legal` (Legal notice), `#/privacy` (Privacy) and `#/changelog` (What's new). They carry the search and the step they were opened from (`from`, `rid`), so their Back link returns to that step with the same search. A page never loads data, redirects or shows a notice; its heading takes focus on entry and the step bar is hidden. Legal notice and Privacy show a visible "Draft – to be completed" note.
+  - **Privacy** text states the facts: location only after "Use my location" (or automatically when the browser permission was already granted), what Open-Meteo, the Overpass fallback and the optional SnowSure receive, the search in the URL, no storage and no tracking.
+  - **Version**: version, short git commit (`dev` without git) and UTC build date are injected at build time through Vite `define`, shown in the footer, linked to What's new and logged once to the console. What's new renders the bundled `CHANGELOG.md` (Keep a Changelog) and marks the running release.
+  - **Release gate**: `npm test` fails when `CHANGELOG.md` has no `## [x.y.z] - YYYY-MM-DD` section for `package.json`'s version; `npm run release:patch|minor|major` bumps the version.
+* **Verification Prompt for WORCA**:
+  > "Open a resort, then click 'Legal notice' in the footer: verify the Legal notice shows placeholders for every unknown company value and a 'Draft – to be completed' note, and that 'Back' returns to the same resort and search. Open 'Privacy' from the footer and check the location, data recipients, storage and tracking sections. Click the version line in the footer and confirm What's new marks the running version. Confirm the footer shows the same content on every step."
+
+---
+
 ### Later
 * Filter out resorts with fewer than 3 lifts.
 * Fresh snow over the last 24 / 48 / 72 h.
-* Ski equipment checklist. The backlog calls this "US10 checklist", but US10 is the hourly chart (Release 7), so it must take a new number (US16 or later).
+* Ski equipment checklist. The backlog calls this "US10 checklist", but US10 is the hourly chart (Release 7), so it must take a new number (US18 or later).
 * Ask SnowSure follow-up questions.

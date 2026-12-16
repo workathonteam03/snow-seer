@@ -29,6 +29,33 @@ describe('config smoke', () => {
     expect(config.NOTICE_TIMEOUT_MS).toEqual({ info: 4000, success: 4000, warning: 7000 });
   });
 
+  it('COMPANY holds the known company data and leaves every registration value unset (never invented)', () => {
+    expect(Object.isFrozen(config.COMPANY)).toBe(true);
+    expect(config.COMPANY).toMatchObject({
+      name: 'The Snowflow Orchestrators',
+      city: 'Sofia',
+      country: 'Bulgaria',
+      email: 'info@thesnowfloworchestrators.eu',
+    });
+    for (const key of ['legalForm', 'uic', 'vatNumber', 'registeredAddress', 'managingDirector']) {
+      expect(config.COMPANY[key], key).toBeNull();
+    }
+  });
+
+  it('ATTRIBUTION_URLS and SAFETY_DISCLAIMER', () => {
+    expect(Object.isFrozen(config.ATTRIBUTION_URLS)).toBe(true);
+    expect(config.ATTRIBUTION_URLS).toEqual({
+      openMeteo: 'https://open-meteo.com/',
+      ccBy40: 'https://creativecommons.org/licenses/by/4.0/',
+      osmCopyright: 'https://www.openstreetmap.org/copyright',
+      openSkiMap: 'https://openskimap.org',
+      snowsure: 'https://www.snowsure.ai',
+    });
+    expect(config.SAFETY_DISCLAIMER).toBe(
+      'Forecasts can be wrong. Always check the local avalanche bulletin and resort information before you go.',
+    );
+  });
+
   it('no default location remains in src or index.html', () => {
     const files = [...jsFiles(join(root, 'src')), join(root, 'index.html')];
     expect(files.length).toBeGreaterThan(10);

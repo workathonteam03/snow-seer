@@ -44,10 +44,11 @@
   }
 }
 
-/* Minimal styles for rendered (sanitized) markdown in the SnowSure card. */
+/* Minimal styles for rendered (sanitized) markdown in the SnowSure card and the What's new page. */
 .prose-lite h1,
 .prose-lite h2,
-.prose-lite h3 {
+.prose-lite h3,
+.prose-lite h4 {
   font-weight: 600;
   font-size: 1.05rem;
   margin: 0.25rem 0 0.5rem;

@@ -53,6 +53,11 @@ npm run update-resorts   # refresh the OpenSkiMap resort dataset
      by id and by name (the nearest wins), and the nearest 12 are kept. Note: some Overpass rows may be individual
      pistes or lifts rather than whole resorts. Pill: **Live OSM**.
 
+   Links and facts: cards, table rows and the decision card link to the resort on openskimap.org (`?obj=<id>`);
+   Overpass-fallback resorts link to the map position instead (`#zoom/lat/lon`). Lifts, runs and country from the
+   bundled dataset are shown on cards, in the decision card and in the compare view, and omitted when unknown.
+   These are plain links, with no network calls.
+
    To refresh the dataset run `npm run update-resorts`: it re-downloads the OpenSkiMap ski areas and rewrites
    `src/data/skiAreas.json` (commit the result). Behind a proxy Node's `fetch` needs
    `NODE_USE_ENV_PROXY=1 npm run update-resorts`; offline, convert a downloaded file with

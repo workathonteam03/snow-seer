@@ -7,6 +7,8 @@ import { SKIER_PROFILES } from '../lib/decision.js';
 import { summarizeDecision } from '../lib/summary.js';
 import { deriveHourlyHint } from '../lib/hourlyHint.js';
 import { hourlyChart } from './hourlyChart.js';
+import { openSkiMapLink } from './openSkiMapLink.js';
+import { resortFacts, countLabel } from '../lib/resortFacts.js';
 
 const SEVERITY_ICON = {
   'no-go': ['xCircle', 'text-red-700'],
@@ -33,6 +35,20 @@ function tile(iconName, label, value) {
     h('span', { className: 'text-base font-bold tabular-nums text-navy-900' }, value),
     h('span', { className: 'text-xs font-medium text-slate-600' }, label),
   );
+}
+
+/** Banner line: country, lifts, runs (each only when known) and the OpenSkiMap link; null when empty. */
+function factsLine(resort) {
+  const f = resortFacts(resort);
+  const fact = (label, text) => h('span', {}, h('span', { className: 'sr-only' }, `${label}: `), text);
+  const items = [
+    f.country ? fact('Country', f.country.name) : null,
+    f.lifts !== undefined ? fact('Lifts', countLabel(f.lifts, 'lift', 'lifts')) : null,
+    f.runs !== undefined ? fact('Runs', countLabel(f.runs, 'run', 'runs')) : null,
+    openSkiMapLink(resort, { variant: 'text' }),
+  ].filter(Boolean);
+  if (items.length === 0) return null;
+  return h('p', { 'data-testid': 'resort-facts', className: 'mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/90' }, ...items);
 }
 
 function details(row, state) {
@@ -139,6 +155,7 @@ export function renderDecisionCard(container, state, handlers = {}) {
         h('h2', { id: 'decision-title', tabindex: '-1', className: 'text-2xl font-bold tracking-tight text-white' }, resort.name),
         powderAlarm ? powderBadge() : null,
         h('p', { className: 'mt-1 flex items-center gap-1.5 text-sm text-white/90' }, icon('pin', { className: 'h-4 w-4 shrink-0' }), `${where} · ${formatDayLabel(state.date)}`),
+        factsLine(resort),
       ),
     ),
   );

@@ -2,6 +2,7 @@ import { h, fmtValue } from './dom.js';
 import { statusBadge, scoreRing, powderBadge } from './badges.js';
 import { icon } from './icons.js';
 import { formatDayLabel } from '../lib/dates.js';
+import { openSkiMapLink } from './openSkiMapLink.js';
 
 const TH = 'px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-navy-800';
 const TD = 'px-3 py-2.5 text-sm whitespace-nowrap';
@@ -47,6 +48,7 @@ export function renderTable(container, state, handlers) {
           'span',
           { className: 'inline-flex items-center gap-2' },
           h('button', { type: 'button', className: 'text-left font-semibold text-navy-900 hover:underline', onClick: () => handlers.onSelect(resort.id) }, resort.name),
+          openSkiMapLink(resort),
           !loading.weather && powderAlarm ? powderBadge({ size: 'sm' }) : null,
         ),
       ),

@@ -8,9 +8,19 @@ import { mountainScene, profileAvatar, snowflakeMark } from './illustrations.js'
 
 const $ = (id) => document.getElementById(id);
 
+/** The date `renderSidebar` last wrote into the "Other date" field. */
+let selectedDate = null;
+
+const inWindow = (input) => Boolean(input.value) && input.min <= input.value && input.value <= input.max;
+
+function revertDate(input) {
+  if (selectedDate !== null && input.value !== selectedDate) input.value = selectedDate;
+}
+
 /**
  * Wire the hero controls once and mount the hero art, brand mark and profile avatar.
  * `handlers`: onInput, onCommit, onGeolocate, onDate, onLevel, onCompare.
+ * An empty or out-of-window "Other date" reverts silently to the selected date once the field is left.
  */
 export function initSidebar(handlers) {
   $('hero-art').replaceChildren(mountainScene({ variant: 'hero' }));
@@ -27,8 +37,12 @@ export function initSidebar(handlers) {
 
   const dateInput = $('date-input');
   dateInput.addEventListener('change', () => {
-    if (dateInput.value && dateInput.min <= dateInput.value && dateInput.value <= dateInput.max)
-      handlers.onDate(dateInput.value);
+    if (inWindow(dateInput)) handlers.onDate(dateInput.value);
+    // While focused, a typed year passes through out-of-window values: leave them until blur.
+    else if (document.activeElement !== dateInput) revertDate(dateInput);
+  });
+  dateInput.addEventListener('blur', () => {
+    if (!inWindow(dateInput)) revertDate(dateInput);
   });
   // Today / Tomorrow read the date at click time (no stale value across midnight); both lie in the window.
   $('day-today').addEventListener('click', () => handlers.onDate(todayISO()));
@@ -103,6 +117,7 @@ export function renderSidebar(_container, state, handlers) {
   dateInput.min = today;
   dateInput.max = addDaysISO(today, FORECAST_DAYS - 1);
   if (dateInput.value !== state.date) dateInput.value = state.date;
+  selectedDate = state.date;
 
   const choice = dayChoice(state.date, today);
   $('day-today').setAttribute('aria-pressed', String(choice === 'today'));

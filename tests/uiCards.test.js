@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { statusBadge, scoreRing } from '../src/ui/badges.js';
 import { sourceLabel, renderSourcePill } from '../src/ui/sourceLabel.js';
 import { renderDecisionCard } from '../src/ui/decisionCard.js';
+import { formatDayLabel } from '../src/lib/dates.js';
 import { fmtForecastElevation, fmtMetres } from '../src/ui/dom.js';
 import { renderScoreHint } from '../src/ui/scoreHintCard.js';
 import { HINT_NOTE } from '../src/lib/scoreHint.js';
@@ -674,12 +675,59 @@ describe('renderDecisionCard OpenSkiMap facts', () => {
     expect(text).not.toContain('undefined');
   });
 
-  it('decision banner grows instead of clipping', () => {
-    const c = render({ source: 'openskimap', id: ID });
-    const banner = c.querySelector('#decision-title').closest('.relative.overflow-hidden');
+  const LONG_WORD = 'Tianhengshanbingxueyundongdashijie';
+  const LONG_PLACE = 'Niseko, Donaudampfschifffahrtsgesellschaftskapitaen, Japan';
+  const renderLongNames = (conditions = day()) => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const row = makeRow('a', LONG_WORD, conditions);
+    Object.assign(row.resort, {
+      originalName: '中山峠スキー場',
+      source: 'openskimap',
+      id: ID,
+      country: 'JP',
+      lifts: 12,
+      runs: 34,
+    });
+    const location = { label: LONG_PLACE, lat: 42.8, lon: 140.9 };
+    renderDecisionCard(container, state({ rows: [row], selectedResortId: row.resort.id, location }), {});
+    return container;
+  };
+  const pathToBanner = (title) => {
+    const banner = title.closest('.relative.overflow-hidden');
+    const path = [title];
+    while (path.at(-1) !== banner) path.push(path.at(-1).parentElement);
+    return path;
+  };
+
+  it('decision banner text wraps long unbroken names instead of clipping them', () => {
+    const c = renderLongNames();
+    const title = c.querySelector('#decision-title');
+    const backing = title.parentElement;
+    expect([...backing.classList]).toContain('wrap-anywhere');
+    const original = c.querySelector('[data-testid="original-name"]');
+    const facts = c.querySelector('[data-testid="resort-facts"]');
+    const where = [...c.querySelectorAll('p')].find((p) => p.textContent.includes(' from '));
+    for (const line of [title, original, where, facts]) expect(backing.contains(line)).toBe(true);
+    const classes = pathToBanner(title).flatMap((el) => [...el.classList]);
+    expect(classes.filter((n) => /(^|:)(whitespace-nowrap|truncate|line-clamp-.+|text-ellipsis)$/.test(n))).toEqual([]);
+    expect(title.textContent).toBe(LONG_WORD);
+    expect(original.textContent).toBe('中山峠スキー場');
+    expect(where.textContent).toContain(`from ${LONG_PLACE} · ${formatDayLabel(state().date)}`);
+  });
+
+  it('decision banner has no fixed or max height on the path to the title', () => {
+    const c = renderLongNames(day({ snowfallCm: 35 }));
+    expect(c.querySelector('[data-testid="powder-alarm"]')).not.toBeNull();
+    const title = c.querySelector('#decision-title');
+    const path = pathToBanner(title);
+    const banner = path.at(-1);
     expect([...banner.classList]).toEqual(expect.arrayContaining(['min-h-40', 'sm:min-h-44']));
     expect(banner.classList.contains('h-40')).toBe(false);
     expect(banner.classList.contains('sm:h-44')).toBe(false);
+    const fixedHeight = /^(?:[a-z0-9-]+:)*(?:h|max-h)-(?!full\b|auto\b|fit\b|min\b|max\b)[^\s]+$/;
+    expect(path.flatMap((el) => [...el.classList]).filter((n) => fixedHeight.test(n))).toEqual([]);
+    expect(title.parentElement.parentElement.classList.contains('absolute')).toBe(false);
   });
 
   it('Overpass resort gets the map link and no counts', () => {

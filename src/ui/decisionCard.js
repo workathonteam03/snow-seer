@@ -206,9 +206,10 @@ export function renderDecisionCard(container, state, handlers = {}) {
       'div',
       { className: 'on-dark relative p-4' },
       // Own navy backing: snow caps can reach the text, and the scrim alone is too thin there (AA over snow).
+      // It also wraps long unbroken names instead of letting the banner clip them.
       h(
         'div',
-        { className: 'w-fit max-w-full rounded-2xl bg-navy-950/75 px-3 py-2' },
+        { className: 'w-fit max-w-full wrap-anywhere rounded-2xl bg-navy-950/75 px-3 py-2' },
         h(
           'h2',
           { id: 'decision-title', tabindex: '-1', className: 'text-2xl font-bold tracking-tight text-white' },

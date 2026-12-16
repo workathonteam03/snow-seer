@@ -24,9 +24,9 @@ describe('buildMockExplanation', () => {
   it('contains the status, the resort, every reason message and the snow depth', () => {
     const inp = input();
     const md = buildMockExplanation(inp);
-    expect(md).toMatch(/^### 🟡 CAUTION – Nordkette \(Thu 17 Dec\)/);
+    expect(md).toMatch(/^### 🟡 MAYBE – Nordkette \(Thu 17 Dec\)/);
     for (const r of inp.decision.reasons) expect(md).toContain(r.message);
-    expect(md).toContain('**Why this is a CAUTION:**');
+    expect(md).toContain('**Why this is a MAYBE:**');
     expect(md).toContain('workable for your Intermediate level');
     expect(md).toContain('No road-safety data – check road reports for your route.');
     expect(md).toContain('**Snow:**');

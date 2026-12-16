@@ -1,6 +1,7 @@
 import { formatDayLabel } from './dates.js';
 import { SKIER_PROFILES } from './decision.js';
 import { hasPowderAlarm } from './matchScore.js';
+import { statusLabel } from './statusLabel.js';
 
 export const STATUS_EMOJI = Object.freeze({ GO: '🟢', CAUTION: '🟡', 'NO-GO': '🔴', UNKNOWN: '⚪' });
 
@@ -62,9 +63,9 @@ export function buildMockExplanation({ resort, date, conditions, decision, powde
   const levelLabel = levelLabelOf(decision);
   const powder = powderAlarm ?? hasPowderAlarm(conditions);
   const facts = [`${val(c.snowfallCm, 'cm')} fresh ${powder ? 'powder' : 'snow'}`, scorePhrase(decision, levelLabel)].filter(Boolean);
-  const why = status === 'UNKNOWN' ? '**Why there is no verdict:**' : `**Why this is a ${status}:**`;
+  const why = status === 'UNKNOWN' ? '**Why there is no verdict:**' : `**Why this is a ${statusLabel(status)}:**`;
   const lines = [
-    `### ${STATUS_EMOJI[status] ?? '⚪'} ${status} – ${name} (${formatDayLabel(date)})`,
+    `### ${STATUS_EMOJI[status] ?? '⚪'} ${statusLabel(status)} – ${name} (${formatDayLabel(date)})`,
     '',
     VERDICT[status] ?? VERDICT.UNKNOWN,
     '',

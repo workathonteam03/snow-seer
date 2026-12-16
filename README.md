@@ -1,7 +1,7 @@
 # Snow Seer
 
 A single-page ski-resort dashboard. Pick a location and a date. Snow Seer finds ski resorts near you, fetches their
-forecast, and tells you per resort whether to **GO**, take **CAUTION** or stay home (**NO-GO**). It also shows severe
+forecast, and tells you per resort whether to **GO**, take **MAYBE** or stay home (**NO-GO**). It also shows severe
 weather alerts, road-safety warnings, an "Ask SnowSure" explanation, a skier-level selector with a per-level **Match
 Score**, a **❄️ POWDER ALARM** badge, a 7-day outlook with a **GOLDEN SKI DAY 🏆** and a two-resort comparison.
 
@@ -129,16 +129,16 @@ Units: °C, cm of fresh snow per 24 h, km/h of wind, metres of visibility, mm/h 
 |---|---|---|---|---|
 | Ideal temperature (score; inclusive) | −8 … +2 | −10 … +2 | −12 … −3 | −12 … −3 |
 | Fresh snow reason (SNOW_FRESH strictly above) | 2 | 2 | 2 | 2 |
-| CAUTION wind from (cap) | 20 | 30 | 40 | 40 |
+| MAYBE wind from (cap) | 20 | 30 | 40 | 40 |
 | NO-GO wind (strictly above, veto) | 35 | 50 | 65 | **55** |
 | NO-GO cold (strictly below, veto) | −15 | −20 | −28 | −28 |
 | Heavy rain NO-GO (from, mm/h, veto) | 4.0 | 4.0 | 4.0 | 4.0 |
-| Light rain CAUTION (from, mm/h, cap) | 0.1 | 0.1 | 0.1 | 0.1 |
-| Low visibility CAUTION (below, m, cap) | 1000 | 1000 | 1000 | 1000 |
-| Gust CAUTION from (km/h, cap) | 45 | 60 | 70 | 70 |
+| Light rain MAYBE (from, mm/h, cap) | 0.1 | 0.1 | 0.1 | 0.1 |
+| Low visibility MAYBE (below, m, cap) | 1000 | 1000 | 1000 | 1000 |
+| Gust MAYBE from (km/h, cap) | 45 | 60 | 70 | 70 |
 | Gust NO-GO (strictly above, km/h, veto) | 60 | 80 | 95 | 90 |
 | Comfort wind (score plateau up to, km/h) | 15 | 20 | 25 | 25 |
-| Thin base CAUTION (snow depth below, cm, cap) | 20 | 20 | 20 | 20 |
+| Thin base MAYBE (snow depth below, cm, cap) | 20 | 20 | 20 | 20 |
 
 Expert is the former "Advanced" level. Powder Chaser has Expert's safety limits except a lower storm-wind limit
 (55 km/h), so a 60 km/h day with 30 cm of fresh snow is still NO-GO for a Powder Chaser. Its gust limit is 90 km/h (Expert 95).
@@ -149,17 +149,19 @@ Match Score uses the **feels-like** temperature (air temperature when feels-like
 "Light rain" is `0.1 ≤ rain < 4.0` mm/h (0.1 mm/h is Open-Meteo's resolution), "heavy rain" is `≥ 4.0` mm/h, and "low
 visibility" is below 1000 m (the WMO definition of fog).
 
+The status is shown as "Maybe"; the internal code remains `CAUTION`.
+
 **Rule order (hybrid status):**
 
 1. No forecast for the date → **UNKNOWN** (grey), no score.
 2. Any NO-GO safety trigger (wind, gusts, cold, heavy rain) → **NO-GO** (red). A veto always wins: no score, bonus or level
    lifts it.
-3. Otherwise, if temperature, fresh snow or wind is unknown → **CAUTION** (amber) with "incomplete data".
-4. Otherwise the **Match Score** decides: **GO** from 75, **CAUTION** 45–74, **NO-GO** below 45 ("not worth the trip";
+3. Otherwise, if temperature, fresh snow or wind is unknown → **MAYBE** (amber) with "incomplete data".
+4. Otherwise the **Match Score** decides: **GO** from 75, **MAYBE** 45–74, **NO-GO** below 45 ("not worth the trip";
    this NO-GO raises no safety alert).
-5. Any CAUTION trigger (wind or gusts between their CAUTION and NO-GO limits, light rain, low visibility, a known snow base below
+5. Any MAYBE trigger (wind or gusts between their MAYBE and NO-GO limits, light rain, low visibility, a known snow base below
    20 cm) caps a GO at
-   **CAUTION**. A cap never lifts a NO-GO-by-score.
+   **MAYBE**. A cap never lifts a NO-GO-by-score.
 
 The status is always shown as a word next to its colour (pill, ring, summary). The SnowSure mock explanation still
 starts its heading with a coloured-circle emoji; that is markdown content, not a UI icon.
@@ -181,16 +183,16 @@ curve(fresh) = 1 − exp(−min(fresh, avalancheSnow) / freshK)
 - **wind** = 1 up to the level's comfort wind, then falling linearly to 0 at the NO-GO wind limit.
 - **temperature** (feels-like) = 1 inside the ideal range; below it, falling linearly to 0 at the NO-GO cold limit;
   above it, falling to 0 over `warmSpanC` (10 °C).
-- **gusts** = 1 up to the gust CAUTION limit, then falling linearly to 0 at the gust NO-GO limit.
+- **gusts** = 1 up to the gust MAYBE limit, then falling linearly to 0 at the gust NO-GO limit.
 - **visibility** = `visibility / 5000 m`; **rain** = `1 − rain / 4.0 mm/h`.
 
 Snow, wind and temperature are core: a missing one is dropped (weights renormalised) and the status is capped at
-CAUTION. Visibility, rain and gusts are optional: a missing one scores a **neutral 0.5**. The `PARTIAL_DATA` info
+MAYBE. Visibility, rain and gusts are optional: a missing one scores a **neutral 0.5**. The `PARTIAL_DATA` info
 reason ("scored as neutral") appears whenever an optional value (visibility, rain, gusts, snow depth, feels-like) is
 missing, and `confidence` is `full` (everything known), `partial` (something missing) or `none` (no forecast for the
 date).
 
-| Level | Snow | Wind | Temp | Vis | Rain | Gust | freshShare | freshK (cm) | Comfort wind | Gust CAUTION / NO-GO | warmSpanC |
+| Level | Snow | Wind | Temp | Vis | Rain | Gust | freshShare | freshK (cm) | Comfort wind | Gust MAYBE / NO-GO | warmSpanC |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Beginner | 0.25 | 0.25 | 0.25 | 0.10 | 0.10 | 0.05 | 0.30 | 5 | 15 | 45 / 60 | 10 |
 | Intermediate | 0.35 | 0.20 | 0.20 | 0.10 | 0.10 | 0.05 | 0.50 | 8 | 20 | 60 / 80 | 10 |
@@ -210,15 +212,15 @@ The displayed score is capped to its status so the ring never contradicts the ba
 | Status | Displayed score |
 |---|---|
 | GO | raw (75–100) |
-| CAUTION | at most 74 |
+| MAYBE | at most 74 |
 | NO-GO | at most 44 |
 | UNKNOWN | no score (`null`); the ring shows "–" and "No data" |
 
-There is no lower clamp: a capped CAUTION day can show a low number; its colour and word come from the status.
+There is no lower clamp: a capped MAYBE day can show a low number; its colour and word come from the status.
 
 ### Ranking
 
-The cards and the table share one order: status **GO → CAUTION → NO-GO → UNKNOWN**, then the higher **raw** Match Score (the
+The cards and the table share one order: status **GO → MAYBE → NO-GO → UNKNOWN**, then the higher **raw** Match Score (the
 displayed number can be capped, so it does not rank), then the
 nearer resort, then the name. The rank number (#) is the same in both views.
 
@@ -230,7 +232,7 @@ nearer resort, then the name. The rank number (#) is the same in both views.
 | Lift-closing gusts | danger | gusts above the level's gust NO-GO limit |
 | Extreme cold | danger | temperature below the level's NO-GO limit |
 | Heavy rain – wet-snow avalanche risk | danger | rain ≥ 4.0 mm/h |
-| Blizzard risk | danger | fresh snow ≥ 5 cm in the 24 h to 16:00 **and** wind ≥ the level's CAUTION limit |
+| Blizzard risk | danger | fresh snow ≥ 5 cm in the 24 h to 16:00 **and** wind ≥ the level's MAYBE limit |
 | Heavy fresh snow – avalanche risk | warning | fresh snow ≥ 30 cm in the 24 h to 16:00 |
 
 Alerts follow the selected skier level, so every NO-GO caused by a safety veto shows at least one danger alert. A NO-GO
@@ -260,7 +262,7 @@ whether chains are required.
 
 The **7-day outlook** under the decision card shows a Match Score trend line and one button per day (date, status
 word, score, powder alarm). Clicking a day selects that date and re-ranks every resort. The **GOLDEN SKI DAY 🏆** is the
-GO or CAUTION day with the **highest raw Match Score**, then the **most fresh snow** (rounded to 0.1 cm), then the
+GO or MAYBE day with the **highest raw Match Score**, then the **most fresh snow** (rounded to 0.1 cm), then the
 **least wind**, then the **earliest** date. NO-GO and UNKNOWN days are never golden; when no day qualifies the outlook
 says "No golden ski day this week". The ranked cards, the table, the decision card and the comparison show the same
 golden day.

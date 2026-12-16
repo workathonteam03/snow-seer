@@ -52,7 +52,7 @@ const state = (over = {}) => ({
 describe('statusBadge', () => {
   it.each([
     ['GO', 'GO'],
-    ['CAUTION', 'CAUTION'],
+    ['CAUTION', 'MAYBE'],
     ['NO-GO', 'NO-GO'],
     ['UNKNOWN', 'UNKNOWN'],
   ])('%s pill shows the status text and an SVG icon', (status, text) => {
@@ -95,7 +95,13 @@ describe('scoreRing', () => {
   it('sm ring shows the score number', () => {
     const ring = scoreRing(42, 'CAUTION', { size: 'sm' });
     expect(ring.textContent).toBe('42');
-    expect(ring.getAttribute('aria-label')).toBe('CAUTION, score 42 out of 100');
+    expect(ring.getAttribute('aria-label')).toBe('MAYBE, score 42 out of 100');
+  });
+
+  it('CAUTION lg ring shows MAYBE inside', () => {
+    const ring = scoreRing(42, 'CAUTION', { size: 'lg' });
+    expect(ring.textContent).toBe('MAYBE');
+    expect(ring.getAttribute('aria-label')).toBe('MAYBE, score 42 out of 100');
   });
 
   it('UNKNOWN ring: "No data" label and "–"', () => {

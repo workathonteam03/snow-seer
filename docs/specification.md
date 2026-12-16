@@ -51,7 +51,7 @@ To ensure smooth and error-free development, WORCA should implement the project 
 * **Requirements**:
   - Write a clientside decision engine algorithm that processes Open-Meteo weather factors to issue a visual recommendation badge:
     - **GO 🟢**: Temp -10°C to +2°C, Snowfall > 2cm, Wind speed < 30km/h.
-    - **CAUTION 🟡**: Low visibility, high winds (30-50km/h), or light rain.
+    - **MAYBE 🟡**: Low visibility, high winds (30-50km/h), or light rain.
     - **NO-GO 🔴**: Extreme wind (>50km/h), extreme freezing (< -20°C), or heavy rain.
   - Add a **Severe Weather Alert Panel** at the top of the dashboard that highlights danger warnings (e.g., avalanche or blizzard risks) when wind or snow thresholds are crossed.
 * **Verification Prompt for WORCA**: 
@@ -97,7 +97,7 @@ To ensure smooth and error-free development, WORCA should implement the project 
   - **Comparison View (US06)**: Implement a checkbox next to table rows allowing users to select 2 resorts and view them side-by-side in a comparative overlay.
   - **Best Day Finder (US09)**: Query the 7-day Open-Meteo forecast and programmatically display a badge highlighting the optimal skiing day of the upcoming week (calculated by maximum expected snowfall and lowest wind speed).
 * **Verification Prompt for WORCA**: 
-  > "Verify that changing the Skier Level to 'Beginner' automatically updates the recommendations of tougher resorts to 'CAUTION' or 'NO-GO' and test the side-by-side modal rendering."
+  > "Verify that changing the Skier Level to 'Beginner' automatically updates the recommendations of tougher resorts to 'MAYBE' or 'NO-GO' and test the side-by-side modal rendering."
 
 ---
 

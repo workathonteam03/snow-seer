@@ -5,6 +5,7 @@ import { formatRoute, PAGES, STEPS } from './route.js';
 import { addDaysISO } from './dates.js';
 import { FORECAST_DAYS } from '../config.js';
 import { SKIER_LEVELS, DEFAULT_LEVEL, STATUS } from './decision.js';
+import { countLabel } from './resortFacts.js';
 
 const APP_NAME = 'Snow Seer';
 
@@ -164,7 +165,7 @@ export function stepStatusText(state) {
     const unknown = countStatus(rows, STATUS.UNKNOWN);
     const counts = `${countStatus(rows, STATUS.GO)} GO, ${countStatus(rows, STATUS.CAUTION)} MAYBE, ${countStatus(rows, STATUS.NO_GO)} NO-GO`;
     const withoutData = unknown > 0 ? `, ${unknown} without data` : '';
-    return `${rows.length} resorts near ${label}: ${counts}${withoutData}.`;
+    return `${countLabel(rows.length, 'resort', 'resorts')} near ${label}: ${counts}${withoutData}.`;
   }
   if (state.step === 'resort') {
     const row = selectedRow(state);

@@ -135,6 +135,18 @@ describe('sourceLabel / renderSourcePill', () => {
     expect(sourceLabel('other', 3)).toBeNull();
   });
 
+  it('uses the singular for one resort', () => {
+    expect(sourceLabel('openskimap', 1)).toEqual({
+      text: 'OpenSkiMap · 1 resort',
+      title: 'Resorts from OpenSkiMap (data: OpenStreetMap contributors, ODbL)',
+    });
+    expect(sourceLabel('overpass', 1).text).toBe('Live OSM · 1 resort');
+    const el = document.createElement('span');
+    renderSourcePill(el, 'openskimap', 1);
+    expect(el.hidden).toBe(false);
+    expect(el.textContent).toBe('OpenSkiMap · 1 resort');
+  });
+
   it('renderSourcePill sets text, title, tone and hidden', () => {
     const el = document.createElement('span');
     renderSourcePill(el, 'openskimap', 12);

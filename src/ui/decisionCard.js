@@ -9,6 +9,7 @@ import { deriveHourlyHint } from '../lib/hourlyHint.js';
 import { hourlyChart } from './hourlyChart.js';
 import { openSkiMapLink } from './openSkiMapLink.js';
 import { resortFacts, countLabel } from '../lib/resortFacts.js';
+import { emptyLocationPanel } from './emptyState.js';
 
 const SEVERITY_ICON = {
   'no-go': ['xCircle', 'text-red-700'],
@@ -117,6 +118,11 @@ export function renderDecisionCard(container, state, handlers = {}) {
     delete container.dataset.resortId;
     delete container.dataset.chartHour;
     delete container.dataset.chartDate;
+    // No location yet (null or missing): ask for one instead of pointing at an empty list.
+    if (state.location == null) {
+      container.replaceChildren(emptyLocationPanel({ onFocusLocation: handlers.onFocusLocation, locating: Boolean(state.loading?.location) }));
+      return;
+    }
     container.replaceChildren(
       h(
         'div',

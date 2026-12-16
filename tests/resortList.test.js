@@ -19,7 +19,8 @@ const makeRow = (id, name, conditions, distanceKm = 10) => ({
 const LOADING = { location: false, resorts: false, weather: false, snowsure: false, geocode: false };
 const rows = () =>
   rankRows([makeRow('far', 'Far Peak', day({ windKmh: 55 }), 3), makeRow('near', 'Near Hill', day(), 20), makeRow('mid', 'Mid Alp', day({ windKmh: 33 }), 8)]);
-const state = (over = {}) => ({ rows: rows(), loading: LOADING, compareIds: [], selectedResortId: null, ...over });
+// A missing location now means "no location yet", so the default state carries one.
+const state = (over = {}) => ({ rows: rows(), location: { label: 'X', lat: 0, lon: 0 }, loading: LOADING, compareIds: [], selectedResortId: null, ...over });
 
 describe('renderResortCards', () => {
   let container;

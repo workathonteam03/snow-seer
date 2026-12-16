@@ -1,5 +1,5 @@
 import './style.css';
-import { DEBOUNCE_MS, DEFAULT_LOCATION, GEO_TIMEOUT_MS, MIN_QUERY_LEN } from './config.js';
+import { DEBOUNCE_MS, MIN_QUERY_LEN } from './config.js';
 import { createStore } from './state.js';
 import { todayISO } from './lib/dates.js';
 import { DEFAULT_LEVEL, SKIER_LEVELS, collectAlerts } from './lib/decision.js';
@@ -7,7 +7,9 @@ import { debounce } from './lib/debounce.js';
 import { createLatestGuard, createCommitTracker } from './lib/latest.js';
 import { toggleCompareSelection, pruneSelection } from './lib/compare.js';
 import { rankRows, pickSelection } from './lib/ranking.js';
+import { createNoticeCenter } from './lib/noticeCenter.js';
 import { loadDashboard, buildRows } from './services/dashboard.js';
+import { createLocationFlow } from './services/locationFlow.js';
 import { geocodeCity } from './api/geocoding.js';
 import { askSnowSure } from './api/snowsure.js';
 import { describeError, isAborted } from './api/http.js';
@@ -19,7 +21,7 @@ import { renderAlerts, renderRoadAlerts } from './ui/alerts.js';
 import { renderDecisionCard } from './ui/decisionCard.js';
 import { renderWeekTimeline } from './ui/weekTimeline.js';
 import { renderSnowsureCard } from './ui/snowsureCard.js';
-import { renderNotices } from './ui/notices.js';
+import { renderNotices, renderToasts } from './ui/notices.js';
 import { openCompareModal, closeCompareModal } from './ui/compareModal.js';
 
 // Optional demo key; every VITE_* value ends up in the public bundle (see README).
@@ -30,6 +32,7 @@ const els = {
   roadAlerts: $('road-alerts'),
   alerts: $('alerts'),
   notices: $('notices'),
+  toasts: $('toasts'),
   decision: $('decision-card'),
   timeline: $('week-timeline'),
   snowsure: $('snowsure-card'),
@@ -54,12 +57,18 @@ const store = createStore({
   loading: { location: false, resorts: false, weather: false, snowsure: false, geocode: false },
   notices: [],
   weatherError: null,
+  geoHint: null,
   selectedResortId: null,
   compareIds: [],
   snowsure: null,
 });
 
 const setLoading = (patch) => store.setState({ loading: { ...store.getState().loading, ...patch } });
+
+const notices = createNoticeCenter({
+  getNotices: () => store.getState().notices,
+  setNotices: (list) => store.setState({ notices: list }),
+});
 
 // One guard per request family: a newer request aborts the older one and stale results are dropped.
 const loadGuard = createLatestGuard();
@@ -78,6 +87,8 @@ let lastLoadFailed = false;
 // ---------------------------------------------------------------------------
 
 async function selectLocation(loc, { force = false } = {}) {
+  // No default location: without one nothing is selected and nothing is requested.
+  if (!loc) return;
   const key = coordKey(loc);
   if (!force && (key === pendingKey || (key === loadedKey && !lastLoadFailed && pendingKey === null))) return;
 
@@ -86,6 +97,7 @@ async function selectLocation(loc, { force = false } = {}) {
   pendingKey = key;
   snowsureGuard.next(); // drop any SnowSure answer for the previous list
   closeCompareModal();
+  notices.clearScope('load');
   const s = store.getState();
   store.setState({
     location: loc,
@@ -95,13 +107,13 @@ async function selectLocation(loc, { force = false } = {}) {
     weatherError: null,
     selectedResortId: null,
     snowsure: null,
-    notices: s.notices.filter((n) => n.scope !== 'load'),
     loading: { ...s.loading, resorts: true, weather: true, snowsure: false },
   });
 
   try {
     const result = await loadDashboard(loc, { signal: ticket.signal });
     if (!ticket.isCurrent()) return;
+    if (result.notice) notices.add({ ...result.notice, scope: 'load', origin: 'system', key: `load-${result.notice.kind}` });
     const state = store.getState();
     const rows = rankRows(buildRows(result.resorts, result.forecasts, state.date, state.level));
     store.setState({
@@ -110,7 +122,6 @@ async function selectLocation(loc, { force = false } = {}) {
       forecasts: result.forecasts,
       rows,
       weatherError: result.weatherError,
-      notices: result.notice ? [...state.notices, { ...result.notice, scope: 'load' }] : state.notices,
       compareIds: pruneSelection(state.compareIds, result.resorts),
       loading: { ...state.loading, resorts: false, weather: false },
     });
@@ -137,69 +148,19 @@ async function selectLocation(loc, { force = false } = {}) {
 // Geolocation
 // ---------------------------------------------------------------------------
 
-function requestPosition() {
-  return new Promise((resolve, reject) => {
-    if (!('geolocation' in navigator)) {
-      reject(new Error('Geolocation is not supported'));
-      return;
-    }
-    let settled = false;
-    // The API timeout does not cover the time a permission prompt stays open.
-    const timer = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        reject(new Error('Geolocation timed out'));
-      }
-    }, GEO_TIMEOUT_MS);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        resolve(pos);
-      },
-      (err) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        reject(err);
-      },
-      { timeout: GEO_TIMEOUT_MS, maximumAge: 10 * 60 * 1000, enableHighAccuracy: false },
-    );
-  });
-}
-
-const positionToLocation = (pos) => {
-  const lat = pos.coords.latitude;
-  const lon = pos.coords.longitude;
-  return { label: `My location (${lat.toFixed(4)}, ${lon.toFixed(4)})`, lat, lon };
-};
-
-function addNotice(notice) {
-  store.setState({ notices: [...store.getState().notices, notice] });
-}
-
-async function useMyLocation({ startup = false } = {}) {
-  setLoading({ location: true });
-  const noUserCommitSince = userCommits.mark();
-  try {
-    const loc = positionToLocation(await requestPosition());
-    setLoading({ location: false });
-    if (!noUserCommitSince()) return;
+// Startup locates only when permission is already granted; failures never select a location.
+const flow = createLocationFlow({
+  store,
+  nav: navigator,
+  notices,
+  selectLocation,
+  userCommits,
+  clearInput: () => {
     els.locationInput.value = '';
-    store.setState({ locationPreview: null, geocodeError: null });
-    selectLocation(loc);
-  } catch {
-    setLoading({ location: false });
-    if (!noUserCommitSince()) return;
-    if (startup) {
-      addNotice({ kind: 'info', scope: 'app', message: 'Location access unavailable – using Innsbruck as the default.' });
-      selectLocation(DEFAULT_LOCATION);
-    } else {
-      addNotice({ kind: 'info', scope: 'app', message: 'Location access unavailable – keeping the current location.' });
-    }
-  }
-}
+  },
+  focusInput: () => els.locationInput.focus(),
+  isFocusFree: () => document.activeElement === null || document.activeElement === document.body,
+});
 
 // ---------------------------------------------------------------------------
 // Location input (D11): typing previews, committing loads.
@@ -252,8 +213,10 @@ async function onLocationCommit(text) {
   const query = text.trim();
   debouncedGeocode.cancel();
   if (!query) {
-    // "Check conditions" with an empty field shows the results for the loaded location.
+    // "Check conditions" with an empty field shows the results for the loaded location,
+    // or asks for a location when there is none yet.
     if (store.getState().location) focusResults();
+    else els.locationInput.focus();
     return;
   }
   const place = await geocode(query);
@@ -320,7 +283,10 @@ const handlers = {
   onPreviewCommit: commitPreview,
   onSelect: selectResort,
   onToggleCompare: (id) => store.setState({ compareIds: toggleCompareSelection(store.getState().compareIds, id) }),
-  onDismiss: (index) => store.setState({ notices: store.getState().notices.filter((_, i) => i !== index) }),
+  onDismiss: (id) => notices.dismiss(id),
+  onPause: (id, reason) => notices.pause(id, reason),
+  onResume: (id, reason) => notices.resume(id, reason),
+  onFocusLocation: () => els.locationInput.focus(),
   onRetry: () => {
     const { location } = store.getState();
     if (location) selectLocation(location, { force: true });
@@ -337,6 +303,7 @@ function render(state) {
   renderSidebar(null, state, handlers);
   renderAlerts(els.alerts, state.loading.weather ? [] : collectAlerts(state.rows));
   renderNotices(els.notices, state, handlers);
+  renderToasts(els.toasts, state.notices, handlers);
   renderDecisionCard(els.decision, state, handlers);
   renderWeekTimeline(els.timeline, state, handlers);
   renderSnowsureCard(els.snowsure, state);
@@ -350,7 +317,7 @@ store.subscribe(render);
 initSidebar({
   onInput: onLocationInput,
   onCommit: onLocationCommit,
-  onGeolocate: () => useMyLocation(),
+  onGeolocate: () => flow.useMyLocation(),
   onDate: (date) => rebuildRows({ date }),
   onLevel: (level) => {
     if (SKIER_LEVELS.includes(level)) rebuildRows({ level });
@@ -359,4 +326,4 @@ initSidebar({
 });
 
 render(store.getState());
-useMyLocation({ startup: true });
+flow.start();

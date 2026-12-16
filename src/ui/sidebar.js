@@ -2,6 +2,7 @@ import { h } from './dom.js';
 import { SKIER_LEVELS, SKIER_PROFILES } from '../lib/decision.js';
 import { addDaysISO, todayISO, dayChoice, heroTitle } from '../lib/dates.js';
 import { FORECAST_DAYS } from '../config.js';
+import { GEO_MESSAGES } from '../lib/geolocation.js';
 import { icon } from './icons.js';
 import { mountainScene, snowflakeMark } from './illustrations.js';
 
@@ -38,6 +39,22 @@ export function initSidebar(handlers) {
   $('compare-button').addEventListener('click', () => handlers.onCompare());
 }
 
+/** "Use my location": disabled, busy and a spinner in place of its icon while a position is requested. */
+function renderGeolocateButton(button, locating) {
+  button.disabled = locating;
+  const svg = button.querySelector('svg');
+  const spinner = button.querySelector('[data-geo-spinner]');
+  if (locating) {
+    button.setAttribute('aria-busy', 'true');
+    if (svg) svg.setAttribute('hidden', '');
+    if (!spinner) button.insertBefore(h('span', { className: 'spinner', 'aria-hidden': 'true', 'data-geo-spinner': '' }), svg ?? button.firstChild);
+  } else {
+    button.removeAttribute('aria-busy');
+    if (svg) svg.removeAttribute('hidden');
+    spinner?.remove();
+  }
+}
+
 /** Render the sidebar from state. `handlers.onPreviewCommit` commits the geocode preview. */
 export function renderSidebar(_container, state, handlers) {
   const today = todayISO();
@@ -57,11 +74,17 @@ export function renderSidebar(_container, state, handlers) {
 
   const busy = state.loading.location || state.loading.resorts || state.loading.weather;
   $('search-button').disabled = Boolean(state.loading.geocode);
-  $('geolocate-button').disabled = Boolean(state.loading.location);
+  renderGeolocateButton($('geolocate-button'), Boolean(state.loading.location));
 
+  // No default location: without one the pill reads "Locating…" only while a position is requested.
   $('current-location').textContent = state.location
     ? `${busy ? 'Loading' : 'Showing'} resorts near ${state.location.label} (${state.location.lat.toFixed(4)}, ${state.location.lon.toFixed(4)})`
-    : 'Locating…';
+    : state.loading.location
+      ? 'Locating…'
+      : '';
+
+  const hint = state.geoHint ? (GEO_MESSAGES[state.geoHint] ?? '') : '';
+  if ($('geolocate-hint').textContent !== hint) $('geolocate-hint').textContent = hint;
 
   const status = $('location-status');
   if (state.loading.geocode) {

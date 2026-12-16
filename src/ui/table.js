@@ -3,6 +3,7 @@ import { statusBadge, scoreRing, powderBadge } from './badges.js';
 import { icon } from './icons.js';
 import { formatDayLabel } from '../lib/dates.js';
 import { openSkiMapLink } from './openSkiMapLink.js';
+import { EMPTY_LIST_MESSAGE } from './emptyState.js';
 
 const TH = 'px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-navy-800';
 const TD = 'px-3 py-2.5 text-sm whitespace-nowrap';
@@ -16,7 +17,7 @@ export function renderTable(container, state, handlers) {
     return;
   }
   if (rows.length === 0) {
-    container.replaceChildren(h('p', { className: 'p-6 text-sm text-slate-600' }, 'No resorts loaded yet.'));
+    container.replaceChildren(h('p', { className: 'p-6 text-sm text-slate-600' }, state.location == null ? EMPTY_LIST_MESSAGE : 'No resorts loaded yet.'));
     return;
   }
 

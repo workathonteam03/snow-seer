@@ -50,6 +50,16 @@ describe('compare modal', () => {
     expect(cells[1]).toBe('—');
   });
 
+  it('shows a Forecast elevation row before Temperature when some row has one', () => {
+    closeCompareModal();
+    const alpha = { ...makeRow('a', 'Alpha', day()), forecastElevation: { m: 1568, basis: 'mid-mountain' } };
+    openCompareModal(root, [alpha, makeRow('b', 'Beta', null)], { date: '2026-12-15', returnFocusTo: opener });
+    const rows = [...root.querySelectorAll('tbody tr')];
+    const at = rows.findIndex((tr) => tr.querySelector('th').textContent === 'Forecast elevation');
+    expect(rows[at + 1].querySelector('th').textContent).toBe('Temperature');
+    expect([...rows[at].querySelectorAll('td')].map((td) => td.textContent)).toEqual(['1,568 m', '—']);
+  });
+
   it('distance and golden day values', () => {
     const cellsOf = (label) => [...[...root.querySelectorAll('tbody tr')].find((tr) => tr.querySelector('th').textContent === label).querySelectorAll('td')].map((td) => td.textContent);
     expect(cellsOf('Distance (straight line)')).toEqual(['7.0 km, straight line', '7.0 km, straight line']);

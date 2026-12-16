@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import {
   centroidOf,
   toSkiArea,
+  midElevationM,
   transformSkiAreas,
   round5,
   skiAreasWithin,
@@ -86,6 +87,21 @@ describe('round5', () => {
   });
 });
 
+describe('midElevationM', () => {
+  it('is the rounded midpoint', () => {
+    expect(midElevationM(867, 2269)).toBe(1568);
+    expect(midElevationM(905, 2334)).toBe(1620);
+    expect(midElevationM(1000, 1000)).toBe(1000);
+  });
+
+  it('is undefined for a missing end or min > max', () => {
+    expect(midElevationM(undefined, 2000)).toBeUndefined();
+    expect(midElevationM(1000, undefined)).toBeUndefined();
+    expect(midElevationM(1000, NaN)).toBeUndefined();
+    expect(midElevationM(2000, 1000)).toBeUndefined();
+  });
+});
+
 describe('toSkiArea', () => {
   const byId = (id) => fixture.features.find((f) => f.properties.id === id);
 
@@ -98,7 +114,18 @@ describe('toSkiArea', () => {
       country: 'AT',
       lifts: 3,
       runs: 5,
+      elevationM: 1620,
     });
+  });
+
+  it('adds elevationM, the rounded midpoint, from the statistics elevations', () => {
+    const base = byId('a-polygon');
+    const withStats = (statistics) => toSkiArea({ ...base, properties: { ...base.properties, statistics } });
+    expect(withStats({ minElevation: 867, maxElevation: 2269 }).elevationM).toBe(1568);
+    expect(withStats({ minElevation: 867 })).not.toHaveProperty('elevationM');
+    expect(withStats({ maxElevation: 2269 })).not.toHaveProperty('elevationM');
+    expect(withStats({ minElevation: 2000, maxElevation: 1000 })).not.toHaveProperty('elevationM');
+    expect(withStats(undefined)).not.toHaveProperty('elevationM');
   });
 
   it('omits optional fields when unknown', () => {
@@ -350,6 +377,18 @@ describe('bundled profiles src/data/skiAreaProfiles.json', () => {
     const profiles = loadProfiles();
     const near = skiAreasWithin(dataset, INNSBRUCK);
     expect(near.some((a) => profiles[a.id]?.runsKm && Number.isFinite(profiles[a.id]?.maxElevationM))).toBe(true);
+  });
+
+  it('bundled skiAreas elevationM is the profile midpoint for every area (Nordkette 1568)', () => {
+    const profiles = loadProfiles();
+    const bad = [];
+    for (const a of dataset) {
+      const p = profiles[a.id];
+      const expected = midElevationM(p?.minElevationM, p?.maxElevationM);
+      if (a.elevationM !== expected) bad.push(`${a.id} ${a.elevationM} vs ${expected}`);
+    }
+    expect(bad.slice(0, 5)).toEqual([]);
+    expect(dataset.find((a) => a.id === '05f2a87af29f8bfb62a2f603adca4b58fd9bc94b').elevationM).toBe(1568);
   });
 
   it('bundled skiAreas runs/lifts agree with skiAreaProfiles for every area', () => {

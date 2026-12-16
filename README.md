@@ -82,7 +82,8 @@ notice, and the step bar is hidden there.
 3. **Resorts.** Two real sources, tried in order; the header pill names the one that answered. The app never shows
    sample or demo resorts:
    - **OpenSkiMap dataset (primary).** `src/data/skiAreas.json` bundles about 5,100 named OpenSkiMap ski areas
-     (`{id, name, lat, lon, country?, lifts?, runs?}`, `runs` = downhill runs: the centroid of each area's geometry, coordinates rounded to 5
+     (`{id, name, lat, lon, country?, lifts?, runs?, elevationM?}`, `elevationM` = the mid-mountain height `(min+max)/2` from the
+     OpenSkiMap elevation statistics, used for the forecast; `runs` = downhill runs: the centroid of each area's geometry, coordinates rounded to 5
      decimals; abandoned/disused and nordic-only areas are dropped). It is loaded lazily as a separate chunk, not in
      the main bundle. It is searched in widening rings of 50 → 100 → 200 → 400 km (`SEARCH_RADII_M`), stopping at the
      first ring that holds a resort. Those areas are sorted by distance, deduplicated by name, and the **nearest 12**
@@ -110,8 +111,12 @@ notice, and the step bar is hidden there.
    the script fails and writes neither file. Behind a corporate proxy Node's `fetch` needs
    `NODE_USE_ENV_PROXY=1 npm run update-resorts`; offline, convert a downloaded file with
    `node scripts/update-resorts.mjs --input <file.geojson>`.
-4. **Weather.** One batched Open-Meteo request for all resorts (`forecast_days=7`, `past_days=2`, `timezone=auto`; hourly temperature,
-   apparent temperature, snowfall, precipitation, rain, wind, wind gusts, visibility, snow depth and `weather_code`).
+4. **Weather.** Two batched Open-Meteo requests per load, made together: **mid-mountain** (the resorts with
+   `elevationM`, with `elevation=` per resort) for the conditions, verdict, score, hourly chart and outlook, and
+   **resort location** (all resorts, no `elevation`) for the road warnings and as the ski forecast of resorts without
+   elevation data. The decision card says which height the values are for ("Forecast for N m"). Both use
+   `forecast_days=7`, `past_days=2`, `timezone=auto`; hourly temperature, apparent temperature,
+   snowfall, precipitation, rain, wind, wind gusts, visibility, snow depth and `weather_code`).
    The two past days are input to the fresh-snow sum only and are never shown. Changing the date
    (today … today + 6) or the skier level, opening a resort or going back to the overview re-uses the cached forecast
    and makes no new request; only a new location (or **Retry**) does.
@@ -301,7 +306,7 @@ For the **selected resort on the selected date**, urgent banners appear above th
 | SNOW CHAINS RECOMMENDED | warning | 20 cm or more of fresh snow over the day |
 
 Both warnings are for the **resort area** and say so: check road reports for your route; local authorities decide
-whether chains are required.
+whether chains are required. Road warnings use the forecast at the resort location (valley level), not mid-mountain.
 
 ### Golden ski day
 

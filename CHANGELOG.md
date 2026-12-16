@@ -8,6 +8,10 @@ All notable changes to Snow Seer are documented in this file. The format is base
 
 - Lift and run counts in the resort table (under the name) and on the decision card (#49).
 
+### Fixed
+
+- Forecasts, verdicts and the hourly chart now use the ski area's mid-mountain elevation instead of the valley-side height at its centre; road warnings stay at valley level, and the decision card shows the forecast elevation (#4).
+
 ## [1.0.0] - 2026-12-16
 
 ### Added

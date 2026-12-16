@@ -23,7 +23,7 @@ export function createSkiAreasLoader(importModule) {
 }
 
 /** The bundled OpenSkiMap dataset, imported lazily (own chunk). */
-const loadSkiAreasDefault = createSkiAreasLoader(() => import('../data/skiAreas.json'));
+export const loadBundledSkiAreas = createSkiAreasLoader(() => import('../data/skiAreas.json'));
 
 const throwIfAborted = (signal) => {
   if (signal?.aborted) throw new ApiError('aborted', 'Request aborted');
@@ -64,7 +64,7 @@ function found(hits, origin, source, radiusM) {
  * asked, ring by ring; a ring where every mirror fails ends the search with an error notice
  * and no resorts (`source: null`). An abort is rethrown so the newer location wins.
  */
-export async function loadResorts(origin, { fetchImpl, signal, loadSkiAreas = loadSkiAreasDefault } = {}) {
+export async function loadResorts(origin, { fetchImpl, signal, loadSkiAreas = loadBundledSkiAreas } = {}) {
   const areas = await availableSkiAreas(loadSkiAreas);
   throwIfAborted(signal);
   if (areas) {

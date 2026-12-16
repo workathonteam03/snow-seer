@@ -32,3 +32,14 @@ export function fmtDistance(km) {
   const text = fmtValue(km, 1, 'km');
   return text === '—' ? text : `${text}, straight line`;
 }
+
+/** Whole metres, grouped like the resort profile sentence: "1,568 m". */
+export function fmtMetres(m) {
+  return `${new Intl.NumberFormat('en-GB').format(Math.round(m))} m`;
+}
+
+/** The caption naming the height the ski values are for (see `forecastElevationOf`), or `null` without one. */
+export function fmtForecastElevation(fe) {
+  if (!fe) return null;
+  return `Forecast for ${fmtMetres(fe.m)} (${fe.basis === 'mid-mountain' ? 'mid-mountain' : 'resort location'})`;
+}

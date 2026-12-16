@@ -1,4 +1,4 @@
-import { h, fmtValue, fmtDistance } from './dom.js';
+import { h, fmtValue, fmtDistance, fmtForecastElevation } from './dom.js';
 import { scoreRing, powderBadge } from './badges.js';
 import { icon } from './icons.js';
 import { mountainScene } from './illustrations.js';
@@ -155,6 +155,7 @@ export function renderDecisionCard(container, state, handlers = {}) {
   const [tint, tintIcon] = SUMMARY_TINT[status] ?? SUMMARY_TINT.UNKNOWN;
   const hasScore = typeof score === 'number' && status !== 'UNKNOWN';
   const hourly = row.hourly ?? null;
+  const elevationText = fmtForecastElevation(row.forecastElevation);
   const onActiveHour = (hour) => {
     if (hour === null) delete container.dataset.chartHour;
     else container.dataset.chartHour = String(hour);
@@ -203,6 +204,7 @@ export function renderDecisionCard(container, state, handlers = {}) {
         tile('wind', 'Wind', fmtValue(c?.windKmh, 0, 'km/h')),
         tile('snow', 'Fresh snow', fmtValue(c?.snowfallCm, 1, 'cm')),
       ),
+      elevationText ? h('p', { 'data-testid': 'forecast-elevation', className: 'text-center text-xs text-slate-600' }, elevationText) : null,
       h(
         'p',
         { 'data-testid': 'decision-summary', className: `flex items-start gap-2 rounded-2xl px-4 py-3 text-sm font-medium ring-1 ${tint}` },

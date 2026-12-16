@@ -37,10 +37,15 @@ export function createLocationFlow({
   let geoErrorId = null;
   /** A click that joined the pending request: its success counts as a click, not a startup success. */
   let clickJoined = false;
+  /** True while nothing was committed since the request, or since the click that joined it. */
+  let noUserCommitSince;
 
   function locate({ startup }) {
     if (inFlight) {
-      if (!startup) clickJoined = true;
+      if (!startup) {
+        clickJoined = true;
+        noUserCommitSince = userCommits.mark();
+      }
       return inFlight;
     }
     clickJoined = false;
@@ -52,7 +57,7 @@ export function createLocationFlow({
 
   async function runLocate({ startup }) {
     setLoading({ location: true });
-    const noUserCommitSince = userCommits.mark();
+    noUserCommitSince = userCommits.mark();
     let pos;
     try {
       pos = await requestPosition({ geolocation: nav?.geolocation, timeoutMs, timers });
@@ -74,7 +79,7 @@ export function createLocationFlow({
     }
     if (!noUserCommitSince()) return;
     clearInput();
-    store.setState({ locationPreview: null, geocodeError: null });
+    store.setState({ locationMatches: null, geocodeError: null });
     selectLocation(positionToLocation(pos), { startup: startup && !clickJoined });
   }
 

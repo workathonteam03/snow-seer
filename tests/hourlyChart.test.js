@@ -263,15 +263,15 @@ describe('hourlyChart', () => {
     expect(slot).not.toBeNull();
     expect(slot.compareDocumentPosition(svg) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(tip.className).not.toMatch(/absolute|whitespace-nowrap/);
-    const placeholder = q(el, '[data-role="readout-placeholder"]');
+    expect(el.textContent).not.toContain('Hover or tap an hour');
+    expect(el.querySelector('[data-role="readout-placeholder"]')).toBeNull();
+    expect(slot.textContent).toBe('');
     expect(tip.hidden).toBe(true);
-    expect(placeholder.hidden).toBe(false);
     for (const hour of [8, 17]) {
       const active = render(hours(), { activeHour: hour });
       expect(tooltip(active.el).style.left).toBe('');
       expect(tooltip(active.el).style.right).toBe('');
       expect(tooltip(active.el).hidden).toBe(false);
-      expect(q(active.el, '[data-role="readout-placeholder"]').hidden).toBe(true);
     }
   });
 

@@ -1,4 +1,4 @@
-import { h, fmtValue, fmtDistance } from './dom.js';
+import { h, fmtValue, fmtDistance, fmtMetres } from './dom.js';
 import { statusBadge, scoreRing } from './badges.js';
 import { icon } from './icons.js';
 import { mountainScene } from './illustrations.js';
@@ -40,6 +40,7 @@ export function openCompareModal(root, rows, { date, returnFocusTo }) {
     ['Country', (r) => resortFacts(r.resort).country?.name ?? '—', (r) => resortFacts(r.resort).country !== undefined],
     ['Lifts', (r) => String(resortFacts(r.resort).lifts ?? '—'), (r) => resortFacts(r.resort).lifts !== undefined],
     ['Runs', (r) => String(resortFacts(r.resort).runs ?? '—'), (r) => resortFacts(r.resort).runs !== undefined],
+    ['Forecast elevation', (r) => (r.forecastElevation ? fmtMetres(r.forecastElevation.m) : '—'), (r) => r.forecastElevation != null],
     ['Temperature', (r) => fmtValue(r.conditions?.temperatureC, 1, '°C')],
     ['Snow 24 h', (r) => fmtValue(r.conditions?.snowfallCm, 1, 'cm')],
     ['Snow depth', (r) => fmtValue(r.conditions?.snowDepthCm, 0, 'cm')],

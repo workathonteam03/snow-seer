@@ -6,6 +6,7 @@ import {
   summarizeDay,
   summarizeWeek,
   sliceDayHours,
+  forecastElevationOf,
   WeatherParseError,
 } from '../src/lib/weather.js';
 import { SKI_HOURS, CHART_HOURS } from '../src/config.js';
@@ -47,6 +48,21 @@ describe('buildForecastUrl', () => {
   it('comma-joins coordinates rounded to 4 decimals', () => {
     expect(url.searchParams.get('latitude')).toBe('47.1235,46.5');
     expect(url.searchParams.get('longitude')).toBe('11.9877,10.25');
+  });
+
+  it('adds an aligned, rounded elevation list in point order', () => {
+    const u = new URL(buildForecastUrl([{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }], { elevations: [1568, 2000.4] }));
+    expect(u.searchParams.get('elevation')).toBe('1568,2000');
+  });
+
+  it('has no elevation key without elevations', () => {
+    expect(url.searchParams.has('elevation')).toBe(false);
+  });
+
+  it.each([[[1568]], [[1568, 2000, 2100]], [[1568, NaN]], [[1568, undefined]], [[1568, '2000']], [1568]])('refuses elevations %j', (elevations) => {
+    const build = () => buildForecastUrl([{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }], { elevations });
+    expect(build).toThrow(TypeError);
+    expect(build).toThrow('elevations must be finite metres aligned with points');
   });
 
   it('honours the days option', () => {
@@ -304,5 +320,21 @@ describe('sliceDayHours', () => {
     expect(CHART_HOURS).toEqual({ from: 8, to: 17 });
     expect(SKI_HOURS).toEqual({ from: 9, to: 16 });
     expect(sliceDayHours(fixture, '2026-12-15', { from: 9, to: 11 }).map((x) => x.hour)).toEqual([9, 10, 11]);
+  });
+});
+
+describe('forecastElevationOf', () => {
+  it('reports mid-mountain for a resort with elevationM, rounded from the response', () => {
+    expect(forecastElevationOf({ elevationM: 1568 }, { elevation: 1567.6 })).toEqual({ m: 1568, basis: 'mid-mountain' });
+  });
+
+  it('reports the resort location for a resort without elevationM', () => {
+    expect(forecastElevationOf({}, { elevation: 1097 })).toEqual({ m: 1097, basis: 'location' });
+  });
+
+  it('is null without a forecast or a finite response elevation', () => {
+    expect(forecastElevationOf({ elevationM: 1568 }, null)).toBeNull();
+    expect(forecastElevationOf({ elevationM: 1568 }, {})).toBeNull();
+    expect(forecastElevationOf({ elevationM: 1568 }, { elevation: NaN })).toBeNull();
   });
 });

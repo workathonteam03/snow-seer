@@ -75,15 +75,19 @@ notice, and the step bar is hidden there.
    position fails you get "Couldn't get a position, try again or type a city" or "Took too long, try again"; when
    location access is blocked, a hint stays under the button until it is allowed again. Every selected location is
    logged to the console: `[SnowSeer] Location selected: <label> lat <lat> lon <lon>`.
-2. **City search.** Typing (debounced 600 ms, at least 2 characters) only **previews** the match
-   (`Munich, Bavaria, Germany`) via the Open-Meteo geocoding API. Press **Enter**, click **Check conditions** or click the
-   preview to load that place. Typing alone never queries OpenStreetMap or the weather API. **Check conditions**
+2. **City search.** Typing (debounced 600 ms, at least 2 characters) only **previews** the matching places
+   (`Vail, Colorado, United States`) via the Open-Meteo geocoding API, up to 10. When places carry exactly the typed name,
+   only those are listed; places with a ski area within 25 km come first, then the geocoder's order. Both the "St." and
+   "St" spellings are tried. Press **Enter** or click **Check conditions** to load the place when one matches; when
+   several do, they are listed and nothing loads until you pick one. Clicking a listed place loads that place.
+   Typing alone never queries OpenStreetMap or the weather API. **Check conditions**
    navigates to the Resorts overview (`#/resorts?…`) for that search; with an empty field it opens the overview of the
    current location, or puts the cursor in the city field when there is none.
 3. **Resorts.** Two real sources, tried in order; the header pill names the one that answered. The app never shows
    sample or demo resorts:
    - **OpenSkiMap dataset (primary).** `src/data/skiAreas.json` bundles about 5,100 named OpenSkiMap ski areas
-     (`{id, name, lat, lon, country?, lifts?, runs?}`, `runs` = downhill runs: the centroid of each area's geometry, coordinates rounded to 5
+     (`{id, name, lat, lon, country?, lifts?, runs?, elevationM?}`, `elevationM` = the mid-mountain height `(min+max)/2` from the
+     OpenSkiMap elevation statistics, used for the forecast; `runs` = downhill runs: the centroid of each area's geometry, coordinates rounded to 5
      decimals; abandoned/disused and nordic-only areas are dropped). It is loaded lazily as a separate chunk, not in
      the main bundle. It is searched in widening rings of 50 → 100 → 200 → 400 km (`SEARCH_RADII_M`), stopping at the
      first ring that holds a resort. Those areas are sorted by distance, deduplicated by name, and the **nearest 12**
@@ -111,8 +115,12 @@ notice, and the step bar is hidden there.
    the script fails and writes neither file. Behind a corporate proxy Node's `fetch` needs
    `NODE_USE_ENV_PROXY=1 npm run update-resorts`; offline, convert a downloaded file with
    `node scripts/update-resorts.mjs --input <file.geojson>`.
-4. **Weather.** One batched Open-Meteo request for all resorts (`forecast_days=7`, `past_days=2`, `timezone=auto`; hourly temperature,
-   apparent temperature, snowfall, precipitation, rain, wind, wind gusts, visibility, snow depth and `weather_code`).
+4. **Weather.** Two batched Open-Meteo requests per load, made together: **mid-mountain** (the resorts with
+   `elevationM`, with `elevation=` per resort) for the conditions, verdict, score, hourly chart and outlook, and
+   **resort location** (all resorts, no `elevation`) for the road warnings and as the ski forecast of resorts without
+   elevation data. The decision card says which height the values are for ("Forecast for N m"). Both use
+   `forecast_days=7`, `past_days=2`, `timezone=auto`; hourly temperature, apparent temperature,
+   snowfall, precipitation, rain, wind, wind gusts, visibility, snow depth and `weather_code`).
    The two past days are input to the fresh-snow sum only and are never shown. Changing the date
    (today … today + 6) or the skier level, opening a resort or going back to the overview re-uses the cached forecast
    and makes no new request; only a new location (or **Retry**) does.
@@ -300,7 +308,7 @@ For the **selected resort on the selected date**, urgent banners appear above th
 | SNOW CHAINS RECOMMENDED | warning | 20 cm or more of fresh snow over the day |
 
 Both warnings are for the **resort area** and say so: check road reports for your route; local authorities decide
-whether chains are required.
+whether chains are required. Road warnings use the forecast at the resort location (valley level), not mid-mountain.
 
 ### Golden ski day
 

@@ -12,6 +12,11 @@ All notable changes to Snow Seer are documented in this file. Since 1.2.0, new e
 
 - The ranked resort table fits its columns on desktop screens (#72).
 
+### Fixed
+
+- City search lists every place with the searched name (ski destinations first) instead of loading the first geocoder hit; "St Moritz" and "St. Anton" now find the ski towns (#2).
+- Forecasts, verdicts and the hourly chart now use the ski area's mid-mountain elevation instead of the valley-side height at its centre; road warnings stay at valley level, and the decision card shows the forecast elevation (#4).
+
 ### Removed
 
 - "Ask SnowSure" AI explanation card, its API client and the `VITE_SNOWSURE_API_KEY` setting.

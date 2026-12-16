@@ -19,7 +19,7 @@ const html = readFileSync(join(root, 'index.html'), 'utf8');
 const LOADING = { location: false, resorts: false, weather: false, geocode: false };
 const state = (over = {}) => ({
   location: null,
-  locationPreview: null,
+  locationMatches: null,
   geocodeError: null,
   geoHint: null,
   date: '2026-12-15',

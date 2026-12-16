@@ -23,6 +23,15 @@ export const PAST_DAYS = 2;
 
 export const GEO_TIMEOUT_MS = 8000;
 
+/** City search: results asked for per geocoder request, and the cap on the shown list. */
+export const GEOCODE_RESULT_COUNT = 10;
+
+/** A searched place with a bundled ski area within this radius is listed first. */
+export const PLACE_SKI_NEARBY_KM = 25;
+
+/** How long a search waits for the ski data, after the geocoder answered, before it skips that ordering. */
+export const SKI_RANK_WAIT_MS = 1500;
+
 /** How long a notice that closes by itself stays (ms). Errors and system warnings persist. */
 export const NOTICE_TIMEOUT_MS = Object.freeze({ info: 4000, success: 4000, warning: 7000 });
 /** At most this many notices show at once; the oldest is evicted first (non-errors before errors). */

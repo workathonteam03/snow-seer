@@ -39,6 +39,16 @@
     outline-color: var(--color-sky-600);
   }
 
+  /* The location field is the pill, not its borderless input, so the pill carries the ring (#33). */
+  .location-pill:focus-within {
+    outline: 3px solid var(--color-sky-600);
+    outline-offset: 2px;
+  }
+
+  .location-pill input:focus-visible {
+    outline: none;
+  }
+
   summary {
     cursor: pointer;
   }

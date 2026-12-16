@@ -3,6 +3,8 @@ import { statusBadge, scoreRing, powderBadge } from './badges.js';
 import { icon } from './icons.js';
 import { mountainScene } from './illustrations.js';
 import { formatDayLabel } from '../lib/dates.js';
+import { openSkiMapLink } from './openSkiMapLink.js';
+import { resortFacts, countLabel } from '../lib/resortFacts.js';
 import { EMPTY_LIST_MESSAGE } from './emptyState.js';
 
 function stat(iconName, label, value) {
@@ -42,6 +44,7 @@ export function renderResortCards(container, state, handlers) {
       const { resort, conditions: c, decision, score, powderAlarm, goldenDay } = row;
       const selected = resort.id === selectedResortId;
       const checked = compareIds.includes(resort.id);
+      const facts = resortFacts(resort);
       return h(
         'li',
         {
@@ -75,6 +78,7 @@ export function renderResortCards(container, state, handlers) {
                   'div',
                   { className: 'flex flex-wrap items-center gap-2' },
                   h('a', { href: handlers.resortHref(resort.id), className: 'text-left text-base font-semibold text-navy-900 hover:underline' }, resort.name),
+                  openSkiMapLink(resort),
                   !loading.weather && powderAlarm ? powderBadge({ size: 'sm' }) : null,
                 ),
                 h('p', { className: 'text-xs text-slate-600' }, fmtDistance(resort.distanceKm)),
@@ -88,6 +92,9 @@ export function renderResortCards(container, state, handlers) {
               stat('snow', 'Fresh snow', wait(fmtValue(c?.snowfallCm, 1, 'cm'))),
               stat('wind', 'Wind', wait(fmtValue(c?.windKmh, 0, 'km/h'))),
               stat('ruler', 'Distance', fmtValue(resort.distanceKm, 1, 'km')),
+              facts.lifts !== undefined ? stat('lift', 'Lifts', countLabel(facts.lifts, 'lift', 'lifts')) : null,
+              facts.runs !== undefined ? stat('mountain', 'Runs', countLabel(facts.runs, 'run', 'runs')) : null,
+              facts.country ? stat('pin', 'Country', facts.country.name) : null,
             ),
           ),
         ),

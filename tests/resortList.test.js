@@ -193,3 +193,68 @@ describe('renderTable', () => {
     expect(container.textContent).toContain('No resorts loaded yet.');
   });
 });
+
+describe('OpenSkiMap link and resort facts', () => {
+  const ID = '0018ac9167d2eb926dddd7c3e295025348af7ef3';
+  const withResort = (over) => {
+    const r = makeRow('near', 'Near Hill', day(), 20);
+    r.resort = { ...r.resort, source: 'openskimap', id: ID, lat: 47, lon: 11, country: 'AT', lifts: 12, runs: 34, ...over };
+    return r;
+  };
+  const osmRow = () => {
+    const r = makeRow('osm-way-1', 'Osm Hill', day(), 5);
+    r.resort = { ...r.resort, source: 'osm', lat: 47.5, lon: 11.5 };
+    return r;
+  };
+  let container;
+  const handlers = { resortHref: (id) => '#/resort/' + id, onToggleCompare: vi.fn() };
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    container = document.createElement('ol');
+    document.body.append(container);
+    handlers.onToggleCompare.mockClear();
+  });
+
+  it('card has an OpenSkiMap link beside (not inside) the name link', () => {
+    renderResortCards(container, state({ rows: [withResort()] }), handlers);
+    const link = container.querySelector('a[data-testid="openskimap-link"]');
+    expect(link.getAttribute('href')).toBe(`https://openskimap.org/?obj=${ID}`);
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link.getAttribute('aria-label')).toBe('View Near Hill on OpenSkiMap (opens in a new tab)');
+    expect(link.dataset.linkKind).toBe('area');
+    expect(link.closest('button')).toBeNull();
+    expect(link.closest('a')).toBe(link);
+    const name = [...container.querySelectorAll('a')].find((a) => a.textContent === 'Near Hill');
+    expect(name.getAttribute('href')).toBe(`#/resort/${ID}`);
+    expect(name.contains(link)).toBe(false);
+    expect(name.closest('button')).toBeNull();
+  });
+
+  it('card shows lifts, runs and country; zero is kept', () => {
+    renderResortCards(container, state({ rows: [withResort()] }), handlers);
+    expect(container.textContent).toContain('Lifts: 12 lifts');
+    expect(container.textContent).toContain('34 runs');
+    expect(container.textContent).toContain('Austria');
+    renderResortCards(container, state({ rows: [withResort({ lifts: 0 })] }), handlers);
+    expect(container.textContent).toContain('0 lifts');
+  });
+
+  it('Overpass card gets a map link and no stats', () => {
+    renderResortCards(container, state({ rows: [osmRow()] }), handlers);
+    expect(container.querySelector('a[data-testid="openskimap-link"]').dataset.linkKind).toBe('map');
+    expect(container.querySelector('a[data-testid="openskimap-link"]').getAttribute('href')).toBe('https://openskimap.org/#13/47.5/11.5');
+    for (const w of ['Lifts', 'Runs', 'Country', 'undefined']) expect(container.textContent).not.toContain(w);
+  });
+
+  it('no link when there is no usable URL', () => {
+    renderResortCards(container, state(), handlers);
+    expect(container.querySelector('a[data-testid="openskimap-link"]')).toBeNull();
+  });
+
+  it('table name cell has the link and the header is unchanged', () => {
+    renderTable(container, state({ rows: [withResort()] }), handlers);
+    expect(container.querySelector('tbody td:nth-child(3) a[data-testid="openskimap-link"]')).not.toBeNull();
+    expect(container.querySelectorAll('thead th')).toHaveLength(10);
+  });
+});

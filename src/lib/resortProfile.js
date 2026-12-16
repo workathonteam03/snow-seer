@@ -84,8 +84,8 @@ function liftsSentence({ lifts }) {
 }
 
 function factsOf(resort) {
+  // No country here: the decision card on the same detail step already shows it.
   const facts = [];
-  if (resort.country) facts.push({ label: 'Country', value: String(resort.country) });
   if (Number.isFinite(resort.distanceKm)) facts.push({ label: 'Distance', value: fmtDistance(resort.distanceKm) });
   if (Number.isFinite(resort.lifts)) facts.push({ label: 'Lifts', value: fmt(resort.lifts) });
   if (Number.isFinite(resort.runs)) facts.push({ label: 'Runs', value: fmt(resort.runs) });

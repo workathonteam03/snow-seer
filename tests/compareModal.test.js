@@ -80,4 +80,17 @@ describe('compare modal', () => {
     root.querySelector('button[aria-label="Close comparison"]').click();
     expect(root.querySelector('[role="dialog"]')).toBeNull();
   });
+  it('shows Country/Lifts/Runs rows only when a compared resort has the fact; unknown is a dash, zero is 0', () => {
+    const a = makeRow('a', 'Alpha', day());
+    a.resort = { ...a.resort, country: 'AT', lifts: 0, runs: 5 };
+    const b = makeRow('b', 'Beta', day());
+    openCompareModal(root, [a, b], { date: '2026-12-15', returnFocusTo: opener });
+    const labels = [...root.querySelectorAll('tbody th')].map((th) => th.textContent);
+    expect(labels.slice(0, 4)).toEqual(['Distance (straight line)', 'Country', 'Lifts', 'Runs']);
+    const cells = (l) => [...[...root.querySelectorAll('tbody tr')].find((tr) => tr.querySelector('th').textContent === l).querySelectorAll('td')].map((td) => td.textContent);
+    expect(cells('Lifts')).toEqual(['0', '—']);
+    expect(cells('Country')).toEqual(['Austria', '—']);
+    expect(root.textContent).not.toContain('undefined');
+    expect(document.activeElement).toBe(root.querySelector('button[aria-label="Close comparison"]'));
+  });
 });

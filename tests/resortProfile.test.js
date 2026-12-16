@@ -61,12 +61,13 @@ describe('describeResort', () => {
   });
 
   it('collects the facts present on the resort', () => {
-    expect(describeResort(resort, null).facts).toEqual([
-      { label: 'Country', value: 'AT' },
+    const facts = describeResort(resort, null).facts;
+    expect(facts).toEqual([
       { label: 'Distance', value: '12.3 km, straight line' },
       { label: 'Lifts', value: '14' },
       { label: 'Runs', value: '25' },
     ]);
+    expect(facts.map((f) => f.label)).not.toContain('Country');
   });
 
   it('exports labels in easiest-first order', () => {

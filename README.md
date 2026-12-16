@@ -75,7 +75,7 @@ Example: `#/resorts?loc=Munich&lat=48.1374&lon=11.5755&date=2026-12-17&level=int
 3. **Resorts.** Two real sources, tried in order; the header pill names the one that answered. The app never shows
    sample or demo resorts:
    - **OpenSkiMap dataset (primary).** `src/data/skiAreas.json` bundles about 5,100 named OpenSkiMap ski areas
-     (`{id, name, lat, lon, country?, lifts?, runs?}`: the centroid of each area's geometry, coordinates rounded to 5
+     (`{id, name, lat, lon, country?, lifts?, runs?}`, `runs` = downhill runs: the centroid of each area's geometry, coordinates rounded to 5
      decimals; abandoned/disused and nordic-only areas are dropped). It is loaded lazily as a separate chunk, not in
      the main bundle. It is searched in widening rings of 50 → 100 → 200 → 400 km (`SEARCH_RADII_M`), stopping at the
      first ring that holds a resort. Those areas are sorted by distance, deduplicated by name, and the **nearest 12**
@@ -88,6 +88,13 @@ Example: `#/resorts?loc=Munich&lat=48.1374&lon=11.5755&date=2026-12-17&level=int
      type counts as a failed mirror, and the next mirror is tried. Nameless entries are skipped, duplicates are merged
      by id and by name (the nearest wins), and the nearest 12 are kept. Note: some Overpass rows may be individual
      pistes or lifts rather than whole resorts. Pill: **Live OSM**.
+
+   Links and facts: cards, table rows and the decision card link to the resort on openskimap.org (`?obj=<id>`);
+   Overpass-fallback resorts link to the map position instead (`#zoom/lat/lon`). On the Resorts overview, lifts, runs
+   (downhill runs) and country from the bundled dataset are shown on the cards and in the compare view; the table's
+   resort cell carries the link only. On the resort detail step the decision card shows the country and the link,
+   and lifts and runs are in the resort profile below it. Unknown values are omitted. These are plain links, with no
+   network calls.
 
    To refresh the data run `npm run update-resorts`: it re-downloads the OpenSkiMap ski areas and writes two files
    from the same export, `src/data/skiAreas.json` (override with `--output`) and `src/data/skiAreaProfiles.json`
@@ -276,7 +283,7 @@ keys, Home, End and Escape, to see all four values. "Show hourly table" gives th
 ## Resort profile
 
 The Resort detail shows an **About <resort>** card with up to three sentences (elevation range and vertical drop, km
-of downhill runs by difficulty, lifts by type) and a short fact list (country, distance, lifts, runs).
+of downhill runs by difficulty, lifts by type) and a short fact list (distance, lifts, runs).
 
 - **Where the text comes from.** `src/data/skiAreaProfiles.json` holds the OpenSkiMap `statistics` of each ski area,
   generated offline by `npm run update-resorts` from the same export as `skiAreas.json`. The text is built in the

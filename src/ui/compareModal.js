@@ -3,6 +3,7 @@ import { statusBadge, scoreRing } from './badges.js';
 import { icon } from './icons.js';
 import { mountainScene } from './illustrations.js';
 import { formatDayLabel } from '../lib/dates.js';
+import { resortFacts } from '../lib/resortFacts.js';
 
 let cleanup = null;
 
@@ -36,6 +37,9 @@ export function openCompareModal(root, rows, { date, returnFocusTo }) {
 
   const lines = [
     ['Distance (straight line)', (r) => fmtDistance(r.resort.distanceKm)],
+    ['Country', (r) => resortFacts(r.resort).country?.name ?? '—', (r) => resortFacts(r.resort).country !== undefined],
+    ['Lifts', (r) => String(resortFacts(r.resort).lifts ?? '—'), (r) => resortFacts(r.resort).lifts !== undefined],
+    ['Runs', (r) => String(resortFacts(r.resort).runs ?? '—'), (r) => resortFacts(r.resort).runs !== undefined],
     ['Temperature', (r) => fmtValue(r.conditions?.temperatureC, 1, '°C')],
     ['Snow 24 h', (r) => fmtValue(r.conditions?.snowfallCm, 1, 'cm')],
     ['Snow depth', (r) => fmtValue(r.conditions?.snowDepthCm, 0, 'cm')],
@@ -45,7 +49,7 @@ export function openCompareModal(root, rows, { date, returnFocusTo }) {
     ['Status', (r) => statusBadge(r.decision.status)],
     ['Score', (r) => (hasScore(r) ? `${r.score} / 100` : '—')],
     ['Golden ski day', (r) => (r.goldenDay ? formatDayLabel(r.goldenDay.date) : '—')],
-  ];
+  ].filter(([, , has]) => !has || rows.some(has));
 
   const closeBtn = h(
     'button',

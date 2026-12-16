@@ -107,11 +107,17 @@ describe('toSkiArea', () => {
     expect(Object.keys(a)).toEqual(['id', 'name', 'lat', 'lon']);
   });
 
-  it('keeps a mixed downhill+nordic area and counts runs of every activity', () => {
+  it('keeps a mixed downhill+nordic area and counts downhill runs only', () => {
     const c = toSkiArea(byId('c-multipolygon'));
-    expect(c).toMatchObject({ id: 'c-multipolygon', name: 'Multi Mountain', lat: 0.66667, lon: 3.33333, runs: 5 });
+    expect(c).toMatchObject({ id: 'c-multipolygon', name: 'Multi Mountain', lat: 0.66667, lon: 3.33333, runs: 3 });
     expect(c).not.toHaveProperty('country');
     expect(c).not.toHaveProperty('lifts');
+  });
+
+  it('byActivity without downhill gives runs 0', () => {
+    const base = byId('a-polygon');
+    const statistics = { runs: { byActivity: { nordic: { byDifficulty: { easy: { count: 2 } } } } } };
+    expect(toSkiArea({ ...base, properties: { ...base.properties, statistics } }).runs).toBe(0);
   });
 
   it.each(['e-nameless', 'f-abandoned', 'g-disused', 'h-nordic'])('drops %s', (id) => {
@@ -344,6 +350,18 @@ describe('bundled profiles src/data/skiAreaProfiles.json', () => {
     const profiles = loadProfiles();
     const near = skiAreasWithin(dataset, INNSBRUCK);
     expect(near.some((a) => profiles[a.id]?.runsKm && Number.isFinite(profiles[a.id]?.maxElevationM))).toBe(true);
+  });
+
+  it('bundled skiAreas runs/lifts agree with skiAreaProfiles for every area', () => {
+    const profiles = loadProfiles();
+    const sum = (o) => Object.values(o ?? {}).reduce((s, n) => s + n, 0);
+    const bad = [];
+    for (const a of dataset) {
+      const p = profiles[a.id];
+      if (a.runs !== sum(p?.runs)) bad.push(`${a.id} runs ${a.runs} vs ${sum(p?.runs)}`);
+      if (p && a.lifts !== sum(p.lifts)) bad.push(`${a.id} lifts ${a.lifts} vs ${sum(p.lifts)}`);
+    }
+    expect(bad).toEqual([]);
   });
 });
 

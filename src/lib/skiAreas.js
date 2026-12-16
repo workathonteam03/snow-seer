@@ -74,14 +74,16 @@ function liftCount(statistics) {
   return Object.values(byType).reduce((sum, t) => sum + (Number.isFinite(t?.count) ? t.count : 0), 0);
 }
 
+/**
+ * Number of downhill runs (the same definition as the profile's `runs`), so every view shows one count.
+ * `undefined` when the run statistics are missing; `0` when there are statistics but no downhill runs.
+ */
 function runCount(statistics) {
   const byActivity = statistics?.runs?.byActivity;
   if (!byActivity || typeof byActivity !== 'object') return undefined;
   let sum = 0;
-  for (const activity of Object.values(byActivity)) {
-    for (const d of Object.values(activity?.byDifficulty ?? {})) {
-      if (Number.isFinite(d?.count)) sum += d.count;
-    }
+  for (const d of Object.values(byActivity.downhill?.byDifficulty ?? {})) {
+    if (Number.isFinite(d?.count)) sum += d.count;
   }
   return sum;
 }

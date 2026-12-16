@@ -418,3 +418,43 @@ describe('renderSnowsureCard', () => {
     expect(container.textContent).toContain('SnowSure AI');
   });
 });
+
+describe('renderDecisionCard OpenSkiMap facts', () => {
+  const ID = '0018ac9167d2eb926dddd7c3e295025348af7ef3';
+  const render = (resortOver) => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const row = makeRow('a', 'Nordkette', day());
+    row.resort = { ...row.resort, ...resortOver };
+    renderDecisionCard(container, state({ rows: [row], selectedResortId: row.resort.id }), {});
+    return container;
+  };
+
+  it('shows country and link after the location line, no lift/run counts; title stays plain', () => {
+    const c = render({ source: 'openskimap', id: ID, country: 'AT', lifts: 12, runs: 34 });
+    const title = c.querySelector('#decision-title');
+    const facts = c.querySelector('[data-testid="resort-facts"]');
+    expect(facts.parentElement).toBe(title.parentElement);
+    expect(facts.previousElementSibling).toBe(title.nextElementSibling);
+    for (const t of ['Austria']) expect(facts.textContent).toContain(t);
+    expect(facts.textContent).not.toMatch(/\d+ (lifts?|runs?)/);
+    const link = facts.querySelector('a');
+    expect(link.textContent).toBe('View on OpenSkiMap');
+    expect(link.getAttribute('href')).toBe(`https://openskimap.org/?obj=${ID}`);
+    expect(title.textContent).toBe('Nordkette');
+    expect(title.querySelector('a')).toBeNull();
+    expect(contrastOverSnow(`${facts.parentElement.className} ${facts.className}`)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('Overpass resort gets the map link and no counts', () => {
+    const c = render({ source: 'osm', id: 'osm-way-1' });
+    const facts = c.querySelector('[data-testid="resort-facts"]');
+    expect(facts.querySelector('a').dataset.linkKind).toBe('map');
+    expect(facts.textContent).not.toMatch(/\d+ (lifts?|runs?)|Country/);
+  });
+
+  it('omits the line when there is nothing to show', () => {
+    const c = render({ lat: undefined, lon: undefined });
+    expect(c.querySelector('[data-testid="resort-facts"]')).toBeNull();
+  });
+});

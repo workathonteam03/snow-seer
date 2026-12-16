@@ -37,14 +37,14 @@ describe('renderResortProfile', () => {
     expect(ps).toContain('1 lift: 1 gondola.');
     const dts = [...c.querySelectorAll('dl dt')].map((n) => n.textContent);
     const dds = [...c.querySelectorAll('dl dd')].map((n) => n.textContent);
-    expect(dts).toEqual(['Country', 'Distance', 'Lifts']);
-    expect(dds).toEqual(['AT', '12.3 km, straight line', '3']);
+    expect(dts).toEqual(['Distance', 'Lifts']);
+    expect(dds).toEqual(['12.3 km, straight line', '3']);
   });
 
   it('shows the error text plus the facts', () => {
     const c = render(stateWith({ resortId: 'r1', status: 'error', data: null }));
     expect(c.textContent).toContain('Could not load the resort profile.');
-    expect(c.querySelectorAll('dl dt').length).toBe(3);
+    expect(c.querySelectorAll('dl dt').length).toBe(2);
   });
 
   it('shows the no-profile fallback', () => {

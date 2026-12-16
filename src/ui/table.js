@@ -3,6 +3,7 @@ import { statusBadge, scoreRing, powderBadge } from './badges.js';
 import { icon } from './icons.js';
 import { formatDayLabel } from '../lib/dates.js';
 import { openSkiMapLink } from './openSkiMapLink.js';
+import { liftsRunsLabel } from '../lib/resortFacts.js';
 import { EMPTY_LIST_MESSAGE } from './emptyState.js';
 
 const TH = 'px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-navy-800';
@@ -26,6 +27,7 @@ export function renderTable(container, state, handlers) {
     const { resort, conditions: c, decision, score, powderAlarm, goldenDay } = row;
     const selected = resort.id === selectedResortId;
     const checked = compareIds.includes(resort.id);
+    const size = liftsRunsLabel(resort);
     return h(
       'tr',
       { className: selected ? 'bg-ice-100 ring-2 ring-inset ring-navy-800' : 'hover:bg-ice-50', 'aria-selected': selected ? 'true' : 'false' },
@@ -52,6 +54,7 @@ export function renderTable(container, state, handlers) {
           openSkiMapLink(resort),
           !loading.weather && powderAlarm ? powderBadge({ size: 'sm' }) : null,
         ),
+        size ? h('span', { 'data-testid': 'resort-size', className: 'block text-xs font-normal text-slate-600' }, size) : null,
       ),
       h('td', { className: `${TD} text-right tabular-nums` }, fmtValue(resort.distanceKm, 1)),
       h('td', { className: `${TD} text-right tabular-nums` }, loading.weather ? '…' : fmtValue(c?.temperatureC, 1)),

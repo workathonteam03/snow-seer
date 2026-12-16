@@ -335,7 +335,8 @@ covers part of the plot, so a calm day is not squashed by a far-away limit. A dr
 scroll, and the hover readout is a bar above the chart that wraps on narrow screens. Missing samples are gaps, never 0. One hint above the chart reports the single
 most important change, safety first: **wind > visibility > snow > temperature** (e.g. "Wind picks up after 13:00 (up to 35
 km/h; Intermediate limit 30).", "Snow stops by 11:00."). Hover or tap an hour, or focus the chart and use the arrow
-keys, Home, End and Escape, to see all four values. "Show hourly table" gives the same numbers as text.
+keys, Home, End and Escape, to see all four values. "Show hourly table" gives the same numbers as text;
+on narrow screens the table scrolls sideways inside its own box.
 
 ## Resort profile
 

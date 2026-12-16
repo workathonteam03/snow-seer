@@ -56,7 +56,9 @@ describe('hourlyChart', () => {
     expect(svg.getAttribute('viewBox')).toBeNull();
     expect(svg.getAttribute('width')).toBe('100%');
     expect(Number(svg.getAttribute('height'))).toBeGreaterThan(0);
-    expect(el.querySelector('.overflow-x-auto')).toBeNull();
+    const scrollers = [...el.querySelectorAll('.overflow-x-auto')];
+    expect(scrollers.map((n) => n.dataset.testid)).toEqual(['hourly-table-scroll']);
+    expect(svg.closest('.overflow-x-auto')).toBeNull();
     expect(el.querySelector('[class*="min-w-"]')).toBeNull();
     expect(svg.getAttribute('aria-label')).toContain('Wind');
     expect(svg.getAttribute('aria-label')).toContain(hint.text);
@@ -335,6 +337,33 @@ describe('hourlyChart', () => {
     expect(onActiveHour).not.toHaveBeenCalled();
   });
 
+  it('table sits in its own keyboard-reachable scroll region', () => {
+    const { el, svg } = render();
+    const details = q(el, '[data-testid="hourly-table-details"]');
+    const scroll = q(details, '[data-testid="hourly-table-scroll"]');
+    expect(scroll.parentElement).toBe(details);
+    expect(scroll.classList.contains('overflow-x-auto')).toBe(true);
+    expect(scroll.getAttribute('tabindex')).toBe('0');
+    expect(scroll.getAttribute('role')).toBe('region');
+    const captionId = scroll.getAttribute('aria-labelledby');
+    expect(captionId).toBe(scroll.querySelector('caption').id);
+    expect(captionId).toBe(svg.getAttribute('aria-describedby'));
+    expect([...scroll.children].map((n) => n.tagName)).toEqual(['TABLE']);
+  });
+
+  it('y tick labels stay short on an extreme day', () => {
+    const data = hours({
+      temp: [-14.3, -13, -11, -9, -7, -5, -4, -3, -2.1, -3],
+      snow: [0, 0.4, 1.2, 3.7, 2, 1, 0.5, 0, 0, 0],
+      wind: [12, 15, 20, 28, 35, 48, 40, 30, 22, 18],
+      vis: [300, 500, null, 2000, 4000, 6000, 8000, 12000, 10000, 9000],
+    });
+    const { svg } = render(data, { level: 'intermediate' });
+    const labels = [...svg.querySelectorAll('text[data-role="min"], text[data-role="tick"], text[data-role="max"]')];
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.map((t) => t.textContent).filter((t) => t.length > 3)).toEqual([]);
+  });
+
   it('table: caption, column and row headers, 10 hours', () => {
     const { el } = render();
     const details = q(el, '[data-testid="hourly-table-details"]');
@@ -382,6 +411,36 @@ describe('hourlyChart', () => {
 });
 
 describe('panelScale / panelSummary', () => {
+  const label = (t) => String(Math.round(t * 10) / 10);
+
+  it('narrow-screen regression: the extreme day has no half-step tick', () => {
+    const { ticks } = panelScale('temperature', [-14.3, -2.1], SKIER_PROFILES.intermediate);
+    expect(ticks).not.toContain(-12.5);
+    expect(Number.isInteger(ticks[1])).toBe(true);
+    expect(ticks.map(label).filter((t) => t.length > 3)).toEqual([]);
+  });
+
+  it('middle tick is a whole step for every non-visibility panel', () => {
+    const cases = [];
+    for (let min = -40; min <= 15; min++)
+      for (let span = 0; span <= 20; span++) cases.push(['temperature', [min, min + span]]);
+    for (let max = 0; max <= 140; max++) cases.push(['wind', [max]]);
+    for (let max = 0; max <= 12; max++) cases.push(['snow', [max]]);
+    const bad = [];
+    for (const [level, profile] of Object.entries(SKIER_PROFILES)) {
+      for (const [panel, values] of cases) {
+        const { lo, hi, ticks, lines } = panelScale(panel, values, profile);
+        const whole = Number.isInteger(ticks[1]) || (lo === 0 && hi === 1);
+        const short = ticks.every((t) => label(t).length <= 3);
+        const spans = ticks[0] === lo && ticks[2] === hi;
+        const inside = [...values, ...lines.map((l) => l.value)].every((v) => v >= lo && v <= hi);
+        const zeroed = panel === 'temperature' || lo === 0;
+        if (!(whole && short && spans && inside && zeroed)) bad.push({ level, panel, values, ticks });
+      }
+    }
+    expect(bad.slice(0, 5)).toEqual([]);
+  });
+
   const inter = SKIER_PROFILES.intermediate;
   const beginner = SKIER_PROFILES.beginner;
   const kinds = (sc) => sc.lines.map((l) => l.kind);

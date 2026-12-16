@@ -119,6 +119,8 @@ export function panelScale(panel, values, profile) {
     const s = STEPS.find((step) => (hi - lo) / step <= 4) ?? 100;
     lo = round6(Math.floor(lo / s + 1e-9) * s);
     hi = round6(Math.ceil(hi / s - 1e-9) * s);
+    // An even step count keeps the middle tick a whole step, so its label stays short enough for narrow screens.
+    if (Math.round((hi - lo) / s) % 2) hi = round6(hi + s);
   }
   let band = null;
   if (panel === 'temperature') {
@@ -534,37 +536,48 @@ function table(hours, captionId, p) {
       { className: 'cursor-pointer rounded-lg py-1 text-xs font-semibold text-navy-900' },
       'Show hourly table',
     ),
+    // Only the table scrolls when its columns are wider than the card; focusable so the keyboard can scroll it.
     h(
-      'table',
-      { className: 'mt-2 w-full text-left text-xs tabular-nums text-navy-900' },
+      'div',
+      {
+        'data-testid': 'hourly-table-scroll',
+        className: 'mt-2 overflow-x-auto',
+        tabindex: '0',
+        role: 'region',
+        'aria-labelledby': captionId,
+      },
       h(
-        'caption',
-        { id: captionId, className: 'pb-1 text-left text-xs text-slate-600' },
-        `Hourly forecast ${hh(CHART_HOURS.from)} to ${hh(CHART_HOURS.to)} (local time), limits for ${p.label}`,
-      ),
-      h(
-        'thead',
-        {},
+        'table',
+        { className: 'w-full text-left text-xs tabular-nums text-navy-900' },
         h(
-          'tr',
-          {},
-          ...['Hour', 'Temperature (°C)', 'Snowfall (cm)', 'Wind (km/h)', 'Visibility (km)'].map((t) =>
-            h('th', { scope: 'col', className: 'py-1 pr-2 font-semibold' }, t),
-          ),
+          'caption',
+          { id: captionId, className: 'pb-1 text-left text-xs text-slate-600' },
+          `Hourly forecast ${hh(CHART_HOURS.from)} to ${hh(CHART_HOURS.to)} (local time), limits for ${p.label}`,
         ),
-      ),
-      h(
-        'tbody',
-        {},
-        ...hours.map((s) =>
+        h(
+          'thead',
+          {},
           h(
             'tr',
-            { className: 'border-t border-ice-200' },
-            h('th', { scope: 'row', className: 'py-1 pr-2 font-medium' }, hh(s.hour)),
-            h('td', { className: 'py-1 pr-2' }, fmtValue(s.temperatureC, 1)),
-            h('td', { className: 'py-1 pr-2' }, fmtValue(s.snowfallCm, 1)),
-            h('td', { className: 'py-1 pr-2' }, fmtValue(s.windKmh, 0)),
-            h('td', { className: 'py-1 pr-2' }, fmtValue(isNum(s.visibilityM) ? s.visibilityM / 1000 : null, 1)),
+            {},
+            ...['Hour', 'Temperature (°C)', 'Snowfall (cm)', 'Wind (km/h)', 'Visibility (km)'].map((t) =>
+              h('th', { scope: 'col', className: 'py-1 pr-2 font-semibold' }, t),
+            ),
+          ),
+        ),
+        h(
+          'tbody',
+          {},
+          ...hours.map((s) =>
+            h(
+              'tr',
+              { className: 'border-t border-ice-200' },
+              h('th', { scope: 'row', className: 'py-1 pr-2 font-medium' }, hh(s.hour)),
+              h('td', { className: 'py-1 pr-2' }, fmtValue(s.temperatureC, 1)),
+              h('td', { className: 'py-1 pr-2' }, fmtValue(s.snowfallCm, 1)),
+              h('td', { className: 'py-1 pr-2' }, fmtValue(s.windKmh, 0)),
+              h('td', { className: 'py-1 pr-2' }, fmtValue(isNum(s.visibilityM) ? s.visibilityM / 1000 : null, 1)),
+            ),
           ),
         ),
       ),

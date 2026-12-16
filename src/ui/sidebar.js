@@ -55,7 +55,38 @@ function renderGeolocateButton(button, locating) {
   }
 }
 
-/** Render the sidebar from state. `handlers.onPreviewCommit` commits the geocode preview. */
+/** A button that loads one searched place. */
+function placeButton(place, handlers, extraClass = '') {
+  return h(
+    'button',
+    {
+      type: 'button',
+      className: `on-light flex w-full items-center gap-2 rounded-xl bg-white px-3 py-1.5 text-left font-medium text-navy-900 hover:bg-ice-100${extraClass}`,
+      title: 'Load resorts near this place',
+      onClick: () => handlers.onPreviewCommit(place),
+    },
+    icon('arrowRight', { className: 'h-4 w-4 shrink-0 text-navy-700' }),
+    place.label,
+  );
+}
+
+/** The searched places: one button, or a list to pick from when several match. */
+function placeMatches({ query, places }, handlers) {
+  if (places.length === 1) return [placeButton(places[0], handlers)];
+  return [
+    h('p', { className: 'max-w-full wrap-anywhere text-white/90' }, `${places.length} places match "${query}". Pick one:`),
+    h(
+      'ul',
+      { className: 'mt-1 space-y-1', 'aria-label': 'Matching places' },
+      places.map((place) => h('li', {}, placeButton(place, handlers, ' wrap-anywhere'))),
+    ),
+  ];
+}
+
+/**
+ * Render the sidebar from state. `handlers.onPreviewCommit(place)` loads a searched place, shown as
+ * one button or, when several places match, as a list.
+ */
 export function renderSidebar(_container, state, handlers) {
   const today = todayISO();
   const dateInput = $('date-input');
@@ -91,20 +122,8 @@ export function renderSidebar(_container, state, handlers) {
     status.replaceChildren(h('span', { className: 'text-white/90' }, h('span', { className: 'spinner mr-1', 'aria-hidden': 'true' }), 'Searching…'));
   } else if (state.geocodeError) {
     status.replaceChildren(h('span', { className: 'inline-block max-w-full wrap-anywhere rounded-xl bg-red-50 px-3 py-1.5 text-red-800', role: 'status' }, state.geocodeError));
-  } else if (state.locationPreview) {
-    status.replaceChildren(
-      h(
-        'button',
-        {
-          type: 'button',
-          className: 'on-light flex w-full items-center gap-2 rounded-xl bg-white px-3 py-1.5 text-left font-medium text-navy-900 hover:bg-ice-100',
-          title: 'Load resorts near this place',
-          onClick: () => handlers.onPreviewCommit(state.locationPreview),
-        },
-        icon('arrowRight', { className: 'h-4 w-4 shrink-0 text-navy-700' }),
-        state.locationPreview.label,
-      ),
-    );
+  } else if (state.locationMatches) {
+    status.replaceChildren(...placeMatches(state.locationMatches, handlers));
   } else {
     status.replaceChildren();
   }

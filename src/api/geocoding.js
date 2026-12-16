@@ -1,12 +1,23 @@
-import { OPEN_METEO_GEOCODING_URL } from '../config.js';
+import { OPEN_METEO_GEOCODING_URL, GEOCODE_RESULT_COUNT } from '../config.js';
 import { fetchJson } from './http.js';
 
-/** First Open-Meteo geocoding match, or null when there is none. */
-export async function geocodeCity(name, { fetchImpl, signal, timeoutMs } = {}) {
-  const params = new URLSearchParams({ name, count: '1', language: 'en', format: 'json' });
+const text = (value) => (typeof value === 'string' && value.trim() ? value : null);
+
+/** Open-Meteo geocoding matches as `GeoPlace`s, in geocoder order ([] when there are none). */
+export async function geocodePlaces(name, { fetchImpl, signal, timeoutMs, count = GEOCODE_RESULT_COUNT } = {}) {
+  const params = new URLSearchParams({ name, count: String(count), language: 'en', format: 'json' });
   const json = await fetchJson(`${OPEN_METEO_GEOCODING_URL}?${params}`, { fetchImpl, signal, timeoutMs });
-  const first = Array.isArray(json?.results) ? json.results[0] : null;
-  if (!first || !Number.isFinite(first.latitude) || !Number.isFinite(first.longitude)) return null;
-  const label = [first.name, first.admin1, first.country].filter((p) => typeof p === 'string' && p.trim()).join(', ');
-  return { name: first.name, label, lat: first.latitude, lon: first.longitude };
+  const results = Array.isArray(json?.results) ? json.results : [];
+  return results
+    .filter((r) => typeof r?.name === 'string' && Number.isFinite(r.latitude) && Number.isFinite(r.longitude))
+    .map((r) => ({
+      id: r.id ?? null,
+      name: r.name,
+      label: [r.name, r.admin1, r.country].filter(text).join(', '),
+      admin1: text(r.admin1),
+      admin2: text(r.admin2),
+      country: text(r.country),
+      lat: r.latitude,
+      lon: r.longitude,
+    }));
 }

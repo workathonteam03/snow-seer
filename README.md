@@ -74,9 +74,12 @@ notice, and the step bar is hidden there.
    position fails you get "Couldn't get a position, try again or type a city" or "Took too long, try again"; when
    location access is blocked, a hint stays under the button until it is allowed again. Every selected location is
    logged to the console: `[SnowSeer] Location selected: <label> lat <lat> lon <lon>`.
-2. **City search.** Typing (debounced 600 ms, at least 2 characters) only **previews** the match
-   (`Munich, Bavaria, Germany`) via the Open-Meteo geocoding API. Press **Enter**, click **Check conditions** or click the
-   preview to load that place. Typing alone never queries OpenStreetMap or the weather API. **Check conditions**
+2. **City search.** Typing (debounced 600 ms, at least 2 characters) only **previews** the matching places
+   (`Vail, Colorado, United States`) via the Open-Meteo geocoding API, up to 10. When places carry exactly the typed name,
+   only those are listed; places with a ski area within 25 km come first, then the geocoder's order. Both the "St." and
+   "St" spellings are tried. Press **Enter** or click **Check conditions** to load the place when one matches; when
+   several do, they are listed and nothing loads until you pick one. Clicking a listed place loads that place.
+   Typing alone never queries OpenStreetMap or the weather API. **Check conditions**
    navigates to the Resorts overview (`#/resorts?…`) for that search; with an empty field it opens the overview of the
    current location, or puts the cursor in the city field when there is none.
 3. **Resorts.** Two real sources, tried in order; the header pill names the one that answered. The app never shows

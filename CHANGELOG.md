@@ -8,6 +8,10 @@ All notable changes to Snow Seer are documented in this file. The format is base
 
 - Lift and run counts in the resort table (under the name) and on the decision card (#49).
 
+### Fixed
+
+- City search lists every place with the searched name (ski destinations first) instead of loading the first geocoder hit; "St Moritz" and "St. Anton" now find the ski towns (#2).
+
 ## [1.0.0] - 2026-12-16
 
 ### Added

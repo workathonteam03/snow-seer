@@ -36,7 +36,7 @@ function setup(navOptions) {
   const { nav, status } = fakeNav(navOptions);
   store = createStore({
     location: null,
-    locationPreview: { label: 'P', lat: 1, lon: 1 },
+    locationMatches: { query: 'P', places: [{ label: 'P', lat: 1, lon: 1 }] },
     geocodeError: 'old',
     loading: { location: false, resorts: false, weather: false, snowsure: false, geocode: false },
     notices: [],
@@ -97,7 +97,7 @@ describe('startup', () => {
     await flow.start();
     expect(deps.selectLocation).toHaveBeenCalledWith({ label: 'My location (48.1372, 11.5755)', lat: 48.13718, lon: 11.57549 }, { startup: true });
     expect(deps.clearInput).toHaveBeenCalled();
-    expect(store.getState().locationPreview).toBeNull();
+    expect(store.getState().locationMatches).toBeNull();
     expect(store.getState().geocodeError).toBeNull();
     expect(deps.focusInput).not.toHaveBeenCalled();
   });

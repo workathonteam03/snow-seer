@@ -1,9 +1,8 @@
 import './style.css';
-import { DEBOUNCE_MS, MIN_QUERY_LEN, COMPANY, ATTRIBUTION_URLS } from './config.js';
+import { COMPANY, ATTRIBUTION_URLS } from './config.js';
 import { createStore } from './state.js';
 import { todayISO } from './lib/dates.js';
 import { DEFAULT_LEVEL, SKIER_LEVELS, collectAlerts } from './lib/decision.js';
-import { debounce } from './lib/debounce.js';
 import { createLatestGuard, createCommitTracker } from './lib/latest.js';
 import { toggleCompareSelection, pruneSelection } from './lib/compare.js';
 import { rankRows } from './lib/ranking.js';
@@ -26,7 +25,7 @@ import { createHashNavigator } from './lib/hashNav.js';
 import { createProfileLoader } from './services/profiles.js';
 import { loadDashboard, buildRows } from './services/dashboard.js';
 import { createLocationFlow } from './services/locationFlow.js';
-import { geocodeCity } from './api/geocoding.js';
+import { createPlaceSearch } from './services/placeSearch.js';
 import { askSnowSure } from './api/snowsure.js';
 import { describeError, isAborted } from './api/http.js';
 import { initSidebar, renderSidebar } from './ui/sidebar.js';
@@ -79,7 +78,7 @@ const els = {
 const store = createStore({
   step: 'search',
   location: null,
-  locationPreview: null,
+  locationMatches: null,
   geocodeError: null,
   date: todayISO(),
   level: DEFAULT_LEVEL,
@@ -107,7 +106,6 @@ const notices = createNoticeCenter({
 
 // One guard per request family: a newer request aborts the older one and stale results are dropped.
 const loadGuard = createLatestGuard();
-const geocodeGuard = createLatestGuard();
 const snowsureGuard = createLatestGuard();
 const profileGuard = createLatestGuard();
 // A location the user commits while a geolocation request is pending wins over its late result.
@@ -201,6 +199,7 @@ const flow = createLocationFlow({
   },
   userCommits,
   clearInput: () => {
+    placeSearch.reset(); // the field's text is gone, and so is any search for it
     els.locationInput.value = '';
   },
   focusInput: () => els.locationInput.focus(),
@@ -208,55 +207,22 @@ const flow = createLocationFlow({
 });
 
 // ---------------------------------------------------------------------------
-// Location input (D11): typing previews, committing loads.
+// Location input (D11): typing previews, committing loads the only match or lists them.
 // ---------------------------------------------------------------------------
 
-async function geocode(query) {
-  const ticket = geocodeGuard.next();
-  setLoading({ geocode: true });
-  store.setState({ geocodeError: null });
-  try {
-    const place = await geocodeCity(query, { signal: ticket.signal });
-    if (!ticket.isCurrent()) return null;
-    if (!place) store.setState({ locationPreview: null, geocodeError: `No place found for "${query}".` });
-    else store.setState({ locationPreview: { label: place.label, lat: place.lat, lon: place.lon } });
-    return place;
-  } catch (err) {
-    if (isAborted(err) || !ticket.isCurrent()) return null;
-    store.setState({ locationPreview: null, geocodeError: `Could not reach the geocoding service (${describeError(err)}). Try again.` });
-    return null;
-  } finally {
-    if (ticket.isCurrent()) setLoading({ geocode: false });
-  }
-}
-
-const debouncedGeocode = debounce((query) => geocode(query), DEBOUNCE_MS);
-
-function onLocationInput(text) {
-  const query = text.trim();
-  store.setState({ geocodeError: null, locationPreview: null });
-  if (query.length < MIN_QUERY_LEN) {
-    debouncedGeocode.cancel();
-    geocodeGuard.next(); // abort an in-flight preview for older text
-    setLoading({ geocode: false });
-    return;
-  }
-  debouncedGeocode(query);
-}
-
-function commitPreview(preview) {
-  userCommits.commit();
-  debouncedGeocode.cancel();
-  geocodeGuard.next();
-  setLoading({ geocode: false });
-  els.locationInput.value = preview.label;
-  store.setState({ locationPreview: null, geocodeError: null });
-  goToResults(preview);
-}
+const placeSearch = createPlaceSearch({
+  store,
+  userCommits,
+  onPick: (place) => {
+    userCommits.commit();
+    els.locationInput.value = place.label;
+    goToResults(place);
+  },
+});
 
 async function onLocationCommit(text) {
   const query = text.trim();
-  debouncedGeocode.cancel();
+  placeSearch.cancelPending();
   const { location } = store.getState();
   // "Check conditions" with an empty field (or the current location's own label, e.g. a
   // pre-filled "My location (…)") opens the results for that location, or asks for one.
@@ -267,8 +233,7 @@ async function onLocationCommit(text) {
     } else els.locationInput.focus();
     return;
   }
-  const place = await geocode(query);
-  if (place) commitPreview({ label: place.label, lat: place.lat, lon: place.lon });
+  await placeSearch.submit(query);
 }
 
 // ---------------------------------------------------------------------------
@@ -377,6 +342,8 @@ function onRoute(route, options) {
   }
 
   closeCompareModal();
+  // A search still running belongs to the screen being left.
+  placeSearch.reset();
   // Never overwrite a draft the user is typing.
   if (res.location && res.step === 'search' && els.locationInput.value === '') els.locationInput.value = res.location.label;
 
@@ -419,7 +386,7 @@ const nav = createHashNavigator({ win: window, onRoute });
 // ---------------------------------------------------------------------------
 
 const handlers = {
-  onPreviewCommit: commitPreview,
+  onPreviewCommit: placeSearch.pick,
   resortHref: (id) => routeHref(store.getState(), 'resort', id),
   onToggleCompare: (id) => store.setState({ compareIds: toggleCompareSelection(store.getState().compareIds, id) }),
   onDismiss: (id) => notices.dismiss(id),
@@ -491,9 +458,12 @@ function render(state) {
 store.subscribe(render);
 
 initSidebar({
-  onInput: onLocationInput,
+  onInput: placeSearch.input,
   onCommit: onLocationCommit,
-  onGeolocate: () => flow.useMyLocation(),
+  onGeolocate: () => {
+    placeSearch.reset(); // the click is newer than a running search
+    flow.useMyLocation();
+  },
   onDate: (date) => rebuildRows({ date }),
   onLevel: (level) => {
     if (SKIER_LEVELS.includes(level)) rebuildRows({ level });

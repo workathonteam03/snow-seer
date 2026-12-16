@@ -450,8 +450,7 @@ export function hourlyChart(hours, { level, hint, activeHour = null, onActiveHou
     hidden: true,
     className: 'rounded-lg bg-navy-900 px-2.5 py-1.5 text-xs font-medium tabular-nums text-white shadow-md',
   });
-  const placeholder = h('p', { 'data-role': 'readout-placeholder', 'aria-hidden': 'true', className: 'text-xs text-slate-600' }, 'Hover or tap an hour, or focus the chart and use the arrow keys.');
-  const readout = h('div', { 'data-testid': 'hourly-readout', className: 'min-h-[2.75rem] sm:min-h-[2rem]' }, placeholder, tooltip);
+  const readout = h('div', { 'data-testid': 'hourly-readout', className: 'min-h-[2.75rem] sm:min-h-[2rem]' }, tooltip);
   const live = h('p', { className: 'sr-only', role: 'status', 'aria-live': 'polite', 'data-testid': 'hourly-live' });
 
   let active = null;
@@ -459,7 +458,6 @@ export function hourlyChart(hours, { level, hint, activeHour = null, onActiveHou
     activeLayer.replaceChildren();
     if (active === null) {
       tooltip.hidden = true;
-      placeholder.hidden = false;
       return;
     }
     const s = hours.find((sample) => sample.hour === active);
@@ -472,7 +470,6 @@ export function hourlyChart(hours, { level, hint, activeHour = null, onActiveHou
     }
     tooltip.textContent = tooltipText(s);
     tooltip.hidden = false;
-    placeholder.hidden = true;
   }
 
   function setActive(hour, { announce = false } = {}) {

@@ -7,6 +7,8 @@
 //   node scripts/update-resorts.mjs --profiles-output f  write the profiles somewhere else
 //   node scripts/update-resorts.mjs --no-wikidata        use only the cached Wikidata labels (no request)
 //   node scripts/update-resorts.mjs --wikidata-cache f   read/write the label cache somewhere else
+//   node scripts/update-resorts.mjs --websites-only      only add `website` to the existing areas file (--output);
+//                                                        no names, labels or profiles
 //
 // Names get an English / Latin-script display (src/lib/englishName.js, rules a→e); a converted name
 // keeps its original as `originalName`. Wikidata labels for Japanese, Korean and Arabic-script names
@@ -26,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { pinyin } from 'pinyin-pro';
 import { englishName, formatCoverage, nameCoverage, needsWikidataLabel } from '../src/lib/englishName.js';
-import { transformSkiAreaProfiles, transformSkiAreas } from '../src/lib/skiAreas.js';
+import { mergeWebsites, transformSkiAreaProfiles, transformSkiAreas } from '../src/lib/skiAreas.js';
 import { fetchWikidataLabels, idsToFetch, readLabelCache, writeLabelCache } from './wikidataLabels.mjs';
 
 const SOURCE_URL = 'https://tiles.openskimap.org/geojson/ski_areas.geojson';
@@ -95,6 +97,27 @@ function sizeNote(bytes, previous) {
   return `${bytes} bytes, ${delta > 0 ? '+' : delta < 0 ? '-' : '±'}${Math.abs(delta)} vs previous`;
 }
 
+/** The existing areas file that `--websites-only` adds to. */
+async function readBaseAreas(file) {
+  try {
+    const areas = JSON.parse(await readFile(file, 'utf8'));
+    if (Array.isArray(areas)) return areas;
+  } catch (err) {
+    if (err.code !== 'ENOENT' && !(err instanceof SyntaxError)) throw err;
+  }
+  throw new Error(`--websites-only needs an existing ski areas file at ${file}`);
+}
+
+async function writeWebsites(base, geojson, output) {
+  const merged = mergeWebsites(base, geojson);
+  const text = `${JSON.stringify(merged.areas)}\n`;
+  const previousBytes = await sizeOf(output);
+  await writeFile(output, text);
+  console.log(
+    `Added websites to ${merged.withWebsite} of ${merged.areas.length} ski areas (${merged.unmatched} not found upstream) (${sizeNote(Buffer.byteLength(text), previousBytes)}) to ${output}`,
+  );
+}
+
 async function main() {
   const { values } = parseArgs({
     options: {
@@ -103,11 +126,15 @@ async function main() {
       'profiles-output': { type: 'string' },
       'no-wikidata': { type: 'boolean' },
       'wikidata-cache': { type: 'string' },
+      'websites-only': { type: 'boolean' },
     },
   });
   const wikidataCache = resolve(values['wikidata-cache'] ?? DEFAULT_WIKIDATA_CACHE);
   const output = resolve(values.output ?? DEFAULT_OUTPUT);
   const profilesOutput = resolve(values['profiles-output'] ?? DEFAULT_PROFILES_OUTPUT);
+
+  // Read first: a refusal must not cost the download.
+  const base = values['websites-only'] ? await readBaseAreas(output) : null;
 
   let input = values.input && resolve(values.input);
   let tmp;
@@ -120,6 +147,10 @@ async function main() {
 
   try {
     const geojson = JSON.parse(await readFile(input, 'utf8'));
+    if (base) {
+      await writeWebsites(base, geojson, output);
+      return;
+    }
     const neededIds = wikidataIdsNeeded(geojson);
     const { labels, fetched } = await loadLabels(neededIds, wikidataCache, values['no-wikidata'] === true);
     const toPinyin = (han) => pinyin(han, { toneType: 'none', type: 'array' });

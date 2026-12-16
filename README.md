@@ -91,7 +91,7 @@ notice, and the step bar is hidden there.
 3. **Resorts.** Two real sources, tried in order; the app never shows
    sample or demo resorts:
    - **OpenSkiMap dataset (primary).** `src/data/skiAreas.json` bundles about 5,100 named OpenSkiMap ski areas
-     (`{id, name, lat, lon, country?, lifts?, runs?, elevationM?}`, `elevationM` = the mid-mountain height `(min+max)/2` from the
+     (`{id, name, lat, lon, country?, lifts?, runs?, elevationM?, website?}`, `elevationM` = the mid-mountain height `(min+max)/2` from the
      OpenSkiMap elevation statistics, used for the forecast; `runs` = downhill runs: the centroid of each area's geometry, coordinates rounded to 5
      decimals; abandoned/disused and nordic-only areas are dropped). It is loaded lazily as a separate chunk, not in
      the main bundle. It is searched in widening rings of 50 → 100 → 200 → 400 km (`SEARCH_RADII_M`), stopping at the
@@ -111,8 +111,9 @@ notice, and the step bar is hidden there.
    (downhill runs) and country from the bundled dataset are shown on the cards and in the compare view. The table shows
    lifts and runs as a small second line under the resort name; it gets no extra columns for them. On the resort detail
    step the decision card's facts line shows country, lifts, runs and the link, and the resort profile below repeats the counts
-   with more detail. Unknown values are omitted, and a recorded 0 is shown as 0. These are plain links, with no
-   network calls.
+   with more detail. Unknown values are omitted, and a recorded 0 is shown as 0. The decision card also has a
+   **Directions** link (Google Maps, with only the resort's position as the destination) and, when the dataset has one,
+   a **Website** link to the resort's own site. These are all plain links, with no network calls.
 
    To refresh the data run `npm run update-resorts`: it re-downloads the OpenSkiMap ski areas and writes two files
    from the same export, `src/data/skiAreas.json` (override with `--output`) and `src/data/skiAreaProfiles.json`
@@ -120,6 +121,8 @@ notice, and the step bar is hidden there.
    the script fails and writes neither file. Behind a corporate proxy Node's `fetch` needs
    `NODE_USE_ENV_PROXY=1 npm run update-resorts`; offline, convert a downloaded file with
    `node scripts/update-resorts.mjs --input <file.geojson>`.
+   To add only the website addresses to the bundled areas, leaving every other value and the profiles as they are, run
+   `node scripts/update-resorts.mjs --websites-only` (`--input` works here too).
 4. **Weather.** Two batched Open-Meteo requests per load, made together: **mid-mountain** (the resorts with
    `elevationM`, with `elevation=` per resort) for the conditions, verdict, score, hourly chart and outlook, and
    **resort location** (all resorts, no `elevation`) for the road warnings and as the ski forecast of resorts without

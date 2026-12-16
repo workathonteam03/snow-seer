@@ -93,6 +93,9 @@ describe('renderPrivacy', () => {
       'Nominatim',
       'nearest town',
       'address bar',
+      'Google Maps',
+      'resort websites',
+      'never your location or your search',
     ]) {
       expect(text, part).toContain(part);
     }

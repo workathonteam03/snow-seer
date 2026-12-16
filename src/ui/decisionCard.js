@@ -8,6 +8,7 @@ import { summarizeDecision } from '../lib/summary.js';
 import { deriveHourlyHint } from '../lib/hourlyHint.js';
 import { hourlyChart } from './hourlyChart.js';
 import { openSkiMapLink } from './openSkiMapLink.js';
+import { directionsUrl, websiteUrl } from '../lib/resortLinks.js';
 import { resortFacts, countLabel } from '../lib/resortFacts.js';
 import { emptyLocationPanel } from './emptyState.js';
 
@@ -58,6 +59,49 @@ function factsLine(resort) {
       className: 'mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/90',
     },
     ...items,
+  );
+}
+
+const PILL =
+  'inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-navy-900 ring-1 ring-ice-200 hover:bg-ice-50';
+
+function pill(testId, href, label, iconName, text) {
+  return h(
+    'a',
+    {
+      'data-testid': testId,
+      href,
+      target: '_blank',
+      rel: 'noopener noreferrer',
+      'aria-label': label,
+      className: PILL,
+    },
+    icon(iconName, { className: 'h-4 w-4' }),
+    text,
+  );
+}
+
+/** Directions and website links of the resort, or null when neither has a URL. */
+function linksRow(resort) {
+  const directions = directionsUrl(resort);
+  // Checked again here so a bad bundled value never becomes an href.
+  const website = websiteUrl(resort.website);
+  if (!directions && !website) return null;
+  return h(
+    'div',
+    { 'data-testid': 'resort-links', className: 'flex flex-wrap items-center justify-center gap-2' },
+    directions
+      ? pill(
+          'directions-link',
+          directions,
+          `Directions to ${resort.name} on Google Maps (opens in a new tab)`,
+          'pin',
+          'Directions',
+        )
+      : null,
+    website
+      ? pill('website-link', website, `Website of ${resort.name} (opens in a new tab)`, 'externalLink', 'Website')
+      : null,
   );
 }
 
@@ -272,6 +316,7 @@ export function renderDecisionCard(container, state, handlers = {}) {
         summarizeDecision(decision),
       ),
       chart,
+      linksRow(resort),
       h(
         'a',
         {

@@ -179,3 +179,49 @@ export function snowflakeMark({ className = 'h-9 w-9' } = {}) {
   svg.append(arms, svgEl('circle', { cx: 20, cy: 20, r: 2.6, fill: '#7dd3fc' }));
   return svg;
 }
+
+// Skin tones are the only fills outside PALETTE.
+const SKIN = '#e8b896';
+const SKIN_SHADE = '#cf9a77';
+
+/** Round placeholder portrait of a man in the navy/ice palette; decorative only (the wrapper carries the label). */
+export function profileAvatar({ className = 'h-10 w-10' } = {}) {
+  const svg = svgEl('svg', { viewBox: '0 0 40 40', 'aria-hidden': 'true', focusable: 'false', class: className });
+  svg.append(
+    svgEl('circle', { cx: 20, cy: 20, r: 20, fill: PALETTE['ice-200'] }),
+    // Shoulders and collar.
+    svgEl('path', { d: 'M4 40 C4 31 11 28 20 28 C29 28 36 31 36 40 Z', fill: PALETTE['navy-700'] }),
+    svgEl('path', {
+      d: 'M14.5 28.6 L20 34 L25.5 28.6 C23.6 28 21.9 27.8 20 27.8 C18.1 27.8 16.4 28 14.5 28.6 Z',
+      fill: PALETTE['navy-800'],
+    }),
+    // Neck, ears, head.
+    svgEl('rect', { x: 16.6, y: 23, width: 6.8, height: 6, rx: 2.5, fill: SKIN_SHADE }),
+    svgEl('ellipse', { cx: 12.6, cy: 18, rx: 1.7, ry: 2.6, fill: SKIN_SHADE }),
+    svgEl('ellipse', { cx: 27.4, cy: 18, rx: 1.7, ry: 2.6, fill: SKIN_SHADE }),
+    svgEl('ellipse', { cx: 20, cy: 17.5, rx: 7.6, ry: 9, fill: SKIN }),
+    // Short hair.
+    svgEl('path', {
+      d: 'M12.2 16.5 C11.6 9.6 15.6 7.4 20 7.4 C24.6 7.4 28.4 9.8 27.8 16.5 C26.6 14 24.4 12.4 20 12.4 C15.8 12.4 13.4 14 12.2 16.5 Z',
+      fill: PALETTE['navy-900'],
+    }),
+    // Eyes, brows, smile.
+    svgEl('circle', { cx: 16.8, cy: 18, r: 1, fill: PALETTE['navy-950'] }),
+    svgEl('circle', { cx: 23.2, cy: 18, r: 1, fill: PALETTE['navy-950'] }),
+    svgEl('path', {
+      d: 'M14.8 15.4 L18.4 15.2 M21.6 15.2 L25.2 15.4',
+      stroke: PALETTE['navy-950'],
+      'stroke-width': 0.9,
+      'stroke-linecap': 'round',
+      fill: 'none',
+    }),
+    svgEl('path', {
+      d: 'M17.4 22 Q20 24.2 22.6 22',
+      stroke: PALETTE['navy-950'],
+      'stroke-width': 0.9,
+      'stroke-linecap': 'round',
+      fill: 'none',
+    }),
+  );
+  return svg;
+}

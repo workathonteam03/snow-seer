@@ -5,8 +5,8 @@ forecast, and tells you per resort whether to **GO**, take **MAYBE** or stay hom
 weather alerts, road-safety warnings, a rule-based "Why this score?" hint, a skier-level selector with a per-level **Match
 Score**, a **❄️ POWDER ALARM** badge, a 7-day outlook with a **GOLDEN SKI DAY 🏆** and a two-resort comparison.
 
-**Layout.** A brand header (snowflake mark, "Snow Seer", "Less forecasting. More skiing." and a data-source pill at the
-top right), then one of three steps:
+**Layout.** A brand header (snowflake mark, "Snow Seer", "Less forecasting. More skiing." and a round profile-avatar
+placeholder at the right), then one of three steps:
 
 - **Search** (`#/`): a hero with an illustrated winter scene that holds every control (place or **Use my location**,
   date, skier level, **Check conditions**).
@@ -76,7 +76,9 @@ notice, and the step bar is hidden there.
    loads nothing until you type a city or click **Use my location** (8 s timeout, a spinner while locating). When the
    position fails you get "Couldn't get a position, try again or type a city" or "Took too long, try again"; when
    location access is blocked, a hint stays under the button until it is allowed again. Every selected location is
-   logged to the console: `[SnowSeer] Location selected: <label> lat <lat> lon <lon>`.
+   logged to the console: `[SnowSeer] Location selected: <label> lat <lat> lon <lon>`. After a successful position one
+   Nominatim (OpenStreetMap) reverse lookup (3 s timeout) names the nearest town, e.g. "Sofia (42.6701, 23.3713)"; with
+   no name, or on any failure, the label stays "My location (…)".
 2. **City search.** Typing (debounced 600 ms, at least 2 characters) only **previews** the matching places
    (`Vail, Colorado, United States`) via the Open-Meteo geocoding API, up to 10. When places carry exactly the typed name,
    only those are listed; places with a ski area within 25 km come first, then the geocoder's order. Both the "St." and
@@ -85,7 +87,7 @@ notice, and the step bar is hidden there.
    Typing alone never queries OpenStreetMap or the weather API. **Check conditions**
    navigates to the Resorts overview (`#/resorts?…`) for that search; with an empty field it opens the overview of the
    current location, or puts the cursor in the city field when there is none.
-3. **Resorts.** Two real sources, tried in order; the header pill names the one that answered. The app never shows
+3. **Resorts.** Two real sources, tried in order; the app never shows
    sample or demo resorts:
    - **OpenSkiMap dataset (primary).** `src/data/skiAreas.json` bundles about 5,100 named OpenSkiMap ski areas
      (`{id, name, lat, lon, country?, lifts?, runs?, elevationM?}`, `elevationM` = the mid-mountain height `(min+max)/2` from the
@@ -93,7 +95,7 @@ notice, and the step bar is hidden there.
      decimals; abandoned/disused and nordic-only areas are dropped). It is loaded lazily as a separate chunk, not in
      the main bundle. It is searched in widening rings of 50 → 100 → 200 → 400 km (`SEARCH_RADII_M`), stopping at the
      first ring that holds a resort. Those areas are sorted by distance, deduplicated by name, and the **nearest 12**
-     are kept. Pill: **OpenSkiMap**. Within 50 km there is no banner; beyond it an info banner says "No resorts within
+     are kept. Within 50 km there is no banner; beyond it an info banner says "No resorts within
      50 km. Showing the nearest ones (closest: N km)." with the real distance of the nearest resort.
    - **Overpass (last resort)**, only when the dataset cannot load or is empty: OpenStreetMap `node` and `way` features
      with `sport=skiing` (`out center`) in the same 50 → 100 → 200 → 400 km rings, tried on overpass-api.de,
@@ -101,7 +103,7 @@ notice, and the step bar is hidden there.
      wins). An answer with a `remark` (Overpass runtime error or timeout), an HTML/XML page or any non-JSON content
      type counts as a failed mirror, and the next mirror is tried. Nameless entries are skipped, duplicates are merged
      by id and by name (the nearest wins), and the nearest 12 are kept. Note: some Overpass rows may be individual
-     pistes or lifts rather than whole resorts. Pill: **Live OSM**.
+     pistes or lifts rather than whole resorts.
 
    Links and facts: cards, table rows and the decision card link to the resort on openskimap.org (`?obj=<id>`);
    Overpass-fallback resorts link to the map position instead (`#zoom/lat/lon`). On the Resorts overview, lifts, runs
@@ -140,8 +142,8 @@ notice, and the step bar is hidden there.
 |---|---|
 | OpenSkiMap dataset has no ski area within 50 km | The wider rings (100, 200, 400 km) are searched; an info banner names the real distance of the nearest resort |
 | No ski area within 400 km | No resorts + an inline warning banner "No ski resorts found within 400 km." that stays; Overpass is not asked when the dataset loaded |
-| Dataset cannot load or is empty | Overpass mirrors are queried in order, ring by ring; the header pill reads **Live OSM** |
-| Dataset unavailable and every Overpass mirror fails (timeout, HTTP error, bad JSON, `remark`, non-JSON type) | No resorts + a red inline error banner that stays until closed; the header pill is hidden; the next location search retries |
+| Dataset cannot load or is empty | Overpass mirrors are queried in order, ring by ring |
+| Dataset unavailable and every Overpass mirror fails (timeout, HTTP error, bad JSON, `remark`, non-JSON type) | No resorts + a red inline error banner that stays until closed; the next location search retries |
 | Weather request fails (timeout 15 s, HTTP error) | Values show "—", the status is UNKNOWN (grey), the score ring shows "–" / **No data**; an inline error banner with **Retry** |
 | No location yet | Empty state asking for a city or your location; no resort, weather or Overpass request is made |
 | Geolocation denied / blocked | A hint under **Use my location** says location is blocked and how to enable it; it stays until a position succeeds or the permission changes. No location is selected |
@@ -430,7 +432,7 @@ src/lib/              pure logic: dates, geo, weather, decision (hybrid status),
   changelog.js        CHANGELOG.md helpers: release gate check and What's new heading demotion
   hashNav.js          hash navigator (push / replace, hashchange)
   resortProfile.js    resort profile sentences, facts and fallback text
-src/api/              network: http (timeouts, error kinds), geocoding, overpass, openMeteo
+src/api/              network: http (timeouts, error kinds), geocoding, reverseGeocode, overpass, openMeteo
 src/services/         loadResorts (widening rings, Overpass fallback), loadDashboard, buildRows, locationFlow
                       (startup and "Use my location")
   profiles.js         lazy, cached loader for src/data/skiAreaProfiles.json
@@ -452,7 +454,6 @@ src/ui/               DOM rendering per region:
   notices.js          inline persistent banners and the corner toasts
   emptyState.js       the "no location yet" panel and texts
   scoreHintCard.js    "Why this score?" hint (rule-based, no network)
-  sourceLabel.js
   badges.js           status pill, score ring and POWDER ALARM badge
   icons.js            local inline-SVG icon set
   illustrations.js    SVG mountain scenes and the snowflake mark
@@ -503,4 +504,7 @@ tests/                Vitest unit tests (+ fixtures)
   profile, generated offline from the same export.
 - [OpenStreetMap](https://www.openstreetmap.org/copyright) via the [Overpass API](https://overpass-api.de/): fallback
   only, when the dataset fails to load or is empty
+- [Nominatim](https://nominatim.org/) (OpenStreetMap) reverse geocoding: your device coordinates are sent only on
+  **Use my location** (or on startup when the permission was already granted), one request per locate, to name the
+  nearest town. Covered by the OpenStreetMap credit in the footer.
 - [Open-Meteo](https://open-meteo.com/) forecast and geocoding APIs (no key needed). Footer credit: "Weather data by Open-Meteo.com (CC BY 4.0)".

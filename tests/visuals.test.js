@@ -4,7 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { icon, ICON_NAMES } from '../src/ui/icons.js';
-import { mountainScene, snowflakeMark } from '../src/ui/illustrations.js';
+import { PALETTE } from '../src/ui/palette.js';
+import { mountainScene, profileAvatar, snowflakeMark } from '../src/ui/illustrations.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -136,5 +137,21 @@ describe('powder alarm animation', () => {
     }
     const block = css.slice(start, end);
     expect(block).toMatch(/\.powder-alarm\s*\{\s*animation:\s*none;?\s*\}/);
+  });
+});
+
+describe('profileAvatar', () => {
+  it('is an offline, decorative SVG in the navy palette', () => {
+    const svg = profileAvatar({ className: 'h-12 w-12' });
+    expect(svg.namespaceURI).toBe(SVG_NS);
+    expect(svg.getAttribute('aria-hidden')).toBe('true');
+    expect(svg.getAttribute('focusable')).toBe('false');
+    expect(svg.getAttribute('viewBox')).toBe('0 0 40 40');
+    expect(svg.getAttribute('class')).toBe('h-12 w-12');
+    expect(svg.children.length).toBeGreaterThanOrEqual(5);
+    for (const child of svg.querySelectorAll('*')) expect(child.namespaceURI).toBe(SVG_NS);
+    expect(svg.querySelector('title, desc, image, use')).toBeNull();
+    expect(svg.outerHTML).not.toMatch(/href|https?:/);
+    expect(svg.outerHTML).toContain(PALETTE['navy-700']);
   });
 });

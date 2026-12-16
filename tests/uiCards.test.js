@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { statusBadge, scoreRing } from '../src/ui/badges.js';
-import { sourceLabel, renderSourcePill } from '../src/ui/sourceLabel.js';
 import { renderDecisionCard } from '../src/ui/decisionCard.js';
 import { formatDayLabel } from '../src/lib/dates.js';
 import { fmtForecastElevation, fmtMetres } from '../src/ui/dom.js';
@@ -124,58 +123,6 @@ describe('scoreRing', () => {
     expect(lg.textContent).toContain('–');
     const arc = lg.querySelectorAll('circle')[1];
     expect(Number(arc.getAttribute('stroke-dashoffset'))).toBeCloseTo(Number(arc.getAttribute('stroke-dasharray')), 5);
-  });
-});
-
-describe('sourceLabel / renderSourcePill', () => {
-  it('openskimap and overpass sources; sample, unknown and empty give null', () => {
-    expect(sourceLabel('openskimap', 12)).toEqual({
-      text: 'OpenSkiMap · 12 resorts',
-      title: 'Resorts from OpenSkiMap (data: OpenStreetMap contributors, ODbL)',
-    });
-    expect(sourceLabel('overpass', 7)).toEqual({
-      text: 'Live OSM · 7 resorts',
-      title: 'Resorts from OpenStreetMap via the Overpass API',
-    });
-    expect(sourceLabel('sample', 5)).toBeNull();
-    expect(sourceLabel('openskimap', 0)).toBeNull();
-    expect(sourceLabel('overpass', 0)).toBeNull();
-    expect(sourceLabel(null, 0)).toBeNull();
-    expect(sourceLabel('osm', 3)).toBeNull();
-    expect(sourceLabel('mock', 3)).toBeNull();
-    expect(sourceLabel('other', 3)).toBeNull();
-  });
-
-  it('uses the singular for one resort', () => {
-    expect(sourceLabel('openskimap', 1)).toEqual({
-      text: 'OpenSkiMap · 1 resort',
-      title: 'Resorts from OpenSkiMap (data: OpenStreetMap contributors, ODbL)',
-    });
-    expect(sourceLabel('overpass', 1).text).toBe('Live OSM · 1 resort');
-    const el = document.createElement('span');
-    renderSourcePill(el, 'openskimap', 1);
-    expect(el.hidden).toBe(false);
-    expect(el.textContent).toBe('OpenSkiMap · 1 resort');
-  });
-
-  it('renderSourcePill sets text, title, tone and hidden', () => {
-    const el = document.createElement('span');
-    renderSourcePill(el, 'openskimap', 12);
-    expect(el.hidden).toBe(false);
-    expect(el.textContent).toBe('OpenSkiMap · 12 resorts');
-    expect(el.title).toBe('Resorts from OpenSkiMap (data: OpenStreetMap contributors, ODbL)');
-    expect(el.className).toContain('bg-ice-100');
-    renderSourcePill(el, 'overpass', 7);
-    expect(el.textContent).toBe('Live OSM · 7 resorts');
-    expect(el.title).toBe('Resorts from OpenStreetMap via the Overpass API');
-    expect(el.className).toContain('bg-ice-100');
-    renderSourcePill(el, null, 0);
-    expect(el.hidden).toBe(true);
-    expect(el.textContent).toBe('');
-    renderSourcePill(el, 'openskimap', 0);
-    expect(el.hidden).toBe(true);
-    expect(el.textContent).toBe('');
-    expect(el.title).toBe('');
   });
 });
 

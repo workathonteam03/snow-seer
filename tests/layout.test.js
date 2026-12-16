@@ -25,7 +25,6 @@ const KEPT = [
   'notices',
   'decision-card',
   'score-hint',
-  'resort-source',
   'table-container',
   'modal-root',
   'brand-mark',
@@ -44,6 +43,7 @@ const KEPT = [
 ];
 const NEW = [
   'home-link',
+  'profile-avatar',
   'step-bar',
   'step-nav',
   'search-summary',
@@ -235,7 +235,10 @@ describe('layout shell', () => {
     expect(header.querySelector('h1').textContent.trim()).toBe('Snow Seer');
     expect(header.textContent).toContain('Less forecasting. More skiing.');
     expect(header.querySelector('#brand-mark')).not.toBeNull();
-    expect(header.querySelector('#resort-source')).not.toBeNull();
+    const avatar = header.querySelector('#profile-avatar');
+    expect(avatar).not.toBeNull();
+    expect(avatar.parentElement.lastElementChild).toBe(avatar);
+    expect(document.getElementById('resort-source')).toBeNull();
     const home = $('home-link');
     expect(home.tagName).toBe('A');
     expect(home.getAttribute('href')).toBe('#/');
@@ -408,6 +411,29 @@ describe('controls', () => {
   it('mounts the hero art and the brand mark', () => {
     expect(document.querySelector('#hero-art svg')).not.toBeNull();
     expect(document.querySelector('#brand-mark svg')).not.toBeNull();
+    expect(document.querySelector('#profile-avatar svg')).not.toBeNull();
+  });
+
+  it('a located label already carrying its coordinates is not repeated', () => {
+    for (const label of ['Sofia (42.6701, 23.3713)', 'My location (42.6701, 23.3713)']) {
+      renderSidebar(null, state({ location: { label, lat: 42.6701, lon: 23.3713 } }), {});
+      expect(document.getElementById('current-location').textContent).toBe(`Showing resorts near ${label}`);
+    }
+  });
+
+  it('profile avatar is a labelled, non-interactive placeholder', () => {
+    const avatar = document.getElementById('profile-avatar');
+    expect(avatar.getAttribute('role')).toBe('img');
+    expect(avatar.getAttribute('aria-label')).toBe('Profile (coming soon)');
+    expect(['A', 'BUTTON']).not.toContain(avatar.tagName);
+    for (const attr of ['tabindex', 'href', 'onclick', 'title']) expect(avatar.hasAttribute(attr)).toBe(false);
+    const classes = [...avatar.classList];
+    expect(classes).toContain('rounded-full');
+    expect(classes.some((c) => c.startsWith('ring-'))).toBe(true);
+    expect(classes.some((c) => c.startsWith('cursor-') || c.startsWith('hover:'))).toBe(false);
+    const home = document.getElementById('home-link');
+    for (const el of document.querySelector('header').querySelectorAll('a, button'))
+      expect(home.contains(el)).toBe(true);
   });
 
   it('clicking the day buttons calls onDate inside the date window', () => {

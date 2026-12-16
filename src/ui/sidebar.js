@@ -4,17 +4,18 @@ import { addDaysISO, todayISO, dayChoice, heroTitle } from '../lib/dates.js';
 import { FORECAST_DAYS } from '../config.js';
 import { GEO_MESSAGES } from '../lib/geolocation.js';
 import { icon } from './icons.js';
-import { mountainScene, snowflakeMark } from './illustrations.js';
+import { mountainScene, profileAvatar, snowflakeMark } from './illustrations.js';
 
 const $ = (id) => document.getElementById(id);
 
 /**
- * Wire the hero controls once and mount the hero art and brand mark.
+ * Wire the hero controls once and mount the hero art, brand mark and profile avatar.
  * `handlers`: onInput, onCommit, onGeolocate, onDate, onLevel, onCompare.
  */
 export function initSidebar(handlers) {
   $('hero-art').replaceChildren(mountainScene({ variant: 'hero' }));
   $('brand-mark').replaceChildren(snowflakeMark({ className: 'h-10 w-10' }));
+  $('profile-avatar').replaceChildren(profileAvatar({ className: 'h-10 w-10' }));
 
   const input = $('location-input');
   $('location-form').addEventListener('submit', (e) => {
@@ -117,8 +118,9 @@ export function renderSidebar(_container, state, handlers) {
   renderGeolocateButton($('geolocate-button'), Boolean(state.loading.location));
 
   // No default location: without one the pill reads "Locating…" only while a position is requested.
+  const coords = state.location ? `(${state.location.lat.toFixed(4)}, ${state.location.lon.toFixed(4)})` : '';
   $('current-location').textContent = state.location
-    ? `${busy ? 'Loading' : 'Showing'} resorts near ${state.location.label} (${state.location.lat.toFixed(4)}, ${state.location.lon.toFixed(4)})`
+    ? `${busy ? 'Loading' : 'Showing'} resorts near ${state.location.label}${state.location.label.endsWith(coords) ? '' : ` ${coords}`}`
     : state.loading.location
       ? 'Locating…'
       : '';

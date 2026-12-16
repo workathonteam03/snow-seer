@@ -3,7 +3,7 @@ import { createStore } from '../src/state.js';
 import { createNoticeCenter } from '../src/lib/noticeCenter.js';
 import { createCommitTracker } from '../src/lib/latest.js';
 import { GEO_MESSAGES } from '../src/lib/geolocation.js';
-import { createLocationFlow } from '../src/services/locationFlow.js';
+import { createLocationFlow, locationLabel } from '../src/services/locationFlow.js';
 
 const POS = { coords: { latitude: 48.13718, longitude: 11.57549 } };
 
@@ -52,6 +52,7 @@ function setup(navOptions) {
     notices,
     selectLocation: vi.fn(),
     userCommits: createCommitTracker(),
+    reverseGeocode: vi.fn(async () => null),
     clearInput: vi.fn(),
     focusInput: vi.fn(),
     isFocusFree: vi.fn(() => true),
@@ -95,13 +96,15 @@ describe('startup', () => {
     expect(deps.selectLocation).not.toHaveBeenCalled();
   });
 
-  it('with granted and success selects "My location (…)"', async () => {
+  it('with granted and the lookup finds no name keeps "My location (…)"', async () => {
     const { flow } = setup({ permission: 'granted', answers: ['ok'] });
     await flow.start();
     expect(deps.selectLocation).toHaveBeenCalledWith(
       { label: 'My location (48.1372, 11.5755)', lat: 48.13718, lon: 11.57549 },
       { startup: true },
     );
+    expect(deps.reverseGeocode).toHaveBeenCalledTimes(1);
+    expect(deps.reverseGeocode).toHaveBeenCalledWith(48.13718, 11.57549);
     expect(deps.clearInput).toHaveBeenCalled();
     expect(store.getState().locationMatches).toBeNull();
     expect(store.getState().geocodeError).toBeNull();
@@ -348,5 +351,102 @@ describe('permission change', () => {
     status.state = 'prompt';
     status.dispatchEvent(new Event('change'));
     expect(store.getState().geoHint).toBe('unsupported');
+  });
+});
+
+describe('nearest town lookup', () => {
+  const deferred = () => {
+    let resolve;
+    const promise = new Promise((r) => (resolve = r));
+    return { promise, resolve };
+  };
+
+  it('names the nearest town on startup and on a click', async () => {
+    let made = setup({ permission: 'granted', answers: ['ok'] });
+    deps.reverseGeocode.mockResolvedValue('Munich');
+    await made.flow.start();
+    expect(deps.selectLocation).toHaveBeenCalledWith(
+      { label: 'Munich (48.1372, 11.5755)', lat: 48.13718, lon: 11.57549 },
+      { startup: true },
+    );
+    made = setup({ answers: ['ok'] });
+    deps.reverseGeocode.mockResolvedValue('Munich');
+    await made.flow.useMyLocation();
+    expect(deps.selectLocation).toHaveBeenCalledWith(expect.objectContaining({ label: 'Munich (48.1372, 11.5755)' }), {
+      startup: false,
+    });
+  });
+
+  it('a user commit during the lookup wins', async () => {
+    const { flow, nav } = setup();
+    const lookup = deferred();
+    deps.reverseGeocode.mockReturnValue(lookup.promise);
+    const done = flow.useMyLocation();
+    nav.geolocation.pending.shift().ok(POS);
+    await flush();
+    deps.userCommits.commit();
+    lookup.resolve('Munich');
+    await done;
+    expect(deps.selectLocation).not.toHaveBeenCalled();
+    expect(deps.clearInput).not.toHaveBeenCalled();
+  });
+
+  it('a rejected lookup falls back to "My location (…)" without a notice', async () => {
+    const { flow } = setup({ answers: ['ok'] });
+    deps.reverseGeocode.mockRejectedValue(new Error('boom'));
+    await flow.useMyLocation();
+    expect(deps.selectLocation).toHaveBeenCalledWith(
+      expect.objectContaining({ label: 'My location (48.1372, 11.5755)' }),
+      { startup: false },
+    );
+    expect(store.getState().notices).toEqual([]);
+  });
+
+  it('a lookup that gives null after a delay falls back', async () => {
+    const { flow } = setup({ answers: ['ok'] });
+    deps.reverseGeocode.mockImplementation(() => new Promise((r) => setTimeout(() => r(null), 3000)));
+    const done = flow.useMyLocation();
+    await vi.advanceTimersByTimeAsync(3000);
+    await done;
+    expect(deps.selectLocation).toHaveBeenCalledWith(
+      expect.objectContaining({ label: 'My location (48.1372, 11.5755)' }),
+      { startup: false },
+    );
+  });
+
+  it('loading.location stays true until the lookup settles', async () => {
+    const { flow, nav } = setup();
+    const lookup = deferred();
+    deps.reverseGeocode.mockReturnValue(lookup.promise);
+    const done = flow.useMyLocation();
+    nav.geolocation.pending.shift().ok(POS);
+    await flush();
+    expect(store.getState().loading.location).toBe(true);
+    lookup.resolve('Munich');
+    await done;
+    expect(store.getState().loading.location).toBe(false);
+  });
+
+  it('makes one lookup per locate, even when a click joins', async () => {
+    const { flow, nav } = setup({ permission: 'granted' });
+    const started = flow.start();
+    await flush();
+    const click = flow.useMyLocation();
+    nav.geolocation.pending.shift().ok(POS);
+    await Promise.all([started, click]);
+    expect(deps.reverseGeocode).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes no lookup when the position fails', async () => {
+    const { flow } = setup({ answers: [{ code: 1 }] });
+    await flow.useMyLocation();
+    expect(deps.reverseGeocode).not.toHaveBeenCalled();
+  });
+});
+
+describe('locationLabel', () => {
+  it('uses the name, or "My location" for null and blank names; always 4 decimals', () => {
+    expect(locationLabel('Sofia', 42.67012, 23.37129)).toBe('Sofia (42.6701, 23.3713)');
+    for (const name of [null, '', '  ']) expect(locationLabel(name, 48.1, 11.5)).toBe('My location (48.1000, 11.5000)');
   });
 });

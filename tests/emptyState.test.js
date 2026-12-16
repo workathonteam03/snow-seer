@@ -10,7 +10,6 @@ import { renderResortCards } from '../src/ui/resortList.js';
 import { renderTable } from '../src/ui/table.js';
 import { renderScoreHint } from '../src/ui/scoreHintCard.js';
 import { renderAlerts, renderRoadAlerts } from '../src/ui/alerts.js';
-import { renderSourcePill } from '../src/ui/sourceLabel.js';
 import { initSidebar, renderSidebar } from '../src/ui/sidebar.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -99,9 +98,6 @@ describe('empty state with no location', () => {
     const road = document.createElement('section');
     renderRoadAlerts(road, null);
     expect(road.hidden).toBe(true);
-    const pill = document.createElement('span');
-    renderSourcePill(pill, null, 0);
-    expect(pill.hidden).toBe(true);
 
     document.documentElement.innerHTML = html
       .replace(/^<!doctype html>\s*/i, '')

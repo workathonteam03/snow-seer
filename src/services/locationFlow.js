@@ -1,10 +1,17 @@
 import { GEO_TIMEOUT_MS } from '../config.js';
+import { reverseGeocode as defaultReverseGeocode } from '../api/reverseGeocode.js';
 import { GEO_MESSAGES, classifyGeoError, queryGeoPermission, requestPosition } from '../lib/geolocation.js';
 
-export const positionToLocation = (pos) => {
+/** "<name> (<lat4>, <lon4>)", or "My location (…)" when there is no name. */
+export const locationLabel = (name, lat, lon) => {
+  const place = typeof name === 'string' && name.trim() ? name.trim() : 'My location';
+  return `${place} (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+};
+
+export const positionToLocation = (pos, name = null) => {
   const lat = pos.coords.latitude;
   const lon = pos.coords.longitude;
-  return { label: `My location (${lat.toFixed(4)}, ${lon.toFixed(4)})`, lat, lon };
+  return { label: locationLabel(name, lat, lon), lat, lon };
 };
 
 /**
@@ -18,6 +25,7 @@ export function createLocationFlow({
   notices,
   selectLocation,
   userCommits,
+  reverseGeocode = defaultReverseGeocode,
   clearInput,
   focusInput,
   isFocusFree,
@@ -72,6 +80,13 @@ export function createLocationFlow({
       if (startup) focusEmptyState();
       return;
     }
+    // The spinner stays on while the nearest town is looked up; any failure keeps the "My location" label.
+    let name = null;
+    try {
+      name = await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
+    } catch {
+      // keep the "My location" label
+    }
     setLoading({ location: false });
     store.setState({ geoHint: null });
     if (geoErrorId !== null) {
@@ -81,7 +96,7 @@ export function createLocationFlow({
     if (!noUserCommitSince()) return;
     clearInput();
     store.setState({ locationMatches: null, geocodeError: null });
-    selectLocation(positionToLocation(pos), { startup: startup && !clickJoined });
+    selectLocation(positionToLocation(pos, name), { startup: startup && !clickJoined });
   }
 
   function onPermissionChange(state) {

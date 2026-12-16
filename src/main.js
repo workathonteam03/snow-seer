@@ -27,10 +27,10 @@ import { loadDashboard, buildRows } from './services/dashboard.js';
 import { createLocationFlow } from './services/locationFlow.js';
 import { createPlaceSearch } from './services/placeSearch.js';
 import { describeError, isAborted } from './api/http.js';
+import { reverseGeocode } from './api/reverseGeocode.js';
 import { initSidebar, renderSidebar } from './ui/sidebar.js';
 import { renderTable } from './ui/table.js';
 import { renderResortCards } from './ui/resortList.js';
-import { renderSourcePill } from './ui/sourceLabel.js';
 import { renderAlerts, renderRoadAlerts } from './ui/alerts.js';
 import { renderDecisionCard } from './ui/decisionCard.js';
 import { renderWeekTimeline } from './ui/weekTimeline.js';
@@ -55,7 +55,6 @@ const els = {
   scoreHint: $('score-hint'),
   table: $('table-container'),
   cards: $('resort-cards'),
-  source: $('resort-source'),
   modalRoot: $('modal-root'),
   compareButton: $('compare-button'),
   locationInput: $('location-input'),
@@ -191,6 +190,7 @@ const flow = createLocationFlow({
     }
   },
   userCommits,
+  reverseGeocode,
   clearInput: () => {
     placeSearch.reset(); // the field's text is gone, and so is any search for it
     els.locationInput.value = '';
@@ -218,7 +218,7 @@ async function onLocationCommit(text) {
   placeSearch.cancelPending();
   const { location } = store.getState();
   // "Check conditions" with an empty field (or the current location's own label, e.g. a
-  // pre-filled "My location (…)") opens the results for that location, or asks for one.
+  // pre-filled "Sofia (42.6701, 23.3713)" or "My location (…)" from "Use my location") opens the results for that location, or asks for one.
   if (!query || (location && query === location.label)) {
     if (location) {
       userCommits.commit();
@@ -399,7 +399,6 @@ function render(state) {
   renderScoreHint(els.scoreHint, state);
   renderResortCards(els.cards, state, handlers);
   renderTable(els.table, state, handlers);
-  renderSourcePill(els.source, state.resortSource, state.rows.length);
 
   const hasSearch = Boolean(state.location);
   renderStepNav(els.stepBar, state, {

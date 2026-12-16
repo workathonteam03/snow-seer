@@ -41,6 +41,9 @@ export const MIN_QUERY_LEN = 2;
 
 export const OPEN_METEO_FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 export const OPEN_METEO_GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
+export const NOMINATIM_REVERSE_URL = 'https://nominatim.openstreetmap.org/reverse';
+/** Short, because the locate spinner waits for it; on timeout the label falls back to 'My location'. */
+export const REVERSE_GEOCODE_TIMEOUT_MS = 3000;
 /** Overpass mirrors, tried in order only when the bundled OpenSkiMap dataset fails to load or is empty. */
 export const OVERPASS_URLS = Object.freeze([
   'https://overpass-api.de/api/interpreter',

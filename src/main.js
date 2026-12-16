@@ -81,6 +81,7 @@ const store = createStore({
   resorts: [],
   resortSource: null,
   forecasts: null,
+  roadForecasts: null,
   rows: [],
   loading: { location: false, resorts: false, weather: false, geocode: false },
   notices: [],
@@ -129,6 +130,7 @@ async function selectLocation(loc, { force = false } = {}) {
     location: loc,
     resorts: [],
     forecasts: null,
+    roadForecasts: null,
     rows: [],
     weatherError: null,
     loading: { ...s.loading, resorts: true, weather: true },
@@ -139,11 +141,12 @@ async function selectLocation(loc, { force = false } = {}) {
     if (!ticket.isCurrent()) return;
     if (result.notice) notices.add({ ...result.notice, scope: 'load', origin: 'system', key: `load-${result.notice.kind}` });
     const state = store.getState();
-    const rows = rankRows(buildRows(result.resorts, result.forecasts, state.date, state.level));
+    const rows = rankRows(buildRows(result.resorts, result.forecasts, state.date, state.level, result.roadForecasts));
     store.setState({
       resorts: result.resorts,
       resortSource: result.source,
       forecasts: result.forecasts,
+      roadForecasts: result.roadForecasts,
       rows,
       weatherError: result.weatherError,
       compareIds: pruneSelection(state.compareIds, result.resorts),
@@ -231,7 +234,7 @@ async function onLocationCommit(text) {
 
 function rebuildRows(patch) {
   const next = { ...store.getState(), ...patch };
-  store.setState({ ...patch, rows: rankRows(buildRows(next.resorts, next.forecasts, next.date, next.level)) });
+  store.setState({ ...patch, rows: rankRows(buildRows(next.resorts, next.forecasts, next.date, next.level, next.roadForecasts)) });
 }
 
 /** Loads the offline profile of the shown resort; a newer id wins over an older answer. */

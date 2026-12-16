@@ -100,8 +100,14 @@ function runCount(statistics) {
   return sum;
 }
 
+/** Mid-mountain height in whole metres; `undefined` unless both ends are finite and `minM <= maxM`. */
+export function midElevationM(minM, maxM) {
+  if (!Number.isFinite(minM) || !Number.isFinite(maxM) || minM > maxM) return undefined;
+  return Math.round((minM + maxM) / 2);
+}
+
 /**
- * One OpenSkiMap ski-area feature → `{id, name, lat, lon, country?, lifts?, runs?, originalName?}`,
+ * One OpenSkiMap ski-area feature → `{id, name, lat, lon, country?, lifts?, runs?, elevationM?, originalName?}`,
  * or `null` when it has no name/id/usable geometry, is abandoned/disused, or is nordic-only.
  * `nameOf(name, country, properties) → {display, original}` picks the display name (the default keeps
  * the source name); `originalName` is set only when `original` is a non-empty string. The rejection
@@ -126,6 +132,8 @@ export function toSkiArea(feature, { nameOf = sourceName } = {}) {
   if (lifts !== undefined) area.lifts = lifts;
   const runs = runCount(props.statistics);
   if (runs !== undefined) area.runs = runs;
+  const elevationM = props.statistics && typeof props.statistics === 'object' ? midElevationM(...elevationRange(props.statistics)) : undefined;
+  if (elevationM !== undefined) area.elevationM = elevationM;
   if (typeof original === 'string' && original) area.originalName = original;
   return area;
 }

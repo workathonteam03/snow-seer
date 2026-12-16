@@ -24,8 +24,15 @@ export class WeatherParseError extends Error {
 const round4 = (n) => Math.round(n * 1e4) / 1e4;
 const round1 = (n) => (n === null ? null : Math.round(n * 10) / 10);
 
-/** One batched Open-Meteo URL for every point (Invariant 4). */
-export function buildForecastUrl(points, { days = FORECAST_DAYS, pastDays = PAST_DAYS } = {}) {
+/**
+ * One batched Open-Meteo URL for the given points (Invariant 4: at most two per load, see dashboard).
+ * `elevations` (metres), when given, is aligned with `points`; `nan` is never sent because it is not the
+ * same as omitting the parameter.
+ */
+export function buildForecastUrl(points, { days = FORECAST_DAYS, pastDays = PAST_DAYS, elevations } = {}) {
+  if (elevations !== undefined && !(Array.isArray(elevations) && elevations.length === points.length && elevations.every(Number.isFinite))) {
+    throw new TypeError('elevations must be finite metres aligned with points');
+  }
   const params = new URLSearchParams({
     latitude: points.map((p) => round4(p.lat)).join(','),
     longitude: points.map((p) => round4(p.lon)).join(','),
@@ -35,7 +42,17 @@ export function buildForecastUrl(points, { days = FORECAST_DAYS, pastDays = PAST
     past_days: String(pastDays),
     wind_speed_unit: 'kmh',
   });
+  if (elevations !== undefined) params.set('elevation', elevations.map((e) => Math.round(e)).join(','));
   return `${OPEN_METEO_FORECAST_URL}?${params}`;
+}
+
+/**
+ * The height the ski values are for, from the response's `elevation`: `{m, basis}` or `null` without one.
+ * `basis` is `'mid-mountain'` when the resort has `elevationM`, else `'location'`.
+ */
+export function forecastElevationOf(resort, forecast) {
+  if (!forecast || !Number.isFinite(forecast.elevation)) return null;
+  return { m: Math.round(forecast.elevation), basis: Number.isFinite(resort?.elevationM) ? 'mid-mountain' : 'location' };
 }
 
 /** Open-Meteo returns an object for one location and an array for several; always return an array. A forecast without hourly samples is an invalid response. */

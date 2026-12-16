@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { statusBadge, scoreRing } from '../src/ui/badges.js';
 import { sourceLabel, renderSourcePill } from '../src/ui/sourceLabel.js';
 import { renderDecisionCard } from '../src/ui/decisionCard.js';
+import { fmtForecastElevation, fmtMetres } from '../src/ui/dom.js';
 import { renderScoreHint } from '../src/ui/scoreHintCard.js';
 import { HINT_NOTE } from '../src/lib/scoreHint.js';
 import { SAFETY_DISCLAIMER } from '../src/config.js';
@@ -263,6 +264,23 @@ describe('renderDecisionCard', () => {
     expect(link.className).toContain('rounded-full');
     expect(container.textContent).not.toContain('Compare resorts');
     expect([...container.querySelectorAll('button')].some((b) => b.textContent.includes('resorts'))).toBe(false);
+  });
+
+  it.each([
+    [{ m: 1568, basis: 'mid-mountain' }, 'Forecast for 1,568 m (mid-mountain)'],
+    [{ m: 1097, basis: 'location' }, 'Forecast for 1,097 m (resort location)'],
+  ])('shows the forecast elevation caption %j after the stat tiles', (forecastElevation, text) => {
+    const row = makeRow('a', 'Nordkette', day(), { forecastElevation });
+    renderDecisionCard(container, state({ rows: [row], selectedResortId: 'a' }), handlers);
+    const caption = container.querySelector('[data-testid="stat-tiles"]').nextElementSibling;
+    expect(caption.getAttribute('data-testid')).toBe('forecast-elevation');
+    expect(caption.textContent).toBe(text);
+  });
+
+  it('shows no forecast elevation caption without data', () => {
+    const row = makeRow('a', 'Nordkette', day(), { forecastElevation: null });
+    renderDecisionCard(container, state({ rows: [row], selectedResortId: 'a' }), handlers);
+    expect(container.querySelector('[data-testid="forecast-elevation"]')).toBeNull();
   });
 
   it('details contain all six values, reasons and the golden ski day', () => {
@@ -613,5 +631,17 @@ describe('renderDecisionCard OpenSkiMap facts', () => {
   it('omits the line when there is nothing to show', () => {
     const c = render({ lat: undefined, lon: undefined });
     expect(c.querySelector('[data-testid="resort-facts"]')).toBeNull();
+  });
+});
+
+describe('forecast elevation text', () => {
+  it('groups whole metres', () => {
+    expect(fmtMetres(1568)).toBe('1,568 m');
+    expect(fmtMetres(867.4)).toBe('867 m');
+  });
+
+  it('is null without an elevation', () => {
+    expect(fmtForecastElevation(null)).toBeNull();
+    expect(fmtForecastElevation(undefined)).toBeNull();
   });
 });

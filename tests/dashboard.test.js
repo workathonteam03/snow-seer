@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { loadDashboard, buildRows } from '../src/services/dashboard.js';
 import { SCORE_CAPS, SKIER_LEVELS, scoreConditions } from '../src/lib/decision.js';
-import { summarizeDay, sliceDayHours } from '../src/lib/weather.js';
+import { summarizeDay, sliceDayHours, forecastElevationOf } from '../src/lib/weather.js';
 import { assessRoadSafety } from '../src/lib/roadSafety.js';
-import { routedFetch, jsonResponse, forecastResponseFor, hang } from './helpers/fakeFetch.js';
+import { routedFetch, jsonResponse, forecastResponseFor, forecastFixture, hang } from './helpers/fakeFetch.js';
 
 const ORIGIN = { lat: 47, lon: 11 };
 const INNSBRUCK = { lat: 47.2692, lon: 11.4041 };
@@ -19,14 +19,108 @@ const manyResorts = {
   })),
 };
 
+// Three areas at increasing distance from ORIGIN; the middle one has no elevation, so a misaligned merge shows.
+const threeAreas = async () => [
+  { id: 'a', name: 'Alpha', lat: 47.01, lon: 11, elevationM: 2000 },
+  { id: 'b', name: 'Beta', lat: 47.02, lon: 11 },
+  { id: 'c', name: 'Gamma', lat: 47.03, lon: 11, elevationM: 1500 },
+];
+
+/** One forecast per requested point, tagged with its latitude and elevation (1000 for the valley). */
+const perPoint = (url) => {
+  const { searchParams } = new URL(url);
+  const elevations = searchParams.has('elevation') ? searchParams.get('elevation').split(',').map(Number) : null;
+  const list = searchParams
+    .get('latitude')
+    .split(',')
+    .map((lat, i) => ({ ...forecastFixture, latitude: Number(lat), elevation: elevations ? elevations[i] : 1000 }));
+  return jsonResponse(list.length === 1 ? list[0] : list);
+};
+const isMountain = (url) => new URL(url).searchParams.has('elevation');
+const meteoUrls = (fetchImpl) => fetchImpl.calls.filter((c) => c.key === 'meteo').map((c) => new URL(c.url));
+
+describe('loadDashboard: mid-mountain and valley forecasts', () => {
+  it('requests the valley for all resorts and the mountain only for those with elevationM, merged at their own index', async () => {
+    const fetchImpl = routedFetch({ meteo: perPoint });
+    const res = await loadDashboard(ORIGIN, { fetchImpl, loadSkiAreas: threeAreas });
+    const urls = meteoUrls(fetchImpl);
+    expect(urls).toHaveLength(2);
+    const valley = urls.find((u) => !u.searchParams.has('elevation'));
+    const mountain = urls.find((u) => u.searchParams.has('elevation'));
+    expect(valley.searchParams.get('latitude')).toBe('47.01,47.02,47.03');
+    expect(mountain.searchParams.get('latitude')).toBe('47.01,47.03');
+    expect(mountain.searchParams.get('elevation')).toBe('2000,1500');
+    expect(res.forecasts.map((f) => f.latitude)).toEqual(res.resorts.map((r) => r.lat));
+    expect(res.roadForecasts.map((f) => f.latitude)).toEqual(res.resorts.map((r) => r.lat));
+    expect(res.forecasts.map((f) => f.elevation)).toEqual([2000, 1000, 1500]);
+    expect(res.forecasts[1]).toBe(res.roadForecasts[1]);
+    expect(res.roadForecasts.map((f) => f.elevation)).toEqual([1000, 1000, 1000]);
+    expect(res.weatherError).toBeNull();
+  });
+
+  it.each([
+    ['mountain', isMountain],
+    ['valley', (url) => !isMountain(url)],
+  ])('a %s request 500 nulls both forecast sets', async (_name, fails) => {
+    const fetchImpl = routedFetch({ meteo: (url) => (fails(url) ? jsonResponse('boom', 500) : perPoint(url)) });
+    const res = await loadDashboard(ORIGIN, { fetchImpl, loadSkiAreas: threeAreas });
+    expect(res.forecasts).toBeNull();
+    expect(res.roadForecasts).toBeNull();
+    expect(res.weatherError).toBe('Weather forecast unavailable (HTTP 500).');
+  });
+
+  it.each([
+    ['answered', (url) => perPoint(url)],
+    ['failed', () => jsonResponse('boom', 500)],
+  ])('an abort while the mountain request hangs rejects with kind aborted (valley %s)', async (_name, valley) => {
+    const controller = new AbortController();
+    const fetchImpl = routedFetch({ meteo: (url, init) => (isMountain(url) ? hang(init) : valley(url)) });
+    const pending = loadDashboard(ORIGIN, { fetchImpl, signal: controller.signal, loadSkiAreas: threeAreas });
+    setTimeout(() => controller.abort(), 10);
+    await expect(pending).rejects.toMatchObject({ kind: 'aborted' });
+  });
+});
+
+describe('buildRows: road from the valley, everything else from the ski forecast', () => {
+  const resort = { id: 'a', name: 'Alpha', lat: 47, lon: 11, distanceKm: 1, elevationM: 1568 };
+  const date = '2026-12-15';
+  const mountain = { ...forecastFixture, elevation: 1568 };
+  const time = forecastFixture.hourly.time;
+  const valley = {
+    ...forecastFixture,
+    elevation: 1000,
+    hourly: { ...forecastFixture.hourly, weather_code: time.map((t) => (t === `${date}T10:00` ? 66 : 0)) },
+  };
+  const dry = { ...mountain, hourly: { ...mountain.hourly, weather_code: time.map(() => 0) } };
+
+  it('takes road from roadForecasts and the ski fields from forecasts', () => {
+    const [row] = buildRows([resort], [dry], date, 'intermediate', [valley]);
+    expect(row.road.blackIce).toBe(true);
+    expect(row.road).toEqual(assessRoadSafety(valley, date));
+    expect(row.conditions).toEqual(summarizeDay(dry, date));
+    expect(row.hourly).toEqual(sliceDayHours(dry, date));
+    expect(row.forecastElevation).toEqual({ m: 1568, basis: 'mid-mountain' });
+  });
+
+  it('uses forecasts for road too without the 5th argument', () => {
+    const [row] = buildRows([resort], [dry], date, 'intermediate');
+    expect(row.road).toEqual(assessRoadSafety(dry, date));
+    expect(row.forecastElevation).toEqual(forecastElevationOf(resort, dry));
+  });
+});
+
 describe('loadDashboard', () => {
-  it('answers from the bundled dataset at Innsbruck: 0 Overpass calls, 1 Open-Meteo call', async () => {
-    const fetchImpl = routedFetch({ meteo: (url) => jsonResponse(forecastResponseFor(url)) });
+  it('answers from the bundled dataset at Innsbruck: 0 Overpass calls, valley and mountain Open-Meteo calls', async () => {
+    const fetchImpl = routedFetch({ meteo: perPoint });
     const res = await loadDashboard(INNSBRUCK, { fetchImpl });
     expect(res.source).toBe('openskimap');
     expect(fetchImpl.count('overpass')).toBe(0);
-    expect(fetchImpl.count('meteo')).toBe(1);
+    expect(fetchImpl.count('meteo')).toBe(2);
     expect(res.forecasts).toHaveLength(res.resorts.length);
+    const withElevation = res.resorts.filter((r) => Number.isFinite(r.elevationM));
+    const mountain = meteoUrls(fetchImpl).find((u) => u.searchParams.has('elevation'));
+    expect(mountain.searchParams.get('elevation').split(',').map(Number)).toEqual(withElevation.map((r) => r.elevationM));
+    expect(res.resorts.find((r) => r.name.includes('Nordkette'))?.elevationM).toBe(1568);
   });
 
   it('makes exactly 1 Overpass call and 1 Open-Meteo call for 12 resorts', async () => {
@@ -43,6 +137,8 @@ describe('loadDashboard', () => {
     expect(res.source).toBe('overpass');
     const meteoUrl = new URL(fetchImpl.calls.find((c) => c.key === 'meteo').url);
     expect(meteoUrl.searchParams.get('latitude').split(',')).toHaveLength(12);
+    expect(meteoUrl.searchParams.has('elevation')).toBe(false);
+    expect(res.roadForecasts).toEqual(res.forecasts);
   });
 
   it('a weather 500 sets weatherError, does not throw, and rows are UNKNOWN', async () => {
@@ -55,7 +151,7 @@ describe('loadDashboard', () => {
     expect(res.weatherError).toBe('Weather forecast unavailable (HTTP 500).');
     const rows = buildRows(res.resorts, res.forecasts, '2026-12-15', 'intermediate');
     expect(rows).toHaveLength(12);
-    expect(rows.every((r) => r.decision.status === 'UNKNOWN' && r.conditions === null && r.goldenDay === null && r.road === null && r.powderAlarm === false && r.week.length === 0 && r.hourly === null)).toBe(true);
+    expect(rows.every((r) => r.decision.status === 'UNKNOWN' && r.conditions === null && r.goldenDay === null && r.road === null && r.powderAlarm === false && r.week.length === 0 && r.hourly === null && r.forecastElevation === null)).toBe(true);
   });
 
   it('an empty forecast (200 with no hourly samples) sets weatherError and rows are UNKNOWN', async () => {

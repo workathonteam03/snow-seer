@@ -85,7 +85,15 @@ describe('renderPrivacy', () => {
   it('states the location use, the recipients, storage and tracking', () => {
     renderPrivacy(el, { company: COMPANY });
     const text = el.textContent;
-    for (const part of ['Use my location', 'already granted', 'Open-Meteo', 'Overpass', 'address bar']) {
+    for (const part of [
+      'Use my location',
+      'already granted',
+      'Open-Meteo',
+      'Overpass',
+      'Nominatim',
+      'nearest town',
+      'address bar',
+    ]) {
       expect(text, part).toContain(part);
     }
     expect(text).toMatch(/no localStorage or cookies/i);

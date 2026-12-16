@@ -8,6 +8,10 @@ All notable changes to Snow Seer are documented in this file. The format is base
 
 - Lift and run counts in the resort table (under the name) and on the decision card (#49).
 
+### Fixed
+
+- Location field: the focus ring follows the rounded field, and the gap above "Use my location" is even (#33).
+
 ## [1.0.0] - 2026-12-16
 
 ### Added

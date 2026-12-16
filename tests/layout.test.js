@@ -297,6 +297,21 @@ describe('layout shell', () => {
     expect(footer.nextElementSibling.id).toBe('toasts');
   });
 
+  it('sticky footer: <body> is a viewport-high flex column, <main> grows, the footer stays in the flow', () => {
+    const body = document.body.classList;
+    for (const name of ['flex', 'flex-col', 'min-h-screen']) expect(body.contains(name), name).toBe(true);
+    expect($('main').classList.contains('flex-1')).toBe(true);
+    const footer = $('data-licence').classList;
+    expect(footer.contains('shrink-0')).toBe(true);
+    for (const name of ['fixed', 'sticky', 'absolute']) expect(footer.contains(name), name).toBe(false);
+  });
+
+  it('sticky footer: a centred, max-width direct child of <body> keeps the full width (w-full)', () => {
+    const centred = [...document.body.children].filter((el) => el.classList.contains('mx-auto'));
+    expect(centred.map((el) => el.id)).toContain('notices');
+    for (const el of centred) expect(el.classList.contains('w-full'), el.id).toBe(true);
+  });
+
   it('no external resources', () => {
     expect(html).not.toMatch(/https?:\/\//);
     expect(css).not.toMatch(/https?:\/\//);

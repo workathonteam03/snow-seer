@@ -1,11 +1,16 @@
-// CHANGELOG.md helpers (Keep a Changelog format), used by the What's new page and the release gate
-// test. Pure: no DOM.
+// CHANGELOG.md helpers, used by the What's new page and the release gate test. Pure: no DOM.
+// Release headings come in two forms: the hand-written Keep a Changelog one (`## [1.0.0] - 2026-12-16`,
+// up to 1.2.0) and the one release-please writes (`## [1.3.0](https://…/compare/v1.2.0...v1.3.0) (2026-12-20)`).
 
 const escapeRe = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Matches the dated release heading of `version`: `## [1.0.0] - 2026-12-16`. */
+/**
+ * Matches the dated release heading of `version` in either form: `## [1.0.0] - 2026-12-16` or
+ * release-please's linked `## [1.3.0](https://…) (2026-12-20)`. A heading without a date does not match.
+ */
 export function releaseHeadingRe(version) {
-  return new RegExp(`^## \\[${escapeRe(version)}\\] - \\d{4}-\\d{2}-\\d{2}\\s*$`, 'm');
+  const date = '\\d{4}-\\d{2}-\\d{2}';
+  return new RegExp(`^## \\[${escapeRe(version)}\\](?: - ${date}|\\([^\\s)]+\\) \\(${date}\\))\\s*$`, 'm');
 }
 
 export function hasReleaseSection(markdown, version) {

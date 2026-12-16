@@ -9,10 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "update-resorts": "node scripts/update-resorts.mjs",
-    "release:patch": "npm version patch",
-    "release:minor": "npm version minor",
-    "release:major": "npm version major"
+    "update-resorts": "node scripts/update-resorts.mjs"
   },
   "dependencies": {
     "dompurify": "^3.5.1",

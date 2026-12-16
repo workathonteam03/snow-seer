@@ -21,6 +21,13 @@ describe('docs/specification.md', () => {
     expect(spec.indexOf('Release 9')).toBeLessThan(spec.indexOf('### Later'));
   });
 
+  it('says Release 9 releases are automated with release-please, not bumped by hand', () => {
+    const start = spec.indexOf('### Release 9:');
+    const section = spec.slice(start, spec.indexOf('### Release 10:', start));
+    expect(section).toContain('release-please');
+    expect(section).not.toContain('release:patch');
+  });
+
   it('describes Release 10 with the English resort names story US18, and numbers later stories from US20', () => {
     expect(spec).toContain('### Release 10: English resort names (US18)');
     expect(spec).toContain('**US18 English resort names.**');
@@ -52,10 +59,30 @@ describe('README.md', () => {
 
   it('documents releasing and the footer pages', () => {
     expect(readme).toContain('## Releasing');
-    expect(readme).toContain('release:patch');
     expect(readme).toContain('## Footer and legal pages');
     for (const route of ['#/legal', '#/privacy', '#/changelog']) expect(readme).toContain(route);
     expect(readme).toContain('Weather data by Open-Meteo.com (CC BY 4.0)');
+  });
+
+  it('documents the automated release-please flow instead of manual version bumps', () => {
+    for (const text of [
+      'release-please',
+      'Squash and merge',
+      'feat:',
+      'fix:',
+      'BREAKING CHANGE',
+      'chore(main): release',
+      'Read and write',
+      'Allow GitHub Actions to create and approve pull requests',
+      'Pull request title',
+      'v1.2.0',
+      '.github/workflows/release-please.yml',
+      '.github/workflows/pr-title.yml',
+    ]) {
+      expect(readme).toContain(text);
+    }
+    expect(readme).not.toContain('release:patch');
+    expect(readme).not.toContain('npm version');
   });
 
   it('explains how English resort names are made in Data sources', () => {

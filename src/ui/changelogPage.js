@@ -16,8 +16,11 @@ export function renderChangelogPage(el, { markdown = changelogMd, build }) {
   if (el.childElementCount > 0) return;
   const notes = h('div', { className: 'prose-lite' });
   mountMarkdown(notes, prepareChangelog(markdown));
-  const prefix = `[${build.version}]`;
-  const current = [...notes.querySelectorAll('h3')].find((heading) => heading.textContent.trim().startsWith(prefix));
+  // `[1.0.0] - 2026-12-16` (dated heading) or `1.3.0 (2026-12-20)` (release-please's linked heading
+  // renders without brackets): a bare version must be followed by a space or the end.
+  const version = String(build.version).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const title = new RegExp(`^(?:\\[${version}\\]|${version}(?:\\s|$))`);
+  const current = [...notes.querySelectorAll('h3')].find((heading) => title.test(heading.textContent.trim()));
   if (current) {
     current.id = `release-${build.version}`;
     current.setAttribute('aria-current', 'true');

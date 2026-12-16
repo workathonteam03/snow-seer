@@ -3,8 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHashNavigator } from '../src/lib/hashNav.js';
 import { parseRoute } from '../src/lib/route.js';
 
-const nextHashChange = () =>
-  new Promise((resolve) => window.addEventListener('hashchange', resolve, { once: true }));
+const nextHashChange = () => new Promise((resolve) => window.addEventListener('hashchange', resolve, { once: true }));
 
 async function resetHash() {
   if (window.location.hash === '') return;

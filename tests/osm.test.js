@@ -29,7 +29,13 @@ describe('parseOverpass', () => {
   const byId = Object.fromEntries(resorts.map((r) => [r.id, r]));
 
   it('uses lat/lon for nodes and center for ways', () => {
-    expect(byId['osm-node-1']).toEqual({ id: 'osm-node-1', name: 'Nordkette', lat: 47.3075, lon: 11.3797, source: 'osm' });
+    expect(byId['osm-node-1']).toEqual({
+      id: 'osm-node-1',
+      name: 'Nordkette',
+      lat: 47.3075,
+      lon: 11.3797,
+      source: 'osm',
+    });
     expect(byId['osm-way-2']).toMatchObject({ name: 'Axamer Lizum', lat: 47.195, lon: 11.3017 });
   });
 
@@ -84,7 +90,13 @@ describe('rankResorts', () => {
   });
 
   it('caps at the limit', () => {
-    const many = Array.from({ length: 20 }, (_, i) => ({ id: `osm-node-${i}`, name: `Resort ${i}`, lat: 47 + i * 0.01, lon: 11, source: 'osm' }));
+    const many = Array.from({ length: 20 }, (_, i) => ({
+      id: `osm-node-${i}`,
+      name: `Resort ${i}`,
+      lat: 47 + i * 0.01,
+      lon: 11,
+      source: 'osm',
+    }));
     const ranked = rankResorts(many, { lat: 47, lon: 11 }, 12);
     expect(ranked).toHaveLength(12);
     expect(ranked[0].name).toBe('Resort 0');

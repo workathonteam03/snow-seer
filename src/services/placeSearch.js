@@ -28,7 +28,10 @@ function within(promise, ms, signal) {
  * tolerated; when all fail, the original query's error is thrown. Without ski data, or when it is not there
  * `SKI_RANK_WAIT_MS` after the geocoder answered, the geocoder order stays.
  */
-export async function searchPlaces(query, { fetchImpl, signal, loadSkiAreas = loadBundledSkiAreas, geocode = geocodePlaces } = {}) {
+export async function searchPlaces(
+  query,
+  { fetchImpl, signal, loadSkiAreas = loadBundledSkiAreas, geocode = geocodePlaces } = {},
+) {
   const queries = [query, stVariant(query)].filter(Boolean);
   const skiAreas = Promise.resolve()
     .then(loadSkiAreas)
@@ -71,7 +74,10 @@ export function createPlaceSearch({
       return single;
     } catch (err) {
       if (isAborted(err) || !ticket.isCurrent()) return null;
-      store.setState({ locationMatches: null, geocodeError: `Could not reach the geocoding service (${describeError(err)}). Try again.` });
+      store.setState({
+        locationMatches: null,
+        geocodeError: `Could not reach the geocoding service (${describeError(err)}). Try again.`,
+      });
       return null;
     } finally {
       if (ticket.isCurrent()) setLoading(false);

@@ -47,7 +47,9 @@ describe('renderAlerts', () => {
   });
 
   it('renders resort names as text, not HTML', () => {
-    const alerts = collectAlerts([{ resort: { id: 'x', name: '<img src=x onerror=alert(1)>' }, decision: evaluateConditions(windy) }]);
+    const alerts = collectAlerts([
+      { resort: { id: 'x', name: '<img src=x onerror=alert(1)>' }, decision: evaluateConditions(windy) },
+    ]);
     renderAlerts(container, alerts);
     expect(container.querySelector('img')).toBeNull();
   });
@@ -55,7 +57,10 @@ describe('renderAlerts', () => {
   it('each alert banner shows "Danger" / "Warning" text and an SVG icon', () => {
     const rows = [
       { resort: { id: 'r1', name: 'Nordkette' }, decision: evaluateConditions({ ...windy, snowfallCm: 1 }) },
-      { resort: { id: 'r2', name: 'Axamer Lizum' }, decision: evaluateConditions({ ...windy, windKmh: 10, snowfallCm: 35 }) },
+      {
+        resort: { id: 'r2', name: 'Axamer Lizum' },
+        decision: evaluateConditions({ ...windy, windKmh: 10, snowfallCm: 35 }),
+      },
     ];
     renderAlerts(container, collectAlerts(rows));
     const panel = container.querySelector('[role="alert"]');
@@ -71,7 +76,6 @@ describe('renderAlerts', () => {
     for (const li of items) expect(li.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
   });
 });
-
 
 describe('renderRoadAlerts', () => {
   let container;

@@ -20,18 +20,27 @@ import { SKIER_LEVELS } from '../src/lib/decision.js';
 const TODAY = '2026-12-16';
 const munich = { label: 'Munich', lat: 48.1351, lon: 11.582 };
 const search = (over = {}) => ({ location: munich, date: TODAY, level: 'intermediate', ...over });
-const route = (step, over = {}, resortId = step === 'resort' ? 'a' : null) => ({ step, resortId, search: search(over) });
+const route = (step, over = {}, resortId = step === 'resort' ? 'a' : null) => ({
+  step,
+  resortId,
+  search: search(over),
+});
 const resolve = (r, loadedKey = null) => resolveRoute(r, { today: TODAY, loadedKey });
 
 describe('resolveRoute', () => {
-  it.each(['resorts', 'resort'])('sends %s without a location to search with a replace redirect and no notice', (step) => {
-    const res = resolve(route(step, { location: null, level: 'expert' }));
-    expect(res.step).toBe('search');
-    expect(res.resortId).toBeNull();
-    expect(res.redirect).toBe(formatRoute({ step: 'search', resortId: null, search: { location: null, date: TODAY, level: 'expert' } }));
-    expect(res.notices).toEqual([]);
-    expect(res.load).toBe(false);
-  });
+  it.each(['resorts', 'resort'])(
+    'sends %s without a location to search with a replace redirect and no notice',
+    (step) => {
+      const res = resolve(route(step, { location: null, level: 'expert' }));
+      expect(res.step).toBe('search');
+      expect(res.resortId).toBeNull();
+      expect(res.redirect).toBe(
+        formatRoute({ step: 'search', resortId: null, search: { location: null, date: TODAY, level: 'expert' } }),
+      );
+      expect(res.notices).toEqual([]);
+      expect(res.load).toBe(false);
+    },
+  );
 
   it('fills a missing date with today and redirects silently', () => {
     const res = resolve(route('resorts', { date: null }));
@@ -126,7 +135,15 @@ describe('resolveRoute', () => {
   describe('search step', () => {
     it('resolves an empty search with no redirect (no loop)', () => {
       const res = resolveRoute(parseRoute('#/'), { today: TODAY, loadedKey: null });
-      expect(res).toMatchObject({ step: 'search', location: null, date: TODAY, level: 'intermediate', load: false, redirect: null, notices: [] });
+      expect(res).toMatchObject({
+        step: 'search',
+        location: null,
+        date: TODAY,
+        level: 'intermediate',
+        load: false,
+        redirect: null,
+        notices: [],
+      });
     });
 
     it('normalises date and level without a redirect or notice', () => {
@@ -156,11 +173,22 @@ describe('resolveRoute', () => {
       expect(res.from).toEqual({ step: 'search', resortId: null });
     });
 
-    it.each(PAGES)('never loads, redirects or posts a notice on %s, even with a new location and a bad date', (step) => {
-      const res = resolve(page(step, { date: '2020-01-01', level: 'yeti' }), null);
-      expect(res).toMatchObject({ step, location: munich, date: TODAY, level: 'intermediate', load: false, redirect: null, notices: [] });
-      expect(res.from).toEqual(FROM);
-    });
+    it.each(PAGES)(
+      'never loads, redirects or posts a notice on %s, even with a new location and a bad date',
+      (step) => {
+        const res = resolve(page(step, { date: '2020-01-01', level: 'yeti' }), null);
+        expect(res).toMatchObject({
+          step,
+          location: munich,
+          date: TODAY,
+          level: 'intermediate',
+          load: false,
+          redirect: null,
+          notices: [],
+        });
+        expect(res.from).toEqual(FROM);
+      },
+    );
 
     it('gives from null on flow routes', () => {
       expect(resolve(route('resorts')).from).toBeNull();
@@ -226,7 +254,11 @@ describe('missingResort', () => {
 
   it('redirects to the resorts route of the same search when the resort is absent', () => {
     expect(missingResort(state({ selectedResortId: 'zz' }))).toEqual({
-      redirect: formatRoute({ step: 'resorts', resortId: null, search: { location: munich, date: TODAY, level: 'expert' } }),
+      redirect: formatRoute({
+        step: 'resorts',
+        resortId: null,
+        search: { location: munich, date: TODAY, level: 'expert' },
+      }),
       notice: {
         key: 'route-resort-missing',
         kind: 'warning',
@@ -282,7 +314,9 @@ describe('documentTitle', () => {
   });
 
   it('shows a loading title while the resort rows load', () => {
-    expect(documentTitle(state({ rows: [], loading: { resorts: true, weather: false } }))).toBe('Loading resort… – Snow Seer');
+    expect(documentTitle(state({ rows: [], loading: { resorts: true, weather: false } }))).toBe(
+      'Loading resort… – Snow Seer',
+    );
     expect(documentTitle(state({ loading: { resorts: false, weather: true } }))).toBe('Loading resort… – Snow Seer');
   });
 });
@@ -304,17 +338,23 @@ describe('stepStatusText', () => {
   });
 
   it('announces loading', () => {
-    expect(stepStatusText(state({ step: 'resorts', loading: { resorts: true, weather: false } }))).toBe('Loading resorts near Munich…');
+    expect(stepStatusText(state({ step: 'resorts', loading: { resorts: true, weather: false } }))).toBe(
+      'Loading resorts near Munich…',
+    );
     expect(stepStatusText(state({ loading: { resorts: false, weather: true } }))).toBe('Loading resorts near Munich…');
   });
 
   it('counts the loaded resorts by status', () => {
-    expect(stepStatusText(state({ step: 'resorts', rows: twelve() }))).toBe('12 resorts near Munich: 4 GO, 5 MAYBE, 3 NO-GO.');
+    expect(stepStatusText(state({ step: 'resorts', rows: twelve() }))).toBe(
+      '12 resorts near Munich: 4 GO, 5 MAYBE, 3 NO-GO.',
+    );
   });
 
   it('adds the resorts without data only when there are any', () => {
     const rows = [...twelve(), row('u1', 'U1', 'UNKNOWN'), row('u2', 'U2', 'UNKNOWN')];
-    expect(stepStatusText(state({ step: 'resorts', rows }))).toBe('14 resorts near Munich: 4 GO, 5 MAYBE, 3 NO-GO, 2 without data.');
+    expect(stepStatusText(state({ step: 'resorts', rows }))).toBe(
+      '14 resorts near Munich: 4 GO, 5 MAYBE, 3 NO-GO, 2 without data.',
+    );
   });
 
   it('uses the singular for one resort', () => {

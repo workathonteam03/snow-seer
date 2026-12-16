@@ -2,7 +2,17 @@ import { describe, it, expect } from 'vitest';
 import { summarizeDecision } from '../src/lib/summary.js';
 import { evaluateConditions } from '../src/lib/decision.js';
 
-const day = (over = {}) => ({ temperatureC: -5, snowfallCm: 5, windKmh: 10, visibilityM: 10000, rainMmH: 0, feelsLikeC: -5, gustKmh: 10, snowDepthCm: 30, ...over });
+const day = (over = {}) => ({
+  temperatureC: -5,
+  snowfallCm: 5,
+  windKmh: 10,
+  visibilityM: 10000,
+  rainMmH: 0,
+  feelsLikeC: -5,
+  gustKmh: 10,
+  snowDepthCm: 30,
+  ...over,
+});
 
 describe('summarizeDecision', () => {
   it('GO reasons → fresh snow, light winds and comfortable temperatures', () => {
@@ -10,7 +20,9 @@ describe('summarizeDecision', () => {
   });
 
   it('NO-GO wind + light rain', () => {
-    expect(summarizeDecision(evaluateConditions(day({ windKmh: 55, rainMmH: 0.5 })))).toBe('Storm-force wind and light rain.');
+    expect(summarizeDecision(evaluateConditions(day({ windKmh: 55, rainMmH: 0.5 })))).toBe(
+      'Storm-force wind and light rain.',
+    );
   });
 
   it('NOT_IDEAL snow', () => {
@@ -18,7 +30,9 @@ describe('summarizeDecision', () => {
   });
 
   it('NOT_IDEAL temperature and snow follow the fixed order', () => {
-    expect(summarizeDecision(evaluateConditions(day({ snowfallCm: 0, temperatureC: 5, feelsLikeC: 5 })))).toBe('Temperatures outside the ideal range and little fresh snow.');
+    expect(summarizeDecision(evaluateConditions(day({ snowfallCm: 0, temperatureC: 5, feelsLikeC: 5 })))).toBe(
+      'Temperatures outside the ideal range and little fresh snow.',
+    );
   });
 
   it('INCOMPLETE_DATA phrase', () => {
@@ -28,12 +42,19 @@ describe('summarizeDecision', () => {
   it('NOT_WORTH_IT reason → "Not worth the trip."', () => {
     const worth = { code: 'NOT_WORTH_IT' };
     expect(summarizeDecision({ status: 'NO-GO', reasons: [worth] })).toBe('Not worth the trip.');
-    const ideal = [{ code: 'NOT_IDEAL', factor: 'temperature' }, { code: 'NOT_IDEAL', factor: 'snow' }];
-    expect(summarizeDecision({ status: 'NO-GO', reasons: [worth, ...ideal] })).toBe('Not worth the trip, temperatures outside the ideal range and little fresh snow.');
+    const ideal = [
+      { code: 'NOT_IDEAL', factor: 'temperature' },
+      { code: 'NOT_IDEAL', factor: 'snow' },
+    ];
+    expect(summarizeDecision({ status: 'NO-GO', reasons: [worth, ...ideal] })).toBe(
+      'Not worth the trip, temperatures outside the ideal range and little fresh snow.',
+    );
   });
 
   it('SCORE_MODEST reason → "A modest Match Score."', () => {
-    expect(summarizeDecision(evaluateConditions(day({ windKmh: 25, gustKmh: 30, snowfallCm: 3 })))).toBe('A modest Match Score.');
+    expect(summarizeDecision(evaluateConditions(day({ windKmh: 25, gustKmh: 30, snowfallCm: 3 })))).toBe(
+      'A modest Match Score.',
+    );
   });
 
   it('PARTIAL_DATA phrase → ends with "and partial data."', () => {

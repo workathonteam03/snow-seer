@@ -11,8 +11,62 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const html = readFileSync(join(root, 'index.html'), 'utf8');
 const css = readFileSync(join(root, 'src', 'style.css'), 'utf8');
 
-const KEPT = ['location-form', 'location-input', 'location-status', 'search-button', 'geolocate-button', 'current-location', 'date-input', 'level-select', 'compare-button', 'alerts', 'notices', 'decision-card', 'score-hint', 'resort-source', 'table-container', 'modal-root', 'brand-mark', 'hero', 'hero-art', 'hero-title', 'day-today', 'day-tomorrow', 'resorts', 'resorts-title', 'resort-cards', 'road-alerts', 'week-timeline', 'geolocate-hint', 'toasts'];
-const NEW = ['home-link', 'step-bar', 'step-nav', 'search-summary', 'step-status', 'main', 'step-search', 'step-resorts', 'step-resort', 'back-to-resorts', 'resort-profile', 'step-legal', 'step-privacy', 'step-changelog', 'legal-title', 'privacy-title', 'changelog-title', 'legal-back', 'privacy-back', 'changelog-back', 'legal-content', 'privacy-content', 'changelog-content'];
+const KEPT = [
+  'location-form',
+  'location-input',
+  'location-status',
+  'search-button',
+  'geolocate-button',
+  'current-location',
+  'date-input',
+  'level-select',
+  'compare-button',
+  'alerts',
+  'notices',
+  'decision-card',
+  'score-hint',
+  'resort-source',
+  'table-container',
+  'modal-root',
+  'brand-mark',
+  'hero',
+  'hero-art',
+  'hero-title',
+  'day-today',
+  'day-tomorrow',
+  'resorts',
+  'resorts-title',
+  'resort-cards',
+  'road-alerts',
+  'week-timeline',
+  'geolocate-hint',
+  'toasts',
+];
+const NEW = [
+  'home-link',
+  'step-bar',
+  'step-nav',
+  'search-summary',
+  'step-status',
+  'main',
+  'step-search',
+  'step-resorts',
+  'step-resort',
+  'back-to-resorts',
+  'resort-profile',
+  'step-legal',
+  'step-privacy',
+  'step-changelog',
+  'legal-title',
+  'privacy-title',
+  'changelog-title',
+  'legal-back',
+  'privacy-back',
+  'changelog-back',
+  'legal-content',
+  'privacy-content',
+  'changelog-content',
+];
 const PAGES = ['legal', 'privacy', 'changelog'];
 const $ = (id) => document.getElementById(id);
 const precedes = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -30,7 +84,9 @@ const state = (over = {}) => ({
 });
 
 function loadPage() {
-  document.documentElement.innerHTML = html.replace(/^<!doctype html>\s*/i, '').replace(/^<html[^>]*>|<\/html>\s*$/g, '');
+  document.documentElement.innerHTML = html
+    .replace(/^<!doctype html>\s*/i, '')
+    .replace(/^<html[^>]*>|<\/html>\s*$/g, '');
 }
 
 describe('layout shell', () => {
@@ -64,7 +120,9 @@ describe('layout shell', () => {
     const status = $('location-status');
     expect(status.getAttribute('aria-live')).toBe('polite');
     expect($('location-input').getAttribute('aria-describedby')).toBe('location-status');
-    expect([...status.classList].filter((c) => /^(min-h-|h-|p[xytblr]?-|border|hidden$|empty:hidden$)/.test(c))).toEqual([]);
+    expect(
+      [...status.classList].filter((c) => /^(min-h-|h-|p[xytblr]?-|border|hidden$|empty:hidden$)/.test(c)),
+    ).toEqual([]);
     expect(status.children).toHaveLength(0);
     expect(status.textContent).toBe('');
   });
@@ -159,7 +217,9 @@ describe('layout shell', () => {
     expect(aside.getAttribute('aria-label')).toBe('About this resort');
     expect(step.contains(aside)).toBe(true);
     expect(aside.contains($('score-hint'))).toBe(true);
-    expect($('resort-profile').compareDocumentPosition($('score-hint')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      $('resort-profile').compareDocumentPosition($('score-hint')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect($('score-hint').tagName).toBe('SECTION');
     expect($('score-hint').getAttribute('aria-labelledby')).toBe('score-hint-title');
     expect($('score-hint').hidden).toBe(true);
@@ -187,7 +247,15 @@ describe('layout shell', () => {
     const hero = document.getElementById('hero');
     expect(hero.classList.contains('on-dark')).toBe(true);
     expect(hero.getAttribute('aria-labelledby')).toBe('hero-title');
-    for (const id of ['location-form', 'geolocate-button', 'day-today', 'day-tomorrow', 'date-input', 'level-select', 'search-button']) {
+    for (const id of [
+      'location-form',
+      'geolocate-button',
+      'day-today',
+      'day-tomorrow',
+      'date-input',
+      'level-select',
+      'search-button',
+    ]) {
       expect(hero.querySelector(`#${id}`), id).not.toBeNull();
     }
     expect(document.getElementById('search-button').textContent).toContain('Check conditions');
@@ -310,7 +378,14 @@ describe('controls', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 31, 10, 0));
     loadPage();
-    handlers = { onInput: vi.fn(), onCommit: vi.fn(), onGeolocate: vi.fn(), onDate: vi.fn(), onLevel: vi.fn(), onCompare: vi.fn() };
+    handlers = {
+      onInput: vi.fn(),
+      onCommit: vi.fn(),
+      onGeolocate: vi.fn(),
+      onDate: vi.fn(),
+      onLevel: vi.fn(),
+      onCompare: vi.fn(),
+    };
     initSidebar(handlers);
   });
   afterEach(() => vi.useRealTimers());
@@ -353,10 +428,20 @@ describe('controls', () => {
 
   it('keeps the existing sidebar behaviour', () => {
     const onPreviewCommit = vi.fn();
-    renderSidebar(null, state({ compareIds: ['a', 'b'], location: { label: 'Innsbruck', lat: 47.2692, lon: 11.4041 }, locationMatches: { query: 'Munich', places: [{ label: 'Munich', lat: 48, lon: 11 }] } }), { onPreviewCommit });
+    renderSidebar(
+      null,
+      state({
+        compareIds: ['a', 'b'],
+        location: { label: 'Innsbruck', lat: 47.2692, lon: 11.4041 },
+        locationMatches: { query: 'Munich', places: [{ label: 'Munich', lat: 48, lon: 11 }] },
+      }),
+      { onPreviewCommit },
+    );
     expect(document.getElementById('compare-button').textContent).toContain('Compare (2/2)');
     expect(document.getElementById('compare-button').disabled).toBe(false);
-    expect(document.getElementById('current-location').textContent).toBe('Showing resorts near Innsbruck (47.2692, 11.4041)');
+    expect(document.getElementById('current-location').textContent).toBe(
+      'Showing resorts near Innsbruck (47.2692, 11.4041)',
+    );
     const preview = document.querySelector('#location-status button');
     expect(preview.textContent).toBe('Munich');
     expect(preview.classList.contains('on-light')).toBe(true);
@@ -379,7 +464,9 @@ describe('controls', () => {
     { label: 'Vail, Arizona, United States', lat: 32, lon: -110.7 },
     { label: 'Vail, Iowa, United States', lat: 42, lon: -95.2 },
   ];
-  const listButtons = () => [...document.querySelectorAll('#location-status ul[aria-label="Matching places"] > li > button')];
+  const listButtons = () => [
+    ...document.querySelectorAll('#location-status ul[aria-label="Matching places"] > li > button'),
+  ];
 
   it('lists every match as a button', () => {
     renderSidebar(null, state({ locationMatches: { query: 'Vail', places: VAILS } }), {});
@@ -404,7 +491,9 @@ describe('controls', () => {
   it('a long match label and query wrap instead of overflowing', () => {
     const query = 'x'.repeat(45);
     renderSidebar(null, state({ locationMatches: { query, places: VAILS } }), {});
-    expect([...document.querySelector('#location-status p').classList]).toEqual(expect.arrayContaining(['wrap-anywhere', 'max-w-full']));
+    expect([...document.querySelector('#location-status p').classList]).toEqual(
+      expect.arrayContaining(['wrap-anywhere', 'max-w-full']),
+    );
     expect(listButtons()[0].classList.contains('wrap-anywhere')).toBe(true);
   });
 
@@ -428,7 +517,9 @@ describe('controls', () => {
     const spinner = button.querySelector('.spinner');
     expect(spinner).not.toBeNull();
     expect(spinner.getAttribute('aria-hidden')).toBe('true');
-    expect(button.querySelector('svg').hasAttribute('hidden') || button.querySelector('svg').classList.contains('hidden')).toBe(true);
+    expect(
+      button.querySelector('svg').hasAttribute('hidden') || button.querySelector('svg').classList.contains('hidden'),
+    ).toBe(true);
     expect(button.getAttribute('aria-busy')).toBe('true');
     expect(button.disabled).toBe(true);
     // A second render while still loading keeps one spinner.
@@ -437,7 +528,9 @@ describe('controls', () => {
     renderSidebar(null, state(), {});
     expect(button.querySelector('.spinner')).toBeNull();
     expect(button.hasAttribute('aria-busy')).toBe(false);
-    expect(button.querySelector('svg').hasAttribute('hidden') || button.querySelector('svg').classList.contains('hidden')).toBe(false);
+    expect(
+      button.querySelector('svg').hasAttribute('hidden') || button.querySelector('svg').classList.contains('hidden'),
+    ).toBe(false);
     expect(button.disabled).toBe(false);
     expect(button.textContent).toContain('Use my location');
   });

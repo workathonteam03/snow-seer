@@ -107,13 +107,18 @@ describe('evaluateConditions – spec boundaries (Intermediate)', () => {
 
   it('the fresh-snow reason reads freshSnowCm (3-day weighted) and falls back to snowfallCm', () => {
     const weighted = evaluateConditions(day({ snowfallCm: 0, freshSnowCm: 6 }));
-    expect(weighted.reasons.find((r) => r.code === 'SNOW_FRESH').message).toBe('Fresh snow 6 cm (3-day weighted) is above 2 cm');
+    expect(weighted.reasons.find((r) => r.code === 'SNOW_FRESH').message).toBe(
+      'Fresh snow 6 cm (3-day weighted) is above 2 cm',
+    );
     const fallback = evaluateConditions(day({ snowfallCm: 6, freshSnowCm: null }));
     expect(fallback.reasons.find((r) => r.code === 'SNOW_FRESH').message).toBe('Fresh snow 6 cm is above 2 cm');
   });
 
   it('temperature inside −10 … +2 gives TEMP_GOOD and a higher score than just outside', () => {
-    for (const [inside, outside] of [[2, 2.1], [-10, -10.1]]) {
+    for (const [inside, outside] of [
+      [2, 2.1],
+      [-10, -10.1],
+    ]) {
       const a = evaluateConditions(day({ temperatureC: inside, feelsLikeC: inside }));
       const b = evaluateConditions(day({ temperatureC: outside, feelsLikeC: outside }));
       expect(codes(a)).toContain('TEMP_GOOD');
@@ -219,7 +224,14 @@ function* grid() {
       for (const rainMmH of RAINS)
         for (const snowfallCm of SNOWS) {
           // feels-like follows air temperature; the gust cycles through every threshold.
-          yield day({ temperatureC, feelsLikeC: temperatureC, windKmh, rainMmH, snowfallCm, gustKmh: GUSTS[i++ % GUSTS.length] });
+          yield day({
+            temperatureC,
+            feelsLikeC: temperatureC,
+            windKmh,
+            rainMmH,
+            snowfallCm,
+            gustKmh: GUSTS[i++ % GUSTS.length],
+          });
         }
 }
 
@@ -265,15 +277,34 @@ describe('skier levels', () => {
   });
 
   it('intermediate equals the spec', () => {
-    expect(SKIER_PROFILES.intermediate).toMatchObject({ idealMinTemp: -10, idealMaxTemp: 2, goMinSnow: 2, cautionWind: 30, noGoWind: 50, noGoCold: -20 });
+    expect(SKIER_PROFILES.intermediate).toMatchObject({
+      idealMinTemp: -10,
+      idealMaxTemp: 2,
+      goMinSnow: 2,
+      cautionWind: 30,
+      noGoWind: 50,
+      noGoCold: -20,
+    });
   });
 
   it('expert is the former advanced profile with a cold ideal window', () => {
-    expect(SKIER_PROFILES.expert).toMatchObject({ label: 'Expert', cautionWind: 40, noGoWind: 65, noGoCold: -28, idealMinTemp: -12, idealMaxTemp: -3 });
+    expect(SKIER_PROFILES.expert).toMatchObject({
+      label: 'Expert',
+      cautionWind: 40,
+      noGoWind: 65,
+      noGoCold: -28,
+      idealMinTemp: -12,
+      idealMaxTemp: -3,
+    });
   });
 
   it('powder chaser has Expert limits except a 55 km/h storm-wind limit', () => {
-    expect(SKIER_PROFILES.powder).toMatchObject({ label: 'Powder Chaser', noGoWind: 55, cautionWind: 40, noGoCold: -28 });
+    expect(SKIER_PROFILES.powder).toMatchObject({
+      label: 'Powder Chaser',
+      noGoWind: 55,
+      cautionWind: 40,
+      noGoCold: -28,
+    });
   });
 
   it('advanced is an unknown level', () => {
@@ -384,7 +415,18 @@ describe('hybrid status', () => {
   });
 
   it('low-score NO-GO is not a safety alert (powder, 0 cm, no base, −2 °C, 30 km/h, poor visibility, 3.9 mm/h rain)', () => {
-    const d = evaluateConditions(day({ snowfallCm: 0, snowDepthCm: null, temperatureC: -2, feelsLikeC: -2, windKmh: 30, visibilityM: 300, rainMmH: 3.9 }), 'powder');
+    const d = evaluateConditions(
+      day({
+        snowfallCm: 0,
+        snowDepthCm: null,
+        temperatureC: -2,
+        feelsLikeC: -2,
+        windKmh: 30,
+        visibilityM: 300,
+        rainMmH: 3.9,
+      }),
+      'powder',
+    );
     expect(d.status).toBe('NO-GO');
     expect(codes(d)[0]).toBe('NOT_WORTH_IT');
     expect(d.reasons[0].message).toContain('not worth the trip');
@@ -422,11 +464,17 @@ describe('gusts, base and data confidence', () => {
     const at80 = evaluateConditions(day({ gustKmh: 80 }));
     expect(codes(at80)).toContain('GUST_STRONG');
     expect(at80.status).toBe('CAUTION');
-    expect(at80.reasons.find((r) => r.code === 'GUST_STRONG').message).toBe('Gusts 80 km/h may close exposed lifts (from 60 km/h)');
+    expect(at80.reasons.find((r) => r.code === 'GUST_STRONG').message).toBe(
+      'Gusts 80 km/h may close exposed lifts (from 60 km/h)',
+    );
     const above = evaluateConditions(day({ gustKmh: 80.1 }));
     expect(above.status).toBe('NO-GO');
     const a = above.alerts.find((x) => x.code === 'GUST_EXTREME');
-    expect(a).toMatchObject({ level: 'danger', title: 'Lift-closing gusts', message: 'Gusts 80.1 km/h are above the 80 km/h lift-closure limit' });
+    expect(a).toMatchObject({
+      level: 'danger',
+      title: 'Lift-closing gusts',
+      message: 'Gusts 80.1 km/h are above the 80 km/h lift-closure limit',
+    });
     const below = evaluateConditions(day({ gustKmh: 59.9 }));
     expect(codes(below).some((c) => c.startsWith('GUST_'))).toBe(false);
     expect(below.status).toBe('GO');
@@ -458,23 +506,44 @@ describe('gusts, base and data confidence', () => {
   it('SNOW_BASE appears from a 50 cm base', () => {
     expect(codes(evaluateConditions(day({ snowDepthCm: 50 })))).toContain('SNOW_BASE');
     expect(codes(evaluateConditions(day({ snowDepthCm: 49.9 })))).not.toContain('SNOW_BASE');
-    expect(evaluateConditions(day({ snowDepthCm: 50 })).reasons.find((r) => r.code === 'SNOW_BASE')).toMatchObject({ factor: 'snow', severity: 'go', message: 'Snow base 50 cm' });
+    expect(evaluateConditions(day({ snowDepthCm: 50 })).reasons.find((r) => r.code === 'SNOW_BASE')).toMatchObject({
+      factor: 'snow',
+      severity: 'go',
+      message: 'Snow base 50 cm',
+    });
   });
 
   it('PARTIAL_DATA is last and lists the missing names in a fixed order', () => {
-    const d = evaluateConditions(day({ visibilityM: null, rainMmH: null, gustKmh: null, snowDepthCm: null, feelsLikeC: null, snowfallCm: 10 }));
+    const d = evaluateConditions(
+      day({ visibilityM: null, rainMmH: null, gustKmh: null, snowDepthCm: null, feelsLikeC: null, snowfallCm: 10 }),
+    );
     expect(codes(d).at(-1)).toBe('PARTIAL_DATA');
     expect(d.reasons.at(-1)).toMatchObject({
       factor: 'data',
       severity: 'info',
-      message: 'Partial data: no forecast for visibility, rain, gusts, snow depth, feels-like temperature; visibility, rain and gusts score neutral, snow depth falls back to fresh snow only and feels-like to air temperature',
+      message:
+        'Partial data: no forecast for visibility, rain, gusts, snow depth, feels-like temperature; visibility, rain and gusts score neutral, snow depth falls back to fresh snow only and feels-like to air temperature',
     });
     const some = evaluateConditions(day({ rainMmH: null, feelsLikeC: null }));
-    expect(some.reasons.at(-1).message).toBe('Partial data: no forecast for rain, feels-like temperature; visibility, rain and gusts score neutral, snow depth falls back to fresh snow only and feels-like to air temperature');
+    expect(some.reasons.at(-1).message).toBe(
+      'Partial data: no forecast for rain, feels-like temperature; visibility, rain and gusts score neutral, snow depth falls back to fresh snow only and feels-like to air temperature',
+    );
   });
 
   it('PARTIAL_DATA follows NOT_WORTH_IT in a score NO-GO and is present in the veto branch and the incomplete branch', () => {
-    const worthless = evaluateConditions(day({ snowfallCm: 0, snowDepthCm: null, windKmh: 40, temperatureC: -12, feelsLikeC: -12, visibilityM: 300, rainMmH: 3.9, gustKmh: null }), 'intermediate');
+    const worthless = evaluateConditions(
+      day({
+        snowfallCm: 0,
+        snowDepthCm: null,
+        windKmh: 40,
+        temperatureC: -12,
+        feelsLikeC: -12,
+        visibilityM: 300,
+        rainMmH: 3.9,
+        gustKmh: null,
+      }),
+      'intermediate',
+    );
     expect(worthless.status).toBe('NO-GO');
     expect(codes(worthless)[0]).toBe('NOT_WORTH_IT');
     expect(codes(worthless).at(-1)).toBe('PARTIAL_DATA');

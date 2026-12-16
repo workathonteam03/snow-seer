@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { noticeTimeout, noticePlacement, noticeRole, upsertNotice, removeNotice, removeScope } from '../src/lib/notices.js';
+import {
+  noticeTimeout,
+  noticePlacement,
+  noticeRole,
+  upsertNotice,
+  removeNotice,
+  removeScope,
+} from '../src/lib/notices.js';
 
 function counters() {
   let id = 0;
@@ -14,7 +21,9 @@ describe('upsertNotice', () => {
     const res = upsertNotice([], input, c);
     expect(res.replaced).toBe(false);
     expect(res.evicted).toEqual([]);
-    expect(res.list).toEqual([{ id: 'n1', key: 'info:Hello', kind: 'info', message: 'Hello', scope: 'app', origin: 'system', seq: 1, pulse: 0 }]);
+    expect(res.list).toEqual([
+      { id: 'n1', key: 'info:Hello', kind: 'info', message: 'Hello', scope: 'app', origin: 'system', seq: 1, pulse: 0 },
+    ]);
     expect(res.id).toBe('n1');
   });
 

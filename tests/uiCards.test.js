@@ -29,7 +29,15 @@ const day = (over = {}) => ({
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
 /** Ten synthetic hourly samples; `over(hour)` returns overrides for that hour. */
 const hourly = (over = () => ({})) =>
-  HOURS.map((hour) => ({ hour, time: `2026-12-15T${String(hour).padStart(2, '0')}:00`, temperatureC: -5, snowfallCm: 0, windKmh: 10, visibilityM: 10000, ...over(hour) }));
+  HOURS.map((hour) => ({
+    hour,
+    time: `2026-12-15T${String(hour).padStart(2, '0')}:00`,
+    temperatureC: -5,
+    snowfallCm: 0,
+    windKmh: 10,
+    visibilityM: 10000,
+    ...over(hour),
+  }));
 const makeRow = (id, name, conditions, extra = {}) => ({
   resort: { id, name, distanceKm: 12.34, lat: 47, lon: 11 },
   conditions,
@@ -182,7 +190,11 @@ describe('renderDecisionCard', () => {
 
   it('loading placeholder: focusable h2#decision-title "Loading resort…"', () => {
     for (const loading of [{ resorts: true }, { weather: true }]) {
-      renderDecisionCard(container, state({ selectedResortId: 'a', loading: { ...state().loading, ...loading } }), handlers);
+      renderDecisionCard(
+        container,
+        state({ selectedResortId: 'a', loading: { ...state().loading, ...loading } }),
+        handlers,
+      );
       const title = container.querySelector('h2#decision-title');
       expect(title.textContent).toBe('Loading resort…');
       expect(title.getAttribute('tabindex')).toBe('-1');
@@ -256,7 +268,9 @@ describe('renderDecisionCard', () => {
     expect(tiles.textContent).toContain('5.0 cm');
     expect(tiles.querySelectorAll('svg')).toHaveLength(3);
 
-    expect(container.querySelector('[data-testid="decision-summary"]').textContent).toBe('Fresh snow, a solid snow base, light winds and comfortable temperatures.');
+    expect(container.querySelector('[data-testid="decision-summary"]').textContent).toBe(
+      'Fresh snow, a solid snow base, light winds and comfortable temperatures.',
+    );
     expect(container.textContent).toContain('Check official lift status before leaving.');
 
     const link = [...container.querySelectorAll('a')].find((a) => a.textContent.includes('All resorts'));
@@ -290,7 +304,16 @@ describe('renderDecisionCard', () => {
     expect(details.open).toBe(false);
     expect(details.querySelector('summary').textContent).toContain('Details');
     const terms = [...details.querySelectorAll('dt')].map((d) => d.textContent);
-    expect(terms).toEqual(['Temperature', 'Feels like', 'Fresh snow', 'Snow depth', 'Wind', 'Gusts', 'Visibility', 'Rain']);
+    expect(terms).toEqual([
+      'Temperature',
+      'Feels like',
+      'Fresh snow',
+      'Snow depth',
+      'Wind',
+      'Gusts',
+      'Visibility',
+      'Rain',
+    ]);
     expect(details.querySelectorAll('li')).toHaveLength(row.decision.reasons.length);
     for (const r of row.decision.reasons) expect(details.textContent).toContain(r.message);
     expect(details.querySelectorAll('li svg').length).toBe(row.decision.reasons.length);
@@ -301,7 +324,13 @@ describe('renderDecisionCard', () => {
 
   it('lists a PARTIAL_DATA reason in the details', () => {
     const row = makeRow('a', 'Nordkette', day());
-    row.decision = { ...row.decision, reasons: [...row.decision.reasons, { code: 'PARTIAL_DATA', severity: 'info', message: 'Partial data: some hours are missing' }] };
+    row.decision = {
+      ...row.decision,
+      reasons: [
+        ...row.decision.reasons,
+        { code: 'PARTIAL_DATA', severity: 'info', message: 'Partial data: some hours are missing' },
+      ],
+    };
     renderDecisionCard(container, state({ rows: [row], selectedResortId: 'a' }), handlers);
     const details = container.querySelector('details#decision-details');
     expect(details.textContent).toContain('Partial data');
@@ -325,29 +354,46 @@ describe('renderDecisionCard', () => {
     expect(container.querySelector('[role="img"]').getAttribute('aria-label')).toBe('No data');
     expect(container.querySelector('[data-testid="score-line"]').textContent).toBe('– · No data');
     expect(container.querySelector('[data-testid="stat-tiles"]').textContent).toContain('—');
-    expect(container.querySelector('[data-testid="decision-summary"]').textContent).toBe('No forecast data for this date.');
+    expect(container.querySelector('[data-testid="decision-summary"]').textContent).toBe(
+      'No forecast data for this date.',
+    );
     expect(container.textContent).toContain('Golden ski day: none this week.');
   });
 
   it('shows the powder alarm next to the title at 15.1 cm, not at 15 cm', () => {
-    renderDecisionCard(container, state({ rows: [makeRow('p', 'Powder Bowl', day({ snowfallCm: 15.1 }))], selectedResortId: 'p' }), handlers);
+    renderDecisionCard(
+      container,
+      state({ rows: [makeRow('p', 'Powder Bowl', day({ snowfallCm: 15.1 }))], selectedResortId: 'p' }),
+      handlers,
+    );
     const badge = container.querySelector('[data-testid="powder-alarm"]');
     expect(badge.textContent).toContain('POWDER ALARM');
     expect(badge.previousElementSibling.id).toBe('decision-title');
-    renderDecisionCard(container, state({ rows: [makeRow('q', 'Fifteen', day({ snowfallCm: 15 }))], selectedResortId: 'q' }), handlers);
+    renderDecisionCard(
+      container,
+      state({ rows: [makeRow('q', 'Fifteen', day({ snowfallCm: 15 }))], selectedResortId: 'q' }),
+      handlers,
+    );
     expect(container.querySelector('[data-testid="powder-alarm"]')).toBeNull();
   });
 
   it('level label comes from the new profiles', () => {
     const conditions = day();
-    const row = makeRow('e', 'E', conditions, { decision: evaluateConditions(conditions, 'powder'), score: scoreConditions(conditions, 'powder') });
+    const row = makeRow('e', 'E', conditions, {
+      decision: evaluateConditions(conditions, 'powder'),
+      score: scoreConditions(conditions, 'powder'),
+    });
     renderDecisionCard(container, state({ rows: [row], selectedResortId: 'e' }), handlers);
     expect(container.textContent).toContain('level Powder Chaser');
   });
 
   it('name with markup renders as text', () => {
     const row = makeRow('x', '<img src=x onerror=alert(1)>', day());
-    renderDecisionCard(container, state({ rows: [row], selectedResortId: 'x', location: { label: '<b>bold</b>' } }), handlers);
+    renderDecisionCard(
+      container,
+      state({ rows: [row], selectedResortId: 'x', location: { label: '<b>bold</b>' } }),
+      handlers,
+    );
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('b')).toBeNull();
     expect(container.querySelector('#decision-title').textContent).toBe('<img src=x onerror=alert(1)>');
@@ -367,7 +413,11 @@ describe('renderDecisionCard', () => {
   });
 
   it('heading has no original-name line when the resort has none, and renders one with markup as text', () => {
-    renderDecisionCard(container, state({ rows: [makeRow('l', 'Latin Only', day())], selectedResortId: 'l' }), handlers);
+    renderDecisionCard(
+      container,
+      state({ rows: [makeRow('l', 'Latin Only', day())], selectedResortId: 'l' }),
+      handlers,
+    );
     expect(container.querySelector('[data-testid="original-name"]')).toBeNull();
     const row = makeRow('m', 'Markup', day());
     row.resort.originalName = '<b>原名</b>';
@@ -387,17 +437,23 @@ describe('renderDecisionCard hourly chart', () => {
   const svgOf = () => container.querySelector('[data-testid="hourly-svg"]');
   const crosshairHour = () => container.querySelector('[data-testid="crosshair"]')?.dataset.hour ?? null;
   const press = (k) => svgOf().dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
-  const cell08 = (col) => container.querySelector('[data-testid="hourly-table-details"] tbody tr').querySelectorAll('td')[col].textContent;
+  const cell08 = (col) =>
+    container.querySelector('[data-testid="hourly-table-details"] tbody tr').querySelectorAll('td')[col].textContent;
 
   it('chart renders directly after decision-summary', () => {
     renderDecisionCard(container, state({ rows: [makeRow('a', 'A', day())], selectedResortId: 'a' }));
     const summary = container.querySelector('[data-testid="decision-summary"]');
     expect(summary.nextElementSibling.dataset.testid).toBe('hourly-chart');
-    expect(container.querySelector('[data-testid="hourly-hint"]').textContent).toBe('Steady conditions from 08:00 to 17:00.');
+    expect(container.querySelector('[data-testid="hourly-hint"]').textContent).toBe(
+      'Steady conditions from 08:00 to 17:00.',
+    );
   });
 
   it('a row without hourly data shows the empty note', () => {
-    renderDecisionCard(container, state({ rows: [makeRow('a', 'A', null, { hourly: null, goldenDay: null })], selectedResortId: 'a' }));
+    renderDecisionCard(
+      container,
+      state({ rows: [makeRow('a', 'A', null, { hourly: null, goldenDay: null })], selectedResortId: 'a' }),
+    );
     expect(container.querySelector('[data-testid="hourly-empty"]')).not.toBeNull();
     expect(svgOf()).toBeNull();
   });
@@ -423,7 +479,10 @@ describe('renderDecisionCard hourly chart', () => {
   });
 
   it("switching resort shows that resort's hours", () => {
-    const rows = [makeRow('a', 'A', day(), { hourly: hourly(() => ({ temperatureC: -7 })) }), makeRow('b', 'B', day(), { hourly: hourly(() => ({ temperatureC: 1.5 })) })];
+    const rows = [
+      makeRow('a', 'A', day(), { hourly: hourly(() => ({ temperatureC: -7 })) }),
+      makeRow('b', 'B', day(), { hourly: hourly(() => ({ temperatureC: 1.5 })) }),
+    ];
     renderDecisionCard(container, state({ rows, selectedResortId: 'a' }));
     expect(cell08(0)).toBe('-7.0');
     renderDecisionCard(container, state({ rows, selectedResortId: 'b' }));
@@ -552,7 +611,9 @@ describe('renderScoreHint', () => {
     const foreign = hintOf(selected(row, { profile: { resortId: 'other', status: 'ready', data } }));
     expect(foreign.textContent).not.toContain('Elevation');
     const own = hintOf(selected(row, { profile: { resortId: 'g', status: 'ready', data } }));
-    expect(own.querySelector('[data-testid="hint-context"]').textContent).toContain('Elevation 1,200–2,400 m (1,200 m vertical)');
+    expect(own.querySelector('[data-testid="hint-context"]').textContent).toContain(
+      'Elevation 1,200–2,400 m (1,200 m vertical)',
+    );
   });
 
   it('makes no network request', () => {

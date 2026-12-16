@@ -3,8 +3,18 @@ import { icon } from './icons.js';
 
 // Level styles: colour, icon and a visible level word, so the level never relies on colour alone.
 const LEVEL = {
-  danger: { word: 'Danger', icon: 'alertOctagon', banner: 'bg-red-50 text-red-800 ring-red-200', pill: 'bg-red-700 text-white' },
-  warning: { word: 'Warning', icon: 'alertTriangle', banner: 'bg-amber-50 text-amber-900 ring-amber-200', pill: 'bg-amber-200 text-amber-900' },
+  danger: {
+    word: 'Danger',
+    icon: 'alertOctagon',
+    banner: 'bg-red-50 text-red-800 ring-red-200',
+    pill: 'bg-red-700 text-white',
+  },
+  warning: {
+    word: 'Warning',
+    icon: 'alertTriangle',
+    banner: 'bg-amber-50 text-amber-900 ring-amber-200',
+    pill: 'bg-amber-200 text-amber-900',
+  },
 };
 
 /** The level styles, shared with the road-safety banners. */
@@ -43,7 +53,11 @@ export function renderAlerts(container, alerts) {
             h(
               'p',
               { className: 'flex flex-wrap items-center gap-2 font-semibold' },
-              h('span', { className: `rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${lv.pill}` }, lv.word),
+              h(
+                'span',
+                { className: `rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${lv.pill}` },
+                lv.word,
+              ),
               `${a.resortName}: ${a.title}`,
             ),
             h('p', { className: 'mt-0.5' }, a.message),
@@ -71,7 +85,12 @@ export function renderRoadAlerts(container, road) {
       const lv = LEVEL[a.level] ?? LEVEL.warning;
       return h(
         'div',
-        { role: 'alert', 'data-testid': 'road-alert', dataset: { code: a.code }, className: `flex items-start gap-3 rounded-3xl px-4 py-3 shadow-sm ring-2 ${lv.banner}` },
+        {
+          role: 'alert',
+          'data-testid': 'road-alert',
+          dataset: { code: a.code },
+          className: `flex items-start gap-3 rounded-3xl px-4 py-3 shadow-sm ring-2 ${lv.banner}`,
+        },
         h('span', { className: 'mt-0.5 shrink-0' }, icon(lv.icon, { className: 'h-6 w-6' })),
         h(
           'div',
@@ -79,7 +98,11 @@ export function renderRoadAlerts(container, road) {
           h(
             'p',
             { className: 'flex flex-wrap items-center gap-2 text-base font-extrabold uppercase tracking-wide' },
-            h('span', { className: `rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${lv.pill}` }, lv.word),
+            h(
+              'span',
+              { className: `rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${lv.pill}` },
+              lv.word,
+            ),
             a.title,
           ),
           h('p', { className: 'mt-0.5 text-sm' }, a.message),

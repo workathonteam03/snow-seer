@@ -20,7 +20,8 @@ const STEPS = [
  * pages (Legal notice, Privacy, What's new), whose own Back link replaces it.
  */
 export function renderStepNav(container, state, hrefs) {
-  const nav = container.querySelector('#step-nav') ?? container.appendChild(h('nav', { id: 'step-nav', 'aria-label': 'Steps' }));
+  const nav =
+    container.querySelector('#step-nav') ?? container.appendChild(h('nav', { id: 'step-nav', 'aria-label': 'Steps' }));
   const list = nav.querySelector('ol') ?? nav.appendChild(h('ol'));
 
   const resortName = state.rows?.find((r) => r.resort.id === state.selectedResortId)?.resort.name;

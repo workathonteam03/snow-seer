@@ -3,7 +3,17 @@ import { describe, it, expect, vi } from 'vitest';
 import { renderNotices, renderToasts } from '../src/ui/notices.js';
 
 const LOADING = { resorts: false, weather: false };
-const notice = (over) => ({ id: 'n1', key: 'k1', kind: 'info', message: 'm', scope: 'app', origin: 'system', seq: 1, pulse: 0, ...over });
+const notice = (over) => ({
+  id: 'n1',
+  key: 'k1',
+  kind: 'info',
+  message: 'm',
+  scope: 'app',
+  origin: 'system',
+  seq: 1,
+  pulse: 0,
+  ...over,
+});
 
 describe('renderNotices (inline, persistent only)', () => {
   it('dismiss passes the notice id; weatherError keeps Retry', () => {
@@ -12,7 +22,10 @@ describe('renderNotices (inline, persistent only)', () => {
     renderNotices(
       container,
       {
-        notices: [notice({ id: 'n7', kind: 'warning', message: 'No ski resorts found within 400 km.' }), notice({ id: 'n9', kind: 'error', message: 'Could not load.' })],
+        notices: [
+          notice({ id: 'n7', kind: 'warning', message: 'No ski resorts found within 400 km.' }),
+          notice({ id: 'n9', kind: 'error', message: 'Could not load.' }),
+        ],
         weatherError: 'Weather down.',
         loading: LOADING,
       },
@@ -32,7 +45,15 @@ describe('renderNotices (inline, persistent only)', () => {
 
   it('an error notice renders with the red tone and role=alert', () => {
     const container = document.createElement('section');
-    renderNotices(container, { notices: [notice({ kind: 'error', message: 'Could not load ski resorts.' })], weatherError: null, loading: LOADING }, { onDismiss() {}, onRetry() {} });
+    renderNotices(
+      container,
+      {
+        notices: [notice({ kind: 'error', message: 'Could not load ski resorts.' })],
+        weatherError: null,
+        loading: LOADING,
+      },
+      { onDismiss() {}, onRetry() {} },
+    );
     const alert = container.querySelector('[role="alert"]');
     expect(alert.textContent).toContain('Could not load ski resorts.');
     expect(alert.className).toContain('bg-red-50');
@@ -68,7 +89,11 @@ describe('renderNotices (inline, persistent only)', () => {
     renderNotices(container, state, { onDismiss() {}, onRetry() {} });
     const node = container.querySelector('[data-notice-id="e"]');
     node.querySelector('button').focus();
-    renderNotices(container, { ...state, notices: [notice({ id: 'e', kind: 'error', message: 'y' })] }, { onDismiss() {}, onRetry() {} });
+    renderNotices(
+      container,
+      { ...state, notices: [notice({ id: 'e', kind: 'error', message: 'y' })] },
+      { onDismiss() {}, onRetry() {} },
+    );
     expect(container.querySelector('[data-notice-id="e"]')).toBe(node);
     expect(node.textContent).toContain('y');
     expect(document.activeElement).toBe(node.querySelector('button'));
@@ -77,7 +102,11 @@ describe('renderNotices (inline, persistent only)', () => {
 
   it('Retry is disabled while loading', () => {
     const container = document.createElement('section');
-    renderNotices(container, { notices: [], weatherError: 'x', loading: { resorts: false, weather: true } }, { onDismiss() {}, onRetry() {} });
+    renderNotices(
+      container,
+      { notices: [], weatherError: 'x', loading: { resorts: false, weather: true } },
+      { onDismiss() {}, onRetry() {} },
+    );
     expect([...container.querySelectorAll('button')].find((b) => b.textContent === 'Retry').disabled).toBe(true);
   });
 });
@@ -89,10 +118,18 @@ describe('renderToasts', () => {
     const container = document.createElement('div');
     const h = handlers();
     // "a" was re-added (higher seq) but keeps its position in the list.
-    renderToasts(container, [notice({ id: 'a', seq: 5, message: 'older, re-added' }), notice({ id: 'e', kind: 'error', message: 'err' })], h);
     renderToasts(
       container,
-      [notice({ id: 'a', seq: 5, message: 'older, re-added' }), notice({ id: 'e', kind: 'error', message: 'err' }), notice({ id: 'b', seq: 6, message: 'new' })],
+      [notice({ id: 'a', seq: 5, message: 'older, re-added' }), notice({ id: 'e', kind: 'error', message: 'err' })],
+      h,
+    );
+    renderToasts(
+      container,
+      [
+        notice({ id: 'a', seq: 5, message: 'older, re-added' }),
+        notice({ id: 'e', kind: 'error', message: 'err' }),
+        notice({ id: 'b', seq: 6, message: 'new' }),
+      ],
       h,
     );
     const nodes = [...container.querySelectorAll('[data-notice-id]')];
@@ -104,7 +141,11 @@ describe('renderToasts', () => {
   it('a user warning toast has a dismiss button that calls onDismiss(id)', () => {
     const container = document.createElement('div');
     const h = handlers();
-    renderToasts(container, [notice({ id: 'w', kind: 'warning', origin: 'user', message: 'Took too long, try again' })], h);
+    renderToasts(
+      container,
+      [notice({ id: 'w', kind: 'warning', origin: 'user', message: 'Took too long, try again' })],
+      h,
+    );
     const button = container.querySelector('button[aria-label="Dismiss notice"]');
     button.click();
     expect(h.onDismiss).toHaveBeenCalledWith('w');

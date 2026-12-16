@@ -30,7 +30,13 @@ describe('renderResortProfile', () => {
   });
 
   it('renders sentences and facts when ready', () => {
-    const c = render(stateWith({ resortId: 'r1', status: 'ready', data: { minElevationM: 1050, maxElevationM: 2300, lifts: { gondola: 1 } } }));
+    const c = render(
+      stateWith({
+        resortId: 'r1',
+        status: 'ready',
+        data: { minElevationM: 1050, maxElevationM: 2300, lifts: { gondola: 1 } },
+      }),
+    );
     expect(c.querySelector('#profile-title').textContent).toBe('About Alpendorf');
     const ps = [...c.querySelectorAll('p')].map((p) => p.textContent);
     expect(ps).toContain('Between 1,050 m and 2,300 m (1,250 m vertical).');
@@ -49,8 +55,12 @@ describe('renderResortProfile', () => {
 
   it('shows the no-profile fallback', () => {
     const osm = { id: 'osm-way-1', name: 'Hill', source: 'osm', distanceKm: 2 };
-    const c = render(stateWith({ resortId: 'osm-way-1', status: 'ready', data: null }, { selected: 'osm-way-1', res: osm }));
-    expect(c.textContent).toContain('No detailed profile is available for this resort. It was found via OpenStreetMap.');
+    const c = render(
+      stateWith({ resortId: 'osm-way-1', status: 'ready', data: null }, { selected: 'osm-way-1', res: osm }),
+    );
+    expect(c.textContent).toContain(
+      'No detailed profile is available for this resort. It was found via OpenStreetMap.',
+    );
   });
 
   it('shows the attribution without a copyright sign', () => {
@@ -68,7 +78,13 @@ describe('renderResortProfile', () => {
   });
 
   it('shows the region', () => {
-    const c = render(stateWith({ resortId: 'r1', status: 'ready', data: { region: 'Tyrol', minElevationM: 1050, maxElevationM: 2300 } }));
+    const c = render(
+      stateWith({
+        resortId: 'r1',
+        status: 'ready',
+        data: { region: 'Tyrol', minElevationM: 1050, maxElevationM: 2300 },
+      }),
+    );
     const dts = [...c.querySelectorAll('dl dt')].map((n) => n.textContent);
     const dds = [...c.querySelectorAll('dl dd')].map((n) => n.textContent);
     expect(dts).toEqual(['Region', 'Distance', 'Lifts']);

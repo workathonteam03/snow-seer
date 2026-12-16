@@ -32,7 +32,7 @@ function verticesOf(geometry) {
     case 'Polygon':
       return openRing(c[0]);
     case 'MultiPolygon':
-      return c.flatMap((polygon) => (Array.isArray(polygon) ? openRing(polygon[0]) ?? [] : []));
+      return c.flatMap((polygon) => (Array.isArray(polygon) ? (openRing(polygon[0]) ?? []) : []));
     default:
       return null;
   }
@@ -132,7 +132,10 @@ export function toSkiArea(feature, { nameOf = sourceName } = {}) {
   if (lifts !== undefined) area.lifts = lifts;
   const runs = runCount(props.statistics);
   if (runs !== undefined) area.runs = runs;
-  const elevationM = props.statistics && typeof props.statistics === 'object' ? midElevationM(...elevationRange(props.statistics)) : undefined;
+  const elevationM =
+    props.statistics && typeof props.statistics === 'object'
+      ? midElevationM(...elevationRange(props.statistics))
+      : undefined;
   if (elevationM !== undefined) area.elevationM = elevationM;
   if (typeof original === 'string' && original) area.originalName = original;
   return area;

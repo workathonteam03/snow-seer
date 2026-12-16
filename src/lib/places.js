@@ -70,5 +70,8 @@ export function searchOutcome(query, places) {
   if (!places.length) {
     return { patch: { locationMatches: null, geocodeError: `No place found for "${query}".` }, single: null };
   }
-  return { patch: { locationMatches: { query, places }, geocodeError: null }, single: places.length === 1 ? places[0] : null };
+  return {
+    patch: { locationMatches: { query, places }, geocodeError: null },
+    single: places.length === 1 ? places[0] : null,
+  };
 }

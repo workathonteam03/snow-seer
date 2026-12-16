@@ -10,7 +10,9 @@ const DATE = '2026-12-15';
  * `hours` maps an hour index to field overrides for that hour.
  */
 function forecast(hours = {}, { withCodes = true } = {}) {
-  const time = Array.from({ length: 24 }, (_, i) => `${DATE}T${String(i).padStart(2, '0')}:00`).concat(['2026-12-16T00:00']);
+  const time = Array.from({ length: 24 }, (_, i) => `${DATE}T${String(i).padStart(2, '0')}:00`).concat([
+    '2026-12-16T00:00',
+  ]);
   const field = (name, dflt) => time.map((_, i) => (hours[i] && name in hours[i] ? hours[i][name] : dflt));
   const hourly = {
     time,
@@ -63,7 +65,10 @@ describe('assessRoadSafety – black ice', () => {
   });
 
   it('both causes → "both", hours sorted and unique', () => {
-    const r = assessRoadSafety(forecast({ 20: { weather_code: 66, rain: 1, temperature_2m: 0 }, 5: { rain: 1, temperature_2m: -1 } }), DATE);
+    const r = assessRoadSafety(
+      forecast({ 20: { weather_code: 66, rain: 1, temperature_2m: 0 }, 5: { rain: 1, temperature_2m: -1 } }),
+      DATE,
+    );
     expect(r.blackIceCause).toBe('both');
     expect(r.blackIceHours).toEqual(['05:00', '20:00']);
   });
@@ -96,7 +101,9 @@ describe('assessRoadSafety – snow chains', () => {
   it('chains snowfall equals summarizeDay snowfallDayCm', () => {
     const f = forecast({ 1: { snowfall: 7.3 }, 12: { snowfall: 6.6 }, 23: { snowfall: 6.2 } });
     expect(assessRoadSafety(f, DATE).snowfallCm).toBe(summarizeDay(f, DATE).snowfallDayCm);
-    expect(assessRoadSafety(forecastFixture, '2026-12-16').snowfallCm).toBe(summarizeDay(forecastFixture, '2026-12-16').snowfallDayCm);
+    expect(assessRoadSafety(forecastFixture, '2026-12-16').snowfallCm).toBe(
+      summarizeDay(forecastFixture, '2026-12-16').snowfallDayCm,
+    );
   });
 });
 
@@ -108,7 +115,15 @@ describe('assessRoadSafety – result and alerts', () => {
 
   it('a safe day has no alerts', () => {
     const r = assessRoadSafety(forecast(), DATE);
-    expect(r).toEqual({ date: DATE, blackIce: false, blackIceCause: null, blackIceHours: [], snowChains: false, snowfallCm: 0, alerts: [] });
+    expect(r).toEqual({
+      date: DATE,
+      blackIce: false,
+      blackIceCause: null,
+      blackIceHours: [],
+      snowChains: false,
+      snowfallCm: 0,
+      alerts: [],
+    });
   });
 
   it('the fixture days carry no road alerts', () => {

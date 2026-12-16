@@ -24,7 +24,18 @@ const ref = (over = {}) => ({
 
 /** "Rest perfect": inside every level's comfort band, decent fresh snow, deep enough base. */
 const perfect = (over = {}) =>
-  ref({ temperatureC: -5, feelsLikeC: -8, snowfallCm: 10, snowfallDayCm: 10, freshSnowCm: 10, snowDepthCm: 80, windKmh: 10, gustKmh: 20, visibilityM: 20000, ...over });
+  ref({
+    temperatureC: -5,
+    feelsLikeC: -8,
+    snowfallCm: 10,
+    snowfallDayCm: 10,
+    freshSnowCm: 10,
+    snowDepthCm: 80,
+    windKmh: 10,
+    gustKmh: 20,
+    visibilityM: 20000,
+    ...over,
+  });
 
 const run = (c, key) => evaluateConditions(c, LEVELS[key]);
 const statuses = (c) => Object.fromEntries(Object.keys(LEVELS).map((k) => [k, run(c, k).status]));
@@ -38,25 +49,66 @@ describe('calibration scenarios', () => {
   });
 
   it('bluebird after a storm is GO for every level', () => {
-    const c = ref({ snowfallCm: 0, snowfallDayCm: 0, freshSnowCm: 15, snowDepthCm: 110, temperatureC: -6, feelsLikeC: -9, windKmh: 10, gustKmh: 20, visibilityM: 20000 });
+    const c = ref({
+      snowfallCm: 0,
+      snowfallDayCm: 0,
+      freshSnowCm: 15,
+      snowDepthCm: 110,
+      temperatureC: -6,
+      feelsLikeC: -9,
+      windKmh: 10,
+      gustKmh: 20,
+      visibilityM: 20000,
+    });
     expect(statuses(c)).toEqual({ B: 'GO', I: 'GO', E: 'GO', P: 'GO' });
   });
 
   it('dry deep base: GO for B and I, CAUTION for E and P', () => {
-    const c = ref({ snowfallCm: 0, snowfallDayCm: 0, freshSnowCm: 0, snowDepthCm: 150, temperatureC: -4, feelsLikeC: -6, windKmh: 10, gustKmh: 20, visibilityM: 20000 });
+    const c = ref({
+      snowfallCm: 0,
+      snowfallDayCm: 0,
+      freshSnowCm: 0,
+      snowDepthCm: 150,
+      temperatureC: -4,
+      feelsLikeC: -6,
+      windKmh: 10,
+      gustKmh: 20,
+      visibilityM: 20000,
+    });
     expect(statuses(c)).toEqual({ B: 'GO', I: 'GO', E: 'CAUTION', P: 'CAUTION' });
     expect(run(c, 'P').rawScore).toBeGreaterThanOrEqual(60);
   });
 
   it('powder day: GO for P with avalanche alert, GO for E', () => {
-    const c = ref({ snowfallCm: 30, snowfallDayCm: 30, freshSnowCm: 30, snowDepthCm: 120, temperatureC: -8, feelsLikeC: -12, windKmh: 10, gustKmh: 30, visibilityM: 4000 });
+    const c = ref({
+      snowfallCm: 30,
+      snowfallDayCm: 30,
+      freshSnowCm: 30,
+      snowDepthCm: 120,
+      temperatureC: -8,
+      feelsLikeC: -12,
+      windKmh: 10,
+      gustKmh: 30,
+      visibilityM: 4000,
+    });
     const p = run(c, 'P');
     expect(p.status).toBe('GO');
     expect(p.alerts.map((a) => a.code)).toContain('AVALANCHE_RISK');
     expect(run(c, 'E').status).toBe('GO');
   });
 
-  const rainy = (rain) => ref({ rainMmH: rain, temperatureC: 3, feelsLikeC: 1, snowfallCm: 0, snowfallDayCm: 0, freshSnowCm: 0, snowDepthCm: 80, windKmh: 15, visibilityM: 3000 });
+  const rainy = (rain) =>
+    ref({
+      rainMmH: rain,
+      temperatureC: 3,
+      feelsLikeC: 1,
+      snowfallCm: 0,
+      snowfallDayCm: 0,
+      freshSnowCm: 0,
+      snowDepthCm: 80,
+      windKmh: 15,
+      visibilityM: 3000,
+    });
 
   it('light rain is CAUTION with RAIN_LIGHT at every level', () => {
     for (const k of Object.keys(LEVELS)) {

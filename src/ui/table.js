@@ -16,11 +16,24 @@ export function renderTable(container, state, handlers) {
   const { rows, loading, compareIds, selectedResortId } = state;
 
   if (loading.resorts && rows.length === 0) {
-    container.replaceChildren(h('p', { className: 'p-6 text-sm text-slate-600' }, h('span', { className: 'spinner mr-2', 'aria-hidden': 'true' }), 'Finding ski resorts nearby…'));
+    container.replaceChildren(
+      h(
+        'p',
+        { className: 'p-6 text-sm text-slate-600' },
+        h('span', { className: 'spinner mr-2', 'aria-hidden': 'true' }),
+        'Finding ski resorts nearby…',
+      ),
+    );
     return;
   }
   if (rows.length === 0) {
-    container.replaceChildren(h('p', { className: 'p-6 text-sm text-slate-600' }, state.location == null ? EMPTY_LIST_MESSAGE : 'No resorts loaded yet.'));
+    container.replaceChildren(
+      h(
+        'p',
+        { className: 'p-6 text-sm text-slate-600' },
+        state.location == null ? EMPTY_LIST_MESSAGE : 'No resorts loaded yet.',
+      ),
+    );
     return;
   }
 
@@ -56,18 +69,35 @@ export function renderTable(container, state, handlers) {
         h(
           'span',
           { className: 'flex min-w-40 flex-wrap items-center gap-x-2 gap-y-1' },
-          h('a', { href: handlers.resortHref(resort.id), className: 'text-left font-semibold text-navy-900 wrap-anywhere hover:underline' }, resort.name),
+          h(
+            'a',
+            {
+              href: handlers.resortHref(resort.id),
+              className: 'text-left font-semibold text-navy-900 wrap-anywhere hover:underline',
+            },
+            resort.name,
+          ),
           openSkiMapLink(resort),
           !loading.weather && powderAlarm ? powderBadge({ size: 'sm' }) : null,
         ),
-        resort.originalName ? h('span', { className: 'block text-xs font-normal text-slate-600' }, resort.originalName) : null,
-        size ? h('span', { 'data-testid': 'resort-size', className: 'block text-xs font-normal text-slate-600' }, size) : null,
+        resort.originalName
+          ? h('span', { className: 'block text-xs font-normal text-slate-600' }, resort.originalName)
+          : null,
+        size
+          ? h('span', { 'data-testid': 'resort-size', className: 'block text-xs font-normal text-slate-600' }, size)
+          : null,
       ),
       h('td', { className: `${TD} text-right tabular-nums` }, fmtValue(resort.distanceKm, 1)),
       h('td', { className: `${TD} text-right tabular-nums` }, loading.weather ? '…' : fmtValue(c?.temperatureC, 1)),
       h('td', { className: `${TD} text-right tabular-nums` }, loading.weather ? '…' : fmtValue(c?.snowfallCm, 1)),
       h('td', { className: `${TD} text-right tabular-nums` }, loading.weather ? '…' : fmtValue(c?.windKmh, 0)),
-      h('td', { className: TD }, loading.weather ? h('span', { className: 'spinner', 'aria-label': 'Loading weather' }) : statusBadge(decision.status)),
+      h(
+        'td',
+        { className: TD },
+        loading.weather
+          ? h('span', { className: 'spinner', 'aria-label': 'Loading weather' })
+          : statusBadge(decision.status),
+      ),
       h('td', { className: TD }, loading.weather ? '…' : scoreRing(score, decision.status, { size: 'sm' })),
       h(
         'td',
@@ -75,7 +105,10 @@ export function renderTable(container, state, handlers) {
         goldenDay
           ? h(
               'span',
-              { className: 'inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-800 ring-1 ring-indigo-200' },
+              {
+                className:
+                  'inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-800 ring-1 ring-indigo-200',
+              },
               icon('star', { className: 'h-3.5 w-3.5' }),
               formatDayLabel(goldenDay.date),
             )
@@ -94,7 +127,12 @@ export function renderTable(container, state, handlers) {
         'tr',
         {},
         h('th', { className: TH, scope: 'col' }, '#'),
-        h('th', { className: TH, scope: 'col' }, h('span', { className: 'sr-only' }, 'Compare'), icon('compare', { className: 'h-4 w-4' })),
+        h(
+          'th',
+          { className: TH, scope: 'col' },
+          h('span', { className: 'sr-only' }, 'Compare'),
+          icon('compare', { className: 'h-4 w-4' }),
+        ),
         h('th', { className: TH, scope: 'col' }, 'Resort'),
         h('th', { className: `${TH} text-right`, scope: 'col' }, 'Distance (km, straight line)'),
         h('th', { className: `${TH} text-right`, scope: 'col' }, 'Temp (°C)'),

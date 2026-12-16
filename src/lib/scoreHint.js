@@ -48,9 +48,12 @@ function snowText(c, p) {
     const value = `Snow base ${fmt(depth)} cm`;
     return base ? `${value} – ${base}` : value;
   }
-  const label = isNum(c.freshSnowCm) ? `Fresh snow ${fmt(fresh)} cm (3-day weighted)` : `Fresh snow ${fmt(fresh)} cm in 24 h`;
+  const label = isNum(c.freshSnowCm)
+    ? `Fresh snow ${fmt(fresh)} cm (3-day weighted)`
+    : `Fresh snow ${fmt(fresh)} cm in 24 h`;
   const value = isNum(depth) ? `${label}, base ${fmt(depth)} cm` : label;
-  const verdict = fresh > p.goMinSnow ? `good (more than ${fmt(p.goMinSnow)} cm)` : `little (${fmt(p.goMinSnow)} cm or less)`;
+  const verdict =
+    fresh > p.goMinSnow ? `good (more than ${fmt(p.goMinSnow)} cm)` : `little (${fmt(p.goMinSnow)} cm or less)`;
   return `${value} – ${verdict}${base ? `; ${base}` : ''}`;
 }
 
@@ -84,7 +87,8 @@ function rainText(rain, p) {
 }
 
 function visText(vis, p) {
-  const verdict = vis < p.lowVisibility ? `${limits()} (below ${p.lowVisibility} m)` : `clear (${p.lowVisibility} m or more)`;
+  const verdict =
+    vis < p.lowVisibility ? `${limits()} (below ${p.lowVisibility} m)` : `clear (${p.lowVisibility} m or more)`;
   return `Visibility ${Math.round(vis)} m – ${verdict}`;
 }
 
@@ -129,7 +133,10 @@ function holdBackLines(decision) {
   }
   const { rawScore, score, status } = decision ?? {};
   if (isNum(rawScore) && isNum(score) && rawScore > score) {
-    out.push({ code: 'SCORE_CAPPED', text: `Match Score ${rawScore} is capped at ${score} while the status is ${statusLabel(status)}` });
+    out.push({
+      code: 'SCORE_CAPPED',
+      text: `Match Score ${rawScore} is capped at ${score} while the status is ${statusLabel(status)}`,
+    });
   }
   return out;
 }

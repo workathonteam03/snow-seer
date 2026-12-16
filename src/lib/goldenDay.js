@@ -10,7 +10,15 @@ const ELIGIBLE = new Set(['GO', 'CAUTION']);
 export function buildWeek(days, level) {
   return (days ?? []).map((day) => {
     const { status, score, rawScore } = evaluateConditions(day, level);
-    return { date: day.date, status, score, rawScore, snowfallCm: day.snowfallCm, windKmh: day.windKmh, powderAlarm: hasPowderAlarm(day) };
+    return {
+      date: day.date,
+      status,
+      score,
+      rawScore,
+      snowfallCm: day.snowfallCm,
+      windKmh: day.windKmh,
+      powderAlarm: hasPowderAlarm(day),
+    };
   });
 }
 

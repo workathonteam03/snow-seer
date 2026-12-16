@@ -106,8 +106,13 @@ describe('englishName', () => {
 
   describe('(c) Chinese', () => {
     it('joins pinyin per run and applies the glossary', () => {
-      expect(englishName('万龙滑雪场', 'CN', { toPinyin })).toEqual({ display: 'Wanlong Ski Resort', original: '万龙滑雪场' });
-      expect(englishName('长白山国际滑雪度假区', 'CN', { toPinyin }).display).toBe('Changbaishan International Ski Resort');
+      expect(englishName('万龙滑雪场', 'CN', { toPinyin })).toEqual({
+        display: 'Wanlong Ski Resort',
+        original: '万龙滑雪场',
+      });
+      expect(englishName('长白山国际滑雪度假区', 'CN', { toPinyin }).display).toBe(
+        'Changbaishan International Ski Resort',
+      );
     });
 
     it("puts an apostrophe before a non-first syllable starting with a, o or e (Xi'an)", () => {
@@ -140,7 +145,10 @@ describe('englishName', () => {
     });
 
     it('romanises kana runs and applies the glossary', () => {
-      expect(englishName('たかつえスキー場', 'JP')).toEqual({ display: 'Takatsue Ski Area', original: 'たかつえスキー場' });
+      expect(englishName('たかつえスキー場', 'JP')).toEqual({
+        display: 'Takatsue Ski Area',
+        original: 'たかつえスキー場',
+      });
       expect(englishName('グランデコスノーリゾート', 'JP').display).toBe('Gurandeko Snow Resort');
       expect(englishName('かっちゃん', 'JP').display).toBe('Katchan');
       expect(englishName('しんあい きょうと', 'JP').display).toBe("Shin'ai Kyouto");
@@ -218,7 +226,12 @@ describe('nameCoverage / formatCoverage', () => {
       { name: 'חרמון' },
       { name: '万龙', country: 'CN' },
     ]);
-    expect(coverage).toEqual({ total: 7, converted: 1, keptNonLatin: 5, keptByCountry: { JP: 2, '??': 1, CN: 1, GE: 1 } });
+    expect(coverage).toEqual({
+      total: 7,
+      converted: 1,
+      keptNonLatin: 5,
+      keptByCountry: { JP: 2, '??': 1, CN: 1, GE: 1 },
+    });
     expect(Object.keys(coverage.keptByCountry)).toEqual(['JP', '??', 'CN', 'GE']);
     expect(formatCoverage(coverage)).toBe(
       'Names: 7 areas, 1 shown in English/Latin with the original kept, 5 kept in the original script\n' +

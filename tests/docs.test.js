@@ -87,7 +87,19 @@ describe('README.md', () => {
 
   it('explains how English resort names are made in Data sources', () => {
     const section = readme.slice(readme.indexOf('## Data sources'));
-    for (const text of ['Latin part', 'Cyrillic', 'Greek', 'pinyin', 'Wikidata', 'Japanese', 'Korean', 'not a translation', '--no-wikidata', 'originalName', 'Kept non-Latin by country']) {
+    for (const text of [
+      'Latin part',
+      'Cyrillic',
+      'Greek',
+      'pinyin',
+      'Wikidata',
+      'Japanese',
+      'Korean',
+      'not a translation',
+      '--no-wikidata',
+      'originalName',
+      'Kept non-Latin by country',
+    ]) {
       expect(section).toContain(text);
     }
   });
@@ -116,7 +128,9 @@ describe('removed features', () => {
     });
 
   it('leaves nothing of the old AI service outside the history (CHANGELOG, spec)', () => {
-    const files = [...walk('src'), ...walk('tests'), 'index.html', 'README.md', 'package.json'].filter((path) => path !== self);
+    const files = [...walk('src'), ...walk('tests'), 'index.html', 'README.md', 'package.json'].filter(
+      (path) => path !== self,
+    );
     const hits = files.filter((path) => !/\.(png|jpe?g|gif|webp|ico)$/i.test(path) && removed.test(read(path)));
     expect(hits).toEqual([]);
   });

@@ -49,7 +49,10 @@ describe('renderLegalNotice', () => {
 
   it('shows exactly the known registration rows and drops the not-registered sentence', () => {
     renderLegalNotice(el, { ...COMPANY, legalForm: 'EOOD', uic: '123456789' });
-    const rows = [...el.querySelectorAll('dl > div')].map((row) => [row.querySelector('dt').textContent, row.querySelector('dd').textContent]);
+    const rows = [...el.querySelectorAll('dl > div')].map((row) => [
+      row.querySelector('dt').textContent,
+      row.querySelector('dd').textContent,
+    ]);
     expect(rows).toEqual([
       ['Legal form', 'EOOD'],
       ['UIC/\u0415\u0418\u041A (Bulgarian Commercial Register)', '123456789'],

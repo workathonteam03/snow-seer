@@ -9,7 +9,14 @@ import { SKI_RANK_WAIT_MS } from '../src/config.js';
 import { routedFetch, jsonResponse } from './helpers/fakeFetch.js';
 
 let nextId = 1;
-const hit = (name, admin1, country, latitude, longitude) => ({ id: nextId++, name, admin1, country, latitude, longitude });
+const hit = (name, admin1, country, latitude, longitude) => ({
+  id: nextId++,
+  name,
+  admin1,
+  country,
+  latitude,
+  longitude,
+});
 
 const VAIL_AZ = hit('Vail', 'Arizona', 'United States', 32.0479, -110.7112);
 const VAIL_CO = hit('Vail', 'Colorado', 'United States', 39.6403, -106.3742);
@@ -27,8 +34,14 @@ const RESPONSES = {
     hit('Saint Anton', 'Tyrol', 'Austria', 47.129, 10.268),
     hit('St Anton Heliport', 'Tyrol', 'Austria', 47.13, 10.27),
   ],
-  'St. Moritz': [hit('St. Moritz', 'Grisons', 'Switzerland', 46.4994, 9.8433), hit('St. Moritz-Bad', 'Grisons', 'Switzerland', 46.489, 9.829)],
-  Innsbruck: [hit('Innsbruck', 'Tyrol', 'Austria', 47.2627, 11.3945), hit('Innsbruck Airport', 'Tyrol', 'Austria', 47.26, 11.34)],
+  'St. Moritz': [
+    hit('St. Moritz', 'Grisons', 'Switzerland', 46.4994, 9.8433),
+    hit('St. Moritz-Bad', 'Grisons', 'Switzerland', 46.489, 9.829),
+  ],
+  Innsbruck: [
+    hit('Innsbruck', 'Tyrol', 'Austria', 47.2627, 11.3945),
+    hit('Innsbruck Airport', 'Tyrol', 'Austria', 47.26, 11.34),
+  ],
   Munich: [hit('Munich', 'Bavaria', 'Germany', 48.1374, 11.5755)],
 };
 
@@ -57,7 +70,10 @@ describe('searchPlaces', () => {
   });
 
   it('Queenstown ranks New Zealand first', async () => {
-    expect(labels(await run('Queenstown'))).toEqual(['Queenstown, Otago, New Zealand', 'Queenstown, Eastern Cape, South Africa']);
+    expect(labels(await run('Queenstown'))).toEqual([
+      'Queenstown, Otago, New Zealand',
+      'Queenstown, Eastern Cape, South Africa',
+    ]);
   });
 
   it('St. Anton also asks for St Anton and lists the Tyrol town', async () => {
@@ -101,7 +117,10 @@ describe('searchPlaces', () => {
     const loadSkiAreas = async () => {
       throw new Error('chunk failed');
     };
-    expect(labels(await run('Vail', { loadSkiAreas }))).toEqual(['Vail, Arizona, United States', 'Vail, Colorado, United States']);
+    expect(labels(await run('Vail', { loadSkiAreas }))).toEqual([
+      'Vail, Arizona, United States',
+      'Vail, Colorado, United States',
+    ]);
   });
 
   it('an aborted signal rejects as aborted', async () => {
@@ -130,7 +149,11 @@ describe('searchPlaces', () => {
 
   it('an abort ends the wait for ski data at once', async () => {
     const controller = new AbortController();
-    const pending = run('Vail', { loadSkiAreas: () => new Promise(() => {}), geocode: async () => [], signal: controller.signal });
+    const pending = run('Vail', {
+      loadSkiAreas: () => new Promise(() => {}),
+      geocode: async () => [],
+      signal: controller.signal,
+    });
     setTimeout(() => controller.abort(), 0);
     await expect(pending).rejects.toMatchObject({ kind: 'aborted' });
   });
@@ -148,7 +171,12 @@ describe('createPlaceSearch', () => {
   const HERE = { label: 'Innsbruck', lat: 47.27, lon: 11.4 };
 
   const setup = (search) => {
-    const store = createStore({ location: HERE, locationMatches: null, geocodeError: null, loading: { geocode: false, resorts: false } });
+    const store = createStore({
+      location: HERE,
+      locationMatches: null,
+      geocodeError: null,
+      loading: { geocode: false, resorts: false },
+    });
     const onPick = vi.fn();
     return { store, onPick, search, placeSearch: createPlaceSearch({ store, onPick, search }) };
   };
@@ -184,7 +212,11 @@ describe('createPlaceSearch', () => {
 
   it('input below 2 characters clears and cancels', async () => {
     const { store, search, placeSearch } = setup(vi.fn());
-    store.setState({ locationMatches: { query: 'Va', places: [A] }, geocodeError: 'x', loading: { geocode: true, resorts: false } });
+    store.setState({
+      locationMatches: { query: 'Va', places: [A] },
+      geocodeError: 'x',
+      loading: { geocode: true, resorts: false },
+    });
     placeSearch.input('Va');
     placeSearch.input('V');
     await vi.advanceTimersByTimeAsync(1000);
@@ -253,7 +285,10 @@ describe('createPlaceSearch', () => {
     const flow = createLocationFlow({
       store,
       nav,
-      notices: createNoticeCenter({ getNotices: () => store.getState().notices, setNotices: (n) => store.setState({ notices: n }) }),
+      notices: createNoticeCenter({
+        getNotices: () => store.getState().notices,
+        setNotices: (n) => store.setState({ notices: n }),
+      }),
       selectLocation,
       userCommits,
       clearInput: () => placeSearch.reset(),

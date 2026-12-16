@@ -103,7 +103,9 @@ describe('empty state with no location', () => {
     renderSourcePill(pill, null, 0);
     expect(pill.hidden).toBe(true);
 
-    document.documentElement.innerHTML = html.replace(/^<!doctype html>\s*/i, '').replace(/^<html[^>]*>|<\/html>\s*$/g, '');
+    document.documentElement.innerHTML = html
+      .replace(/^<!doctype html>\s*/i, '')
+      .replace(/^<html[^>]*>|<\/html>\s*$/g, '');
     initSidebar({ onInput() {}, onCommit() {}, onGeolocate() {}, onDate() {}, onLevel() {}, onCompare() {} });
     renderSidebar(null, s, {});
     expect(document.getElementById('compare-button').disabled).toBe(true);

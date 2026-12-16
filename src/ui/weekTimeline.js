@@ -6,11 +6,17 @@ import { formatDayLabel } from '../lib/dates.js';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const TROPHY = '\u{1F3C6}';
-const STEP = 100;
-const x = (i) => i * STEP + STEP / 2;
+// Must match the day strip's classes: `w-32` on the day button and `gap-2` on the list (16 px per rem).
+const CARD_PX = 128;
+const GAP_PX = 8;
+const x = (i) => i * (CARD_PX + GAP_PX) + CARD_PX / 2;
+const stripWidth = (n) => n * CARD_PX + (n - 1) * GAP_PX;
 const y = (score) => 55 - score * 0.5;
 
-/** Match Score trend: one polyline per run of consecutive known scores, so missing days break the line. */
+/**
+ * Match Score trend: one polyline per run of consecutive known scores, so missing days break the line.
+ * The SVG is as wide as the day strip, so each point sits above the centre of its day card.
+ */
 function trend(week) {
   const runs = [];
   let run = [];
@@ -23,14 +29,17 @@ function trend(week) {
   });
   if (run.length) runs.push(run);
   const label = week.map((d) => `${formatDayLabel(d.date)} ${isNum(d.score) ? d.score : 'no data'}`).join(', ');
+  const width = stripWidth(week.length);
   return svgEl(
     'svg',
     {
-      viewBox: '0 0 700 60',
+      viewBox: `0 0 ${width} 60`,
+      // rem, like the card classes, so the points stay on the cards at any root font size.
+      style: `width: ${width / 16}rem`,
       role: 'img',
       'aria-label': `Match Score trend: ${label}`,
       'data-testid': 'score-trend',
-      class: 'h-14 w-full',
+      class: 'block h-14 max-w-none',
       preserveAspectRatio: 'none',
     },
     ...runs.map((points) =>
@@ -106,8 +115,11 @@ export function renderWeekTimeline(container, state, handlers = {}) {
       'div',
       { className: 'space-y-3 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-ice-200' },
       h('h2', { className: 'text-lg font-bold text-navy-900' }, `7-day outlook – ${row.resort.name}`),
-      h('div', { className: 'overflow-x-auto' }, h('div', { className: 'min-w-[56rem]' }, trend(week))),
-      h('ol', { className: 'flex gap-2 overflow-x-auto pb-1' }, ...days),
+      h(
+        'div',
+        { className: 'overflow-x-auto pb-1', dataset: { testid: 'week-scroller' } },
+        h('div', { className: 'w-max space-y-3' }, trend(week), h('ol', { className: 'flex gap-2' }, ...days)),
+      ),
       goldenDay ? null : h('p', { className: 'text-sm text-slate-600' }, 'No golden ski day this week'),
     ),
   );

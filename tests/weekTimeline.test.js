@@ -61,7 +61,6 @@ describe('renderWeekTimeline', () => {
     expect(buttons[4].textContent).toContain('UNKNOWN');
     expect(buttons[4].textContent).toContain('—');
     for (const b of buttons) expect(b.querySelector('svg')).not.toBeNull();
-    expect(container.querySelector('ol').className).toContain('overflow-x-auto');
   });
 
   it('draws an SVG score trend with an accessible label, broken at missing scores', () => {
@@ -69,14 +68,62 @@ describe('renderWeekTimeline', () => {
     const svg = container.querySelector('svg[data-testid="score-trend"]');
     expect(svg.namespaceURI).toBe(SVG_NS);
     expect(svg.getAttribute('role')).toBe('img');
-    expect(svg.getAttribute('viewBox')).toBe('0 0 700 60');
+    expect(svg.getAttribute('viewBox')).toBe('0 0 944 60');
     expect(svg.getAttribute('aria-label')).toBe(
       'Match Score trend: Tue 15 Dec 82, Wed 16 Dec 40, Thu 17 Dec 70, Fri 18 Dec 95, Sat 19 Dec no data, Sun 20 Dec 60, Mon 21 Dec 77',
     );
     const lines = [...svg.querySelectorAll('polyline')];
     expect(lines).toHaveLength(2);
-    expect(lines[0].getAttribute('points')).toBe('50,14 150,35 250,20 350,7.5');
-    expect(lines[1].getAttribute('points')).toBe('550,25 650,16.5');
+    expect(lines[0].getAttribute('points')).toBe('64,14 200,35 336,20 472,7.5');
+    expect(lines[1].getAttribute('points')).toBe('744,25 880,16.5');
+  });
+
+  it('the trend line and the day strip share one horizontal scroller', () => {
+    renderWeekTimeline(container, state(), handlers);
+    const scrollers = [...container.querySelectorAll('[class*="overflow-x-auto"]')];
+    expect(scrollers).toHaveLength(1);
+    const [scroller] = scrollers;
+    expect(scroller.dataset.testid).toBe('week-scroller');
+    expect(scroller.querySelector('svg[data-testid="score-trend"]')).not.toBeNull();
+    expect(scroller.querySelector('ol')).not.toBeNull();
+    expect(container.querySelector('[class*="min-w-[56rem]"]')).toBeNull();
+  });
+
+  it('each trend point sits at its day card centre', () => {
+    renderWeekTimeline(container, state(), handlers);
+    // w-32 = 128 px card, gap-2 = 8 px gap: the trend geometry is derived from these two classes.
+    const buttons = [...container.querySelectorAll('button[data-date]')];
+    for (const b of buttons) expect(b.classList.contains('w-32')).toBe(true);
+    expect(container.querySelector('ol').classList.contains('gap-2')).toBe(true);
+    const svg = container.querySelector('svg[data-testid="score-trend"]');
+    expect(svg.style.width).toBe('59rem');
+    expect(svg.getAttribute('viewBox')).toBe(`0 0 ${7 * 128 + 6 * 8} 60`);
+    expect(svg.classList.contains('w-full')).toBe(false);
+    const xs = [...svg.querySelectorAll('polyline')].flatMap((l) =>
+      l
+        .getAttribute('points')
+        .split(' ')
+        .map((p) => Number(p.split(',')[0])),
+    );
+    const centres = week
+      .map((d) => buttons.findIndex((b) => b.dataset.date === d.date))
+      .filter((i) => week[i].score !== null)
+      .map((i) => 128 / 2 + i * (128 + 8));
+    expect(xs).toEqual(centres);
+  });
+
+  it('the trend width follows the number of days', () => {
+    const short = week.slice(0, 3);
+    renderWeekTimeline(container, state({ rows: [row({ week: short, goldenDay: null })] }), handlers);
+    const svg = container.querySelector('svg[data-testid="score-trend"]');
+    expect(svg.getAttribute('viewBox')).toBe('0 0 400 60');
+    expect(svg.style.width).toBe('25rem');
+    const xs = svg
+      .querySelector('polyline')
+      .getAttribute('points')
+      .split(' ')
+      .map((p) => Number(p.split(',')[0]));
+    expect(xs).toEqual([64, 200, 336]);
   });
 
   it('marks exactly one GOLDEN SKI DAY on row.goldenDay', () => {

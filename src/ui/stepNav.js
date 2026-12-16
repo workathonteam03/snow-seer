@@ -3,6 +3,8 @@ import { h } from './dom.js';
 const PILL = 'rounded-full px-3 py-1 aria-[current=step]:bg-navy-900 aria-[current=step]:text-white';
 const LINK = `${PILL} hover:bg-ice-100`;
 
+const TRUNCATE = 'block max-w-[10rem] truncate sm:max-w-[16rem]';
+
 const STEPS = [
   { step: 'search', label: 'Search', key: 'search' },
   { step: 'resorts', label: 'Resorts', key: 'resorts' },
@@ -21,13 +23,17 @@ export function renderStepNav(container, state, hrefs) {
   const nav = container.querySelector('#step-nav') ?? container.appendChild(h('nav', { id: 'step-nav', 'aria-label': 'Steps' }));
   const list = nav.querySelector('ol') ?? nav.appendChild(h('ol'));
 
+  const resortName = state.rows?.find((r) => r.resort.id === state.selectedResortId)?.resort.name;
+
   list.replaceChildren(
     ...STEPS.map(({ step, label, key }) => {
       const href = hrefs?.[key] ?? null;
       const current = state.step === step ? 'step' : undefined;
+      const named = key === 'resort' && state.selectedResortId != null && resortName ? resortName : null;
+      const trunc = named ? `${TRUNCATE} ` : '';
       const item = href
-        ? h('a', { href, className: LINK, 'aria-current': current }, label)
-        : h('span', { className: PILL, 'aria-current': current }, label);
+        ? h('a', { href, className: trunc + LINK, 'aria-current': current, title: named }, named ?? label)
+        : h('span', { className: trunc + PILL, 'aria-current': current, title: named }, named ?? label);
       return h('li', {}, item);
     }),
   );

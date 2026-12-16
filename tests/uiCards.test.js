@@ -21,6 +21,10 @@ const day = (over = {}) => ({
   snowDepthCm: 80,
   ...over,
 });
+const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+/** Ten synthetic hourly samples; `over(hour)` returns overrides for that hour. */
+const hourly = (over = () => ({})) =>
+  HOURS.map((hour) => ({ hour, time: `2026-12-15T${String(hour).padStart(2, '0')}:00`, temperatureC: -5, snowfallCm: 0, windKmh: 10, visibilityM: 10000, ...over(hour) }));
 const makeRow = (id, name, conditions, extra = {}) => ({
   resort: { id, name, distanceKm: 12.34, lat: 47, lon: 11 },
   conditions,
@@ -28,6 +32,7 @@ const makeRow = (id, name, conditions, extra = {}) => ({
   score: scoreConditions(conditions, 'intermediate'),
   powderAlarm: hasPowderAlarm(conditions),
   week: [],
+  hourly: hourly(),
   goldenDay: { date: '2026-12-17', status: 'GO', score: 88, snowfallCm: 8, windKmh: 12, powderAlarm: false },
   ...extra,
 });
@@ -267,6 +272,96 @@ describe('renderDecisionCard', () => {
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('b')).toBeNull();
     expect(container.querySelector('#decision-title').textContent).toBe('<img src=x onerror=alert(1)>');
+  });
+});
+
+describe('renderDecisionCard hourly chart', () => {
+  let container;
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    container = document.createElement('section');
+    document.body.append(container);
+  });
+  const svgOf = () => container.querySelector('[data-testid="hourly-svg"]');
+  const crosshairHour = () => container.querySelector('[data-testid="crosshair"]')?.dataset.hour ?? null;
+  const press = (k) => svgOf().dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const cell08 = (col) => container.querySelector('[data-testid="hourly-table-details"] tbody tr').querySelectorAll('td')[col].textContent;
+
+  it('chart renders directly after decision-summary', () => {
+    renderDecisionCard(container, state({ rows: [makeRow('a', 'A', day())], selectedResortId: 'a' }));
+    const summary = container.querySelector('[data-testid="decision-summary"]');
+    expect(summary.nextElementSibling.dataset.testid).toBe('hourly-chart');
+    expect(container.querySelector('[data-testid="hourly-hint"]').textContent).toBe('Steady conditions from 08:00 to 17:00.');
+  });
+
+  it('a row without hourly data shows the empty note', () => {
+    renderDecisionCard(container, state({ rows: [makeRow('a', 'A', null, { hourly: null, goldenDay: null })], selectedResortId: 'a' }));
+    expect(container.querySelector('[data-testid="hourly-empty"]')).not.toBeNull();
+    expect(svgOf()).toBeNull();
+  });
+
+  it('level re-render moves the wind caution line and changes the hint', () => {
+    const rows = [makeRow('a', 'A', day(), { hourly: hourly((h) => (h >= 14 ? { windKmh: 25 } : {})) })];
+    renderDecisionCard(container, state({ rows, selectedResortId: 'a' }));
+    expect(container.querySelector('[data-threshold="caution"]').dataset.value).toBe('30');
+    const before = container.querySelector('[data-testid="hourly-hint"]').textContent;
+    renderDecisionCard(container, state({ rows, selectedResortId: 'a', level: 'beginner' }));
+    expect(container.querySelector('[data-threshold="caution"]').dataset.value).toBe('20');
+    const after = container.querySelector('[data-testid="hourly-hint"]').textContent;
+    expect(after).not.toBe(before);
+    expect(after).toContain('Wind picks up after 13:00');
+  });
+
+  it("switching resort shows that resort's hours", () => {
+    const rows = [makeRow('a', 'A', day(), { hourly: hourly(() => ({ temperatureC: -7 })) }), makeRow('b', 'B', day(), { hourly: hourly(() => ({ temperatureC: 1.5 })) })];
+    renderDecisionCard(container, state({ rows, selectedResortId: 'a' }));
+    expect(cell08(0)).toBe('-7.0');
+    renderDecisionCard(container, state({ rows, selectedResortId: 'b' }));
+    expect(cell08(0)).toBe('1.5');
+  });
+
+  it('crosshair and focus carry over a re-render of the same resort and date', () => {
+    const rows = [makeRow('a', 'A', day())];
+    renderDecisionCard(container, state({ rows, selectedResortId: 'a' }));
+    svgOf().focus();
+    press('ArrowRight');
+    press('ArrowRight');
+    expect(crosshairHour()).toBe('10');
+    renderDecisionCard(container, state({ rows, selectedResortId: 'a' }));
+    expect(document.activeElement).toBe(svgOf());
+    expect(crosshairHour()).toBe('10');
+  });
+
+  it('hover hour carries over without focus; a date change clears it', () => {
+    const rows = [makeRow('a', 'A', day())];
+    renderDecisionCard(container, state({ rows, selectedResortId: 'a' }));
+    svgOf().querySelector('rect[data-col="13"]').dispatchEvent(new Event('pointerenter'));
+    renderDecisionCard(container, state({ rows, selectedResortId: 'a' }));
+    expect(crosshairHour()).toBe('13');
+    expect(document.activeElement).not.toBe(svgOf());
+    const nextDay = [makeRow('a', 'A', day({ date: '2026-12-16' }))];
+    renderDecisionCard(container, state({ rows: nextDay, selectedResortId: 'a', date: '2026-12-16' }));
+    expect(crosshairHour()).toBeNull();
+  });
+
+  it('a resort change clears the active hour and does not steal focus', () => {
+    const rows = [makeRow('a', 'A', day()), makeRow('b', 'B', day())];
+    renderDecisionCard(container, state({ rows, selectedResortId: 'a' }));
+    svgOf().focus();
+    press('End');
+    renderDecisionCard(container, state({ rows, selectedResortId: 'b' }));
+    expect(crosshairHour()).toBeNull();
+    expect(document.activeElement).not.toBe(svgOf());
+  });
+
+  it('the no-row placeholder has no chart and forgets the chart hour', () => {
+    const rows = [makeRow('a', 'A', day())];
+    renderDecisionCard(container, state({ rows, selectedResortId: 'a' }));
+    svgOf().focus();
+    renderDecisionCard(container, state({ rows, selectedResortId: null }));
+    expect(container.querySelector('[data-testid="hourly-chart"]')).toBeNull();
+    expect(container.dataset.chartHour).toBeUndefined();
+    expect(container.dataset.chartDate).toBeUndefined();
   });
 });
 

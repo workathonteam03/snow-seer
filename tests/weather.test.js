@@ -5,8 +5,10 @@ import {
   normalizeForecastResponse,
   summarizeDay,
   summarizeWeek,
+  sliceDayHours,
   WeatherParseError,
 } from '../src/lib/weather.js';
+import { SKI_HOURS, CHART_HOURS } from '../src/config.js';
 import { evaluateConditions, STATUS } from '../src/lib/decision.js';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/forecast-2days.json', import.meta.url), 'utf8'));
@@ -116,5 +118,80 @@ describe('summarizeWeek', () => {
     const week = summarizeWeek(fixture);
     expect(week.map((d) => d.date)).toEqual(['2026-12-15', '2026-12-16']);
     expect(week[0]).toEqual(summarizeDay(fixture, '2026-12-15'));
+  });
+});
+
+describe('sliceDayHours', () => {
+  const at = (t) => fixture.hourly.time.indexOf(t);
+  const synth = (time, over = {}) => ({ hourly: { time, temperature_2m: time.map(() => -5), snowfall: time.map(() => 0), wind_speed_10m: time.map(() => 10), visibility: time.map(() => 5000), ...over } });
+  const dayTimes = (date, hours) => hours.map((h) => `${date}T${String(h).padStart(2, '0')}:00`);
+  const allHours = Array.from({ length: 24 }, (_, i) => i);
+
+  it('returns 10 entries 08-17 with local time keys', () => {
+    const hours = sliceDayHours(fixture, '2026-12-15');
+    expect(hours).toHaveLength(10);
+    expect(hours.map((x) => x.hour)).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
+    expect(hours[0].time).toBe('2026-12-15T08:00');
+    expect(hours[9].time).toBe('2026-12-15T17:00');
+    expect(Object.keys(hours[0]).sort()).toEqual(['hour', 'snowfallCm', 'temperatureC', 'time', 'visibilityM', 'windKmh']);
+  });
+
+  it('carries the raw fixture values (no rounding)', () => {
+    const hours = sliceDayHours(fixture, '2026-12-16');
+    for (const [i, t] of [[0, '2026-12-16T08:00'], [4, '2026-12-16T12:00'], [9, '2026-12-16T17:00']]) {
+      const k = at(t);
+      expect(hours[i].temperatureC).toBe(fixture.hourly.temperature_2m[k] ?? null);
+      expect(hours[i].snowfallCm).toBe(fixture.hourly.snowfall[k] ?? null);
+      expect(hours[i].windKmh).toBe(fixture.hourly.wind_speed_10m[k] ?? null);
+      expect(hours[i].visibilityM).toBe(fixture.hourly.visibility[k] ?? null);
+    }
+    const raw = synth(dayTimes('2026-12-15', allHours), { temperature_2m: allHours.map(() => -3.14159) });
+    expect(sliceDayHours(raw, '2026-12-15')[0].temperatureC).toBe(-3.14159);
+  });
+
+  it('null stays null: null, NaN, undefined, strings and a missing array give null, never 0', () => {
+    const time = dayTimes('2026-12-15', allHours);
+    const vis = allHours.map(() => 5000);
+    vis[8] = null;
+    vis[9] = Number.NaN;
+    vis[10] = undefined;
+    vis[11] = '800';
+    const f = synth(time, { visibility: vis, wind_speed_10m: undefined });
+    const hours = sliceDayHours(f, '2026-12-15');
+    expect(hours.slice(0, 4).map((x) => x.visibilityM)).toEqual([null, null, null, null]);
+    expect(hours[4].visibilityM).toBe(5000);
+    expect(hours.every((x) => x.windKmh === null)).toBe(true);
+    expect(hours[0].temperatureC).toBe(-5);
+  });
+
+  it('a missing hour gives an all-null entry for that hour', () => {
+    const f = synth(dayTimes('2026-12-15', allHours.filter((x) => x !== 12)));
+    const hours = sliceDayHours(f, '2026-12-15');
+    expect(hours).toHaveLength(10);
+    expect(hours[4]).toEqual({ hour: 12, time: '2026-12-15T12:00', temperatureC: null, snowfallCm: null, windKmh: null, visibilityM: null });
+    expect(hours[5].windKmh).toBe(10);
+  });
+
+  it('gives null for a date outside the forecast and for malformed input', () => {
+    expect(sliceDayHours(fixture, '2026-12-25')).toBeNull();
+    expect(sliceDayHours(null, '2026-12-15')).toBeNull();
+    expect(sliceDayHours({}, '2026-12-15')).toBeNull();
+    expect(sliceDayHours({ hourly: { time: 'x' } }, '2026-12-15')).toBeNull();
+  });
+
+  it('matches on the string, never via Date (HH:30 maps by hour, first index wins)', () => {
+    const time = ['2026-12-15T07:30', '2026-12-15T08:30', '2026-12-15T08:00', '2026-12-16T08:00'];
+    const f = synth(time, { wind_speed_10m: [1, 2, 3, 4] });
+    const hours = sliceDayHours(f, '2026-12-15');
+    expect(hours[0].windKmh).toBe(2);
+    expect(hours[0].time).toBe('2026-12-15T08:00');
+    expect(hours[1].windKmh).toBeNull();
+    expect(sliceDayHours(f, '2026-12-16')[0].windKmh).toBe(4);
+  });
+
+  it('takes a custom window and leaves the daily ski hours untouched', () => {
+    expect(CHART_HOURS).toEqual({ from: 8, to: 17 });
+    expect(SKI_HOURS).toEqual({ from: 9, to: 16 });
+    expect(sliceDayHours(fixture, '2026-12-15', { from: 9, to: 11 }).map((x) => x.hour)).toEqual([9, 10, 11]);
   });
 });

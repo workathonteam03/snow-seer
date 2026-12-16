@@ -1,7 +1,7 @@
 import { loadResorts } from './resorts.js';
 import { fetchForecasts } from '../api/openMeteo.js';
 import { describeError, isAborted } from '../api/http.js';
-import { summarizeDay, summarizeWeek } from '../lib/weather.js';
+import { sliceDayHours, summarizeDay, summarizeWeek } from '../lib/weather.js';
 import { evaluateConditions } from '../lib/decision.js';
 import { hasPowderAlarm } from '../lib/matchScore.js';
 import { assessRoadSafety } from '../lib/roadSafety.js';
@@ -26,6 +26,8 @@ export async function loadDashboard(origin, { fetchImpl, signal, loadSkiAreas } 
 
 /**
  * Pure: rows for a date and skier level from cached forecasts (no network). Keeps resort order.
+ * Each row carries `hourly`: the date's 08–17 samples for the hourly chart (null without data), so the
+ * renderer never indexes `forecasts` (`state.rows` is ranked, `forecasts` follows resort order).
  * The selected date's `week` entry always equals the row's decision status and score.
  */
 export function buildRows(resorts, forecasts, date, level) {
@@ -43,6 +45,7 @@ export function buildRows(resorts, forecasts, date, level) {
       road: forecast ? assessRoadSafety(forecast, date) : null,
       week,
       goldenDay: findGoldenDay(week),
+      hourly: forecast ? sliceDayHours(forecast, date) : null,
     };
   });
 }

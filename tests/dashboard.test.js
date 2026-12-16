@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { loadDashboard, buildRows } from '../src/services/dashboard.js';
 import { SCORE_CAPS, SKIER_LEVELS, scoreConditions } from '../src/lib/decision.js';
-import { summarizeDay } from '../src/lib/weather.js';
+import { summarizeDay, sliceDayHours } from '../src/lib/weather.js';
 import { assessRoadSafety } from '../src/lib/roadSafety.js';
 import { routedFetch, jsonResponse, forecastResponseFor, hang } from './helpers/fakeFetch.js';
 
@@ -55,7 +55,7 @@ describe('loadDashboard', () => {
     expect(res.weatherError).toBe('Weather forecast unavailable (HTTP 500).');
     const rows = buildRows(res.resorts, res.forecasts, '2026-12-15', 'intermediate');
     expect(rows).toHaveLength(12);
-    expect(rows.every((r) => r.decision.status === 'UNKNOWN' && r.conditions === null && r.goldenDay === null && r.road === null && r.powderAlarm === false && r.week.length === 0)).toBe(true);
+    expect(rows.every((r) => r.decision.status === 'UNKNOWN' && r.conditions === null && r.goldenDay === null && r.road === null && r.powderAlarm === false && r.week.length === 0 && r.hourly === null)).toBe(true);
   });
 
   it('keeps the sample notice when Overpass falls back', async () => {
@@ -112,6 +112,11 @@ describe('buildRows', () => {
     expect(day2[0].decision.level).toBe('intermediate');
     expect(day2Beginner[0].decision.level).toBe('beginner');
     expect(day2Beginner[0].decision.reasons.map((r) => r.code)).toContain('WIND_STRONG');
+    // hourly follows the date, still without a fetch
+    expect(day1[0].hourly[0].time.startsWith('2026-12-15')).toBe(true);
+    expect(day2[0].hourly[0].time.startsWith('2026-12-16')).toBe(true);
+    expect(fetchImpl.calls.length).toBe(callsBefore);
+    expect(fetchImpl.count('meteo')).toBe(1);
   });
 
   it('carries the resort, the week, the golden day, the powder alarm and the road safety', () => {
@@ -126,6 +131,8 @@ describe('buildRows', () => {
     expect(row.powderAlarm).toBe(false);
     expect(row.road).toEqual(assessRoadSafety(forecasts[0], '2026-12-15'));
     expect(row).not.toHaveProperty('bestDay');
+    expect(row.hourly).toHaveLength(10);
+    expect(row.hourly).toEqual(sliceDayHours(forecasts[0], '2026-12-15'));
   });
 
   it('flags the powder alarm above 15 cm of day snowfall', () => {
@@ -159,6 +166,7 @@ describe('buildRows', () => {
     expect(row.decision.status).toBe('UNKNOWN');
     expect(row.road).toBeNull();
     expect(row.powderAlarm).toBe(false);
+    expect(row.hourly).toBeNull();
   });
 
   it('carries a score consistent with the status', async () => {
@@ -186,5 +194,7 @@ describe('buildRows', () => {
     const rows = buildRows(resorts, [forecast, null, forecast], '2026-12-15', 'intermediate');
     expect(rows.map((r) => r.resort.id)).toEqual(['c', 'a', 'b']);
     expect(rows[1].score).toBeNull();
+    expect(rows[1].hourly).toBeNull();
+    expect(rows[0].hourly).toHaveLength(10);
   });
 });

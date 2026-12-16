@@ -15,6 +15,9 @@ export const SEARCH_RADIUS_M = 50000;
 /** Ski hours (local resort time, inclusive). */
 export const SKI_HOURS = Object.freeze({ from: 9, to: 16 });
 
+/** Hourly chart window (local resort time, inclusive). */
+export const CHART_HOURS = Object.freeze({ from: 8, to: 17 });
+
 /** Forecast window: today … today + (FORECAST_DAYS - 1) (D5). */
 export const FORECAST_DAYS = 7;
 

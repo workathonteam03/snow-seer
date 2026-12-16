@@ -5,6 +5,8 @@ import { mountainScene } from './illustrations.js';
 import { formatDayLabel } from '../lib/dates.js';
 import { SKIER_PROFILES } from '../lib/decision.js';
 import { summarizeDecision } from '../lib/summary.js';
+import { deriveHourlyHint } from '../lib/hourlyHint.js';
+import { hourlyChart } from './hourlyChart.js';
 
 const SEVERITY_ICON = {
   'no-go': ['xCircle', 'text-red-700'],
@@ -86,9 +88,19 @@ export function renderDecisionCard(container, state, handlers = {}) {
   // Carry the Details open state across re-renders of the same resort (I5).
   const wasOpen = Boolean(container.querySelector('#decision-details')?.open);
   const sameResort = row != null && container.dataset.resortId === row.resort.id;
+  // Carry the chart's crosshair hour and keyboard focus across re-renders of the same resort and date
+  // (async setState calls re-render while a user hovers or arrows through the chart).
+  const active = document.activeElement;
+  const chartHadFocus = container.contains(active) && active?.dataset?.testid === 'hourly-svg';
+  const sameChart = sameResort && container.dataset.chartDate === state.date;
+  const storedHour = container.dataset.chartHour;
+  const activeHour = sameChart && storedHour !== undefined && storedHour !== '' ? Number(storedHour) : null;
+  if (!sameChart) delete container.dataset.chartHour;
 
   if (!row) {
     delete container.dataset.resortId;
+    delete container.dataset.chartHour;
+    delete container.dataset.chartDate;
     container.replaceChildren(
       h(
         'div',
@@ -104,6 +116,12 @@ export function renderDecisionCard(container, state, handlers = {}) {
   const status = decision.status;
   const [tint, tintIcon] = SUMMARY_TINT[status] ?? SUMMARY_TINT.UNKNOWN;
   const hasScore = typeof score === 'number' && status !== 'UNKNOWN';
+  const hourly = row.hourly ?? null;
+  const onActiveHour = (hour) => {
+    if (hour === null) delete container.dataset.chartHour;
+    else container.dataset.chartHour = String(hour);
+  };
+  const chart = hourlyChart(hourly, { level: state.level, hint: deriveHourlyHint(hourly, state.level), activeHour, onActiveHour });
   const where = state.location?.label ? `${fmtDistance(resort.distanceKm)} from ${state.location.label}` : fmtDistance(resort.distanceKm);
 
   const banner = h(
@@ -151,6 +169,7 @@ export function renderDecisionCard(container, state, handlers = {}) {
         icon(tintIcon, { className: 'mt-0.5 h-4 w-4 shrink-0' }),
         summarizeDecision(decision),
       ),
+      chart,
       h(
         'button',
         {
@@ -168,5 +187,7 @@ export function renderDecisionCard(container, state, handlers = {}) {
 
   container.replaceChildren(card);
   container.dataset.resortId = resort.id;
+  container.dataset.chartDate = state.date;
   if (sameResort && wasOpen) container.querySelector('#decision-details').open = true;
+  if (chartHadFocus && sameResort) container.querySelector('[data-testid="hourly-svg"]')?.focus();
 }

@@ -1,4 +1,4 @@
-import { FORECAST_DAYS, OPEN_METEO_FORECAST_URL, SKI_HOURS } from '../config.js';
+import { CHART_HOURS, FORECAST_DAYS, OPEN_METEO_FORECAST_URL, SKI_HOURS } from '../config.js';
 
 export const HOURLY_VARIABLES = Object.freeze([
   'temperature_2m',
@@ -92,6 +92,47 @@ export function summarizeDay(forecast, isoDate) {
     precipitationMm: round1(sum(pick(h, 'precipitation', skiIdx))),
     snowDepthCm: round1(lastDepthM === null ? null : lastDepthM * 100),
   };
+}
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/**
+ * Raw hourly samples of one date for the chart window, one entry per hour (08–17 by default).
+ * Same string-matching rule as summarizeDay (resort-local, no Date); a missing or non-finite value is null, never 0.
+ * Returns null when the forecast has no sample for the date.
+ */
+export function sliceDayHours(forecast, isoDate, window = CHART_HOURS) {
+  const time = forecast?.hourly?.time;
+  if (!Array.isArray(time)) return null;
+  const indexByHour = new Map();
+  let found = false;
+  time.forEach((t, i) => {
+    if (typeof t !== 'string' || t.slice(0, 10) !== isoDate || t[10] !== 'T') return;
+    found = true;
+    const hour = Number(t.slice(11, 13));
+    if (!indexByHour.has(hour)) indexByHour.set(hour, i);
+  });
+  if (!found) return null;
+
+  const h = forecast.hourly;
+  const value = (field, i) => {
+    const values = h[field];
+    if (i === undefined || !Array.isArray(values)) return null;
+    return isNum(values[i]) ? values[i] : null;
+  };
+  const out = [];
+  for (let hour = window.from; hour <= window.to; hour += 1) {
+    const i = indexByHour.get(hour);
+    out.push({
+      hour,
+      time: `${isoDate}T${pad2(hour)}:00`,
+      temperatureC: value('temperature_2m', i),
+      snowfallCm: value('snowfall', i),
+      windKmh: value('wind_speed_10m', i),
+      visibilityM: value('visibility', i),
+    });
+  }
+  return out;
 }
 
 /** One DayConditions per distinct date, in order. */

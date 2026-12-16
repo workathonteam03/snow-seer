@@ -97,3 +97,18 @@ To ensure smooth and error-free development, WORCA should implement the project 
   - **Best Day Finder (US09)**: Query the 7-day Open-Meteo forecast and programmatically display a badge highlighting the optimal skiing day of the upcoming week (calculated by maximum expected snowfall and lowest wind speed).
 * **Verification Prompt for WORCA**: 
   > "Verify that changing the Skier Level to 'Beginner' automatically updates the recommendations of tougher resorts to 'CAUTION' or 'NO-GO' and test the side-by-side modal rendering."
+
+---
+
+### Release 7: Hourly Ski-Day Chart (US10)
+* **Goal**: Show *when* to ski on the selected day, not only *whether*, without a new network request.
+* **User Story**: As a skier, I want to see the selected resort's temperature, snowfall, wind and visibility hour by hour from 08:00 to 17:00 with one plain-language hint, so that I know *when* to go, not only *whether*.
+* **Requirements**:
+  - Inside the decision card, directly below the verdict, draw four stacked inline-SVG panels (temperature, snowfall, wind, visibility) on one shared 08–17 time axis in the resort's local time. The data comes from the existing batched Open-Meteo request.
+  - Show the selected skier level's limits as threshold lines and bands (ideal temperature range, cold limit, wind caution and no-go limits, 1 km visibility).
+  - Missing hourly samples are gaps (no bar, no dot, a split line, "—" in the table), never 0.
+  - Above the chart, show one hint from a tested pure function, reporting the single most important change, safety first: wind > visibility > snow > temperature (e.g. "Wind picks up after 13:00 …", "Snow stops by 11:00.").
+  - Hover, tap or keyboard focus shows a crosshair and a tooltip with all four values for that hour. Arrow keys, Home, End and Escape move through the hours, and a collapsible table gives a text alternative.
+  - The chart updates when the resort, the date or the skier level changes.
+* **Verification Prompt for WORCA**: 
+  > "Select a resort and verify that the decision card shows the hourly chart for 08:00–17:00 with a hint above it. Switch the skier level to 'Beginner' and confirm that the wind threshold lines move and the hint changes. Focus the chart and use the arrow keys to read each hour in the tooltip."

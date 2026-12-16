@@ -8,7 +8,8 @@ export const positionToLocation = (pos) => {
 };
 
 /**
- * Startup and "Use my location" logic. There is no default location: a failure never selects one.
+ * Startup and "Use my location" logic. A success calls `selectLocation(loc, { startup })`;
+ * `startup` is false when a click started or joined the request. There is no default location: a failure never selects one.
  * Startup locates only when the permission is already 'granted', so no prompt appears on page load.
  */
 export function createLocationFlow({
@@ -34,9 +35,15 @@ export function createLocationFlow({
   let inFlight = null;
   /** Id of the shown geo-error warning, dismissed once a position succeeds. */
   let geoErrorId = null;
+  /** A click that joined the pending request: its success counts as a click, not a startup success. */
+  let clickJoined = false;
 
   function locate({ startup }) {
-    if (inFlight) return inFlight;
+    if (inFlight) {
+      if (!startup) clickJoined = true;
+      return inFlight;
+    }
+    clickJoined = false;
     inFlight = runLocate({ startup }).finally(() => {
       inFlight = null;
     });
@@ -68,7 +75,7 @@ export function createLocationFlow({
     if (!noUserCommitSince()) return;
     clearInput();
     store.setState({ locationPreview: null, geocodeError: null });
-    selectLocation(positionToLocation(pos));
+    selectLocation(positionToLocation(pos), { startup: startup && !clickJoined });
   }
 
   function onPermissionChange(state) {

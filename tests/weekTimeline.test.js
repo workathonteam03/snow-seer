@@ -76,7 +76,7 @@ describe('renderWeekTimeline', () => {
   it('ribbon date equals the list label date', () => {
     renderWeekTimeline(container, state(), handlers);
     const list = document.createElement('ol');
-    renderResortCards(list, state(), { onSelect: vi.fn(), onToggleCompare: vi.fn() });
+    renderResortCards(list, state(), { resortHref: (id) => '#/resort/' + id, onToggleCompare: vi.fn() });
     const ribbonButton = container.querySelector('[data-testid="golden-day"]').closest('button');
     expect(ribbonButton.textContent).toContain('Fri 18 Dec');
     expect(list.textContent).toContain('Golden ski day Fri 18 Dec');

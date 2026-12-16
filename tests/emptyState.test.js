@@ -68,10 +68,10 @@ describe('empty state with no location', () => {
     expect(container.querySelector('.spinner')).not.toBeNull();
   });
 
-  it('with a location but no selected row, the decision card keeps the "Select a resort" text', () => {
+  it('with a location but no selected row (not loading), the decision card reads "Resort not found"', () => {
     const container = document.createElement('section');
     renderDecisionCard(container, state({ location: { label: 'X', lat: 1, lon: 1 } }), {});
-    expect(container.textContent).toContain('Select a resort');
+    expect(container.textContent).toContain('Resort not found');
     expect(container.textContent).not.toContain(EMPTY_LOCATION_MESSAGE);
   });
 

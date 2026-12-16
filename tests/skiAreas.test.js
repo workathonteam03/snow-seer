@@ -1,16 +1,27 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { readFileSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { centroidOf, toSkiArea, transformSkiAreas, round5, skiAreasWithin, nearestSkiAreas } from '../src/lib/skiAreas.js';
+import {
+  centroidOf,
+  toSkiArea,
+  transformSkiAreas,
+  round5,
+  skiAreasWithin,
+  nearestSkiAreas,
+  toSkiAreaProfile,
+  transformSkiAreaProfiles,
+} from '../src/lib/skiAreas.js';
 import { SEARCH_RADII_M, SEARCH_RADIUS_M } from '../src/config.js';
 import { haversineKm } from '../src/lib/geo.js';
 import dataset from '../src/data/skiAreas.json';
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const FIXTURE_PATH = join(dir, 'fixtures', 'ski-areas-sample.geojson');
+const PROFILES_PATH = join(dir, '..', 'src', 'data', 'skiAreaProfiles.json');
+const SCRIPT_PATH = join(dir, '..', 'scripts', 'update-resorts.mjs');
 const fixture = JSON.parse(readFileSync(FIXTURE_PATH, 'utf8'));
 const INNSBRUCK = { lat: 47.2692, lon: 11.4041 };
 const MUNICH = { lat: 48.137, lon: 11.575 };
@@ -142,6 +153,88 @@ describe('transformSkiAreas', () => {
   });
 });
 
+describe('toSkiAreaProfile', () => {
+  const byId = (id) => fixture.features.find((f) => f.properties.id === id);
+  const withStats = (statistics) => {
+    const base = byId('b-point');
+    return { ...base, properties: { ...base.properties, statistics } };
+  };
+
+  it('reads downhill runsKm (1 decimal), runs, lifts and top-level elevation (whole metres)', () => {
+    expect(toSkiAreaProfile(byId('b-point'))).toEqual({
+      minElevationM: 905,
+      maxElevationM: 2334,
+      runsKm: { easy: 11, advanced: 2.8 },
+      runs: { easy: 4, advanced: 1 },
+      lifts: { chair_lift: 2, cable_car: 1 },
+    });
+  });
+
+  it('ignores nordic runs and sums nothing across activities', () => {
+    expect(toSkiAreaProfile(byId('c-multipolygon'))).toEqual({ runsKm: { intermediate: 5 }, runs: { intermediate: 3 } });
+  });
+
+  it('drops lift types with a zero or missing count', () => {
+    const p = toSkiAreaProfile(withStats({ lifts: { byType: { platter: { count: 0 }, t_bar: {}, gondola: { count: 2 } } } }));
+    expect(p).toEqual({ lifts: { gondola: 2 } });
+  });
+
+  it('falls back to min/max over runs and lifts when top-level elevation is missing', () => {
+    const p = toSkiAreaProfile(
+      withStats({
+        runs: { byActivity: {}, minElevation: 954.7, maxElevation: 2333.8 },
+        lifts: { byType: {}, minElevation: 1010.2, maxElevation: 2400.6 },
+      }),
+    );
+    expect(p).toEqual({ minElevationM: 955, maxElevationM: 2401 });
+  });
+
+  it('prefers finite top-level elevation over runs/lifts', () => {
+    const p = toSkiAreaProfile(
+      withStats({ minElevation: 1500.4, maxElevation: 1800.2, runs: { minElevation: 900, maxElevation: 2500 } }),
+    );
+    expect(p).toEqual({ minElevationM: 1500, maxElevationM: 1800 });
+  });
+
+  it('drops the elevation pair when min > max', () => {
+    const p = toSkiAreaProfile(withStats({ minElevation: 2000, maxElevation: 1000, lifts: { byType: { gondola: { count: 1 } } } }));
+    expect(p).toEqual({ lifts: { gondola: 1 } });
+  });
+
+  it('is null for a feature toSkiArea rejects, an area without statistics, or nothing usable', () => {
+    expect(toSkiAreaProfile(byId('f-abandoned'))).toBeNull();
+    expect(toSkiAreaProfile(withStats(undefined))).toBeNull();
+    expect(toSkiAreaProfile(byId('a-polygon'))).toBeNull();
+    expect(toSkiAreaProfile(withStats({ lifts: { byType: { platter: { count: 0 } } }, runs: { byActivity: {} } }))).toBeNull();
+    expect(toSkiAreaProfile(null)).toBeNull();
+    const dead = withStats({ minElevation: 1000, maxElevation: 2000 });
+    expect(toSkiAreaProfile({ ...dead, properties: { ...dead.properties, status: 'disused' } })).toBeNull();
+  });
+});
+
+describe('transformSkiAreaProfiles', () => {
+  it('keys profiles by the transformSkiAreas ids, minus areas without a profile, in id order', () => {
+    const profiles = transformSkiAreaProfiles(fixture);
+    expect(Object.keys(profiles)).toEqual(['b-point', 'c-multipolygon']);
+    const areaIds = transformSkiAreas(fixture).map((a) => a.id);
+    expect(areaIds.filter((id) => toSkiAreaProfile(fixture.features.find((f) => f.properties.id === id)))).toEqual(
+      Object.keys(profiles),
+    );
+  });
+
+  it('dedupes by id, first wins', () => {
+    const first = fixture.features.find((f) => f.properties.id === 'b-point');
+    const dup = { ...first, properties: { ...first.properties, statistics: { lifts: { byType: { gondola: { count: 9 } } } } } };
+    expect(transformSkiAreaProfiles({ features: [first, dup] })['b-point']).toEqual(toSkiAreaProfile(first));
+    expect(transformSkiAreaProfiles({ features: [dup, first] })['b-point']).toEqual({ lifts: { gondola: 9 } });
+  });
+
+  it('returns {} for input without features', () => {
+    expect(transformSkiAreaProfiles(null)).toEqual({});
+    expect(transformSkiAreaProfiles({})).toEqual({});
+  });
+});
+
 describe('skiAreasWithin', () => {
   // 0.4° lat ≈ 44.5 km (inside 50 km), 0.5° lat ≈ 55.6 km (outside): clear margins.
   const areas = [
@@ -232,18 +325,81 @@ describe('bundled dataset src/data/skiAreas.json', () => {
   });
 });
 
+describe('bundled profiles src/data/skiAreaProfiles.json', () => {
+  const loadProfiles = () => JSON.parse(readFileSync(PROFILES_PATH, 'utf8'));
+
+  it('stays within the 1.2 MB budget', () => {
+    expect(statSync(PROFILES_PATH).size).toBeLessThanOrEqual(1_200_000);
+  });
+
+  it('is keyed by ids from skiAreas.json and covers at least half of the areas', () => {
+    const profiles = loadProfiles();
+    const ids = new Set(dataset.map((a) => a.id));
+    const keys = Object.keys(profiles);
+    expect(keys.every((k) => ids.has(k))).toBe(true);
+    expect(keys.length).toBeGreaterThanOrEqual(dataset.length / 2);
+  });
+
+  it('has an area within 50 km of Innsbruck with runsKm and maxElevationM', () => {
+    const profiles = loadProfiles();
+    const near = skiAreasWithin(dataset, INNSBRUCK);
+    expect(near.some((a) => profiles[a.id]?.runsKm && Number.isFinite(profiles[a.id]?.maxElevationM))).toBe(true);
+  });
+});
+
 describe('scripts/update-resorts.mjs', () => {
   it('writes the transformed fixture with --input/--output', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'ski-areas-'));
     try {
       const out = join(tmp, 'out.json');
-      execFileSync(process.execPath, [join(dir, '..', 'scripts', 'update-resorts.mjs'), '--input', FIXTURE_PATH, '--output', out], {
+      const profilesOut = join(tmp, 'profiles.json');
+      execFileSync(process.execPath, [SCRIPT_PATH, '--input', FIXTURE_PATH, '--output', out, '--profiles-output', profilesOut], {
         stdio: 'pipe',
       });
       const text = readFileSync(out, 'utf8');
       expect(text.endsWith('\n')).toBe(true);
       expect(JSON.parse(text)).toEqual(transformSkiAreas(fixture));
       expect(text).toBe(`${JSON.stringify(transformSkiAreas(fixture))}\n`);
+      expect(readFileSync(profilesOut, 'utf8')).toBe(`${JSON.stringify(transformSkiAreaProfiles(fixture))}\n`);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('exits 1 and writes nothing when the profiles exceed 1.2 MB', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'ski-areas-'));
+    try {
+      const difficulties = ['novice', 'easy', 'intermediate', 'advanced', 'expert', 'freeride', 'extreme', 'other'];
+      const liftTypes = ['chair_lift', 'gondola', 'cable_car', 't-bar', 'platter', 'rope_tow', 'magic_carpet', 'funicular'];
+      const features = Array.from({ length: 4000 }, (_, i) => ({
+        type: 'Feature',
+        properties: {
+          id: `area-${String(i).padStart(5, '0')}`,
+          name: `Area ${i}`,
+          statistics: {
+            minElevation: 1000.4,
+            maxElevation: 2500.6,
+            lifts: { byType: Object.fromEntries(liftTypes.map((t) => [t, { count: 12 }])) },
+            runs: {
+              byActivity: {
+                downhill: { byDifficulty: Object.fromEntries(difficulties.map((d) => [d, { count: 12, lengthInKm: 12.34 }])) },
+              },
+            },
+          },
+        },
+        geometry: { type: 'Point', coordinates: [11, 47] },
+      }));
+      const input = join(tmp, 'big.geojson');
+      writeFileSync(input, JSON.stringify({ type: 'FeatureCollection', features }));
+      const out = join(tmp, 'out.json');
+      const profilesOut = join(tmp, 'profiles.json');
+      const res = spawnSync(process.execPath, [SCRIPT_PATH, '--input', input, '--output', out, '--profiles-output', profilesOut], {
+        encoding: 'utf8',
+      });
+      expect(res.status).toBe(1);
+      expect(res.stderr).toMatch(/skiAreaProfiles\.json is \d+ bytes, over the 1\.2 MB budget/);
+      expect(() => statSync(profilesOut)).toThrow();
+      expect(() => statSync(out)).toThrow();
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

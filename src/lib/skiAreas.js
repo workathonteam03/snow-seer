@@ -122,6 +122,87 @@ export function transformSkiAreas(geojson) {
   return [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
+const round1 = (n) => Math.round(n * 10) / 10;
+
+function isEmptyValue(v) {
+  return v === undefined || v === null || (typeof v === 'object' && Object.keys(v).length === 0);
+}
+
+/** `obj` without undefined/null values and empty maps; `null` when nothing is left. */
+function withoutEmpty(obj) {
+  const out = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (!isEmptyValue(value)) out[key] = value;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/** `{[key]: pick(entry)}` over a statistics map, keeping only positive finite results. */
+function positiveMap(map, pick) {
+  const out = {};
+  if (!map || typeof map !== 'object') return out;
+  for (const [key, entry] of Object.entries(map)) {
+    const value = pick(entry);
+    if (Number.isFinite(value) && value > 0) out[key] = value;
+  }
+  return out;
+}
+
+const finite = (n) => (Number.isFinite(n) ? n : undefined);
+
+/**
+ * `[minM, maxM]` in whole metres: top-level `statistics.min/maxElevation` when finite,
+ * otherwise min/max over `statistics.runs` and `statistics.lifts`. Both undefined when min > max.
+ */
+function elevationRange(statistics) {
+  const parts = [statistics.runs, statistics.lifts];
+  const mins = parts.map((p) => finite(p?.minElevation)).filter((n) => n !== undefined);
+  const maxs = parts.map((p) => finite(p?.maxElevation)).filter((n) => n !== undefined);
+  const min = finite(statistics.minElevation) ?? (mins.length > 0 ? Math.min(...mins) : undefined);
+  const max = finite(statistics.maxElevation) ?? (maxs.length > 0 ? Math.max(...maxs) : undefined);
+  const minM = min === undefined ? undefined : Math.round(min);
+  const maxM = max === undefined ? undefined : Math.round(max);
+  if (minM !== undefined && maxM !== undefined && minM > maxM) return [undefined, undefined];
+  return [minM, maxM];
+}
+
+/**
+ * One OpenSkiMap ski-area feature → offline profile
+ * `{minElevationM?, maxElevationM?, runsKm?, runs?, lifts?}` (downhill runs only, keyed by
+ * OpenSkiMap difficulty; lifts by type). Empty values are omitted; `null` when nothing is
+ * left or when `toSkiArea` rejects the feature. To add a field, add one line to the object.
+ */
+export function toSkiAreaProfile(feature) {
+  if (!toSkiArea(feature)) return null;
+  const statistics = feature.properties.statistics;
+  if (!statistics || typeof statistics !== 'object') return null;
+  const downhill = statistics.runs?.byActivity?.downhill?.byDifficulty;
+  const [minElevationM, maxElevationM] = elevationRange(statistics);
+  return withoutEmpty({
+    minElevationM,
+    maxElevationM,
+    runsKm: positiveMap(downhill, (d) => (Number.isFinite(d?.lengthInKm) ? round1(d.lengthInKm) : undefined)),
+    runs: positiveMap(downhill, (d) => d?.count),
+    lifts: positiveMap(statistics.lifts?.byType, (t) => t?.count),
+  });
+}
+
+/** A GeoJSON FeatureCollection → `{[id]: profile}`, deduplicated by id (first wins), keys in id order. */
+export function transformSkiAreaProfiles(geojson) {
+  const features = Array.isArray(geojson?.features) ? geojson.features : [];
+  const byId = new Map();
+  for (const feature of features) {
+    const area = toSkiArea(feature);
+    if (!area || byId.has(area.id)) continue;
+    byId.set(area.id, toSkiAreaProfile(feature));
+  }
+  const out = {};
+  for (const id of [...byId.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+    if (byId.get(id)) out[id] = byId.get(id);
+  }
+  return out;
+}
+
 /**
  * Ski areas within `radiusM` metres of `origin`, as resorts tagged `source: 'openskimap'`
  * with `distanceKm`, nearest first (ties by name). No cap: callers rank and limit.

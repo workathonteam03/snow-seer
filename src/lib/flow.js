@@ -1,0 +1,146 @@
+// Rules the app applies on every hash change of the three-step flow (Search, Resorts, Resort
+// detail). Pure: no DOM, no time access, so `main.js` only wires them up.
+
+import { formatRoute } from './route.js';
+import { addDaysISO } from './dates.js';
+import { FORECAST_DAYS } from '../config.js';
+import { SKIER_LEVELS, DEFAULT_LEVEL, STATUS } from './decision.js';
+
+const APP_NAME = 'Snow Seer';
+
+/** Heading id that takes focus when a step is shown. */
+export const STEP_FOCUS = Object.freeze({ search: 'hero-title', resorts: 'resorts-title', resort: 'decision-title' });
+
+/** Identity of a loaded location: coordinates rounded to the precision the URL carries. */
+export const coordKey = (loc) => `${loc.lat.toFixed(4)},${loc.lon.toFixed(4)}`;
+
+const DATE_RESET_NOTICE = Object.freeze({
+  key: 'route-date-reset',
+  kind: 'info',
+  message: `That date is outside the ${FORECAST_DAYS}-day forecast – showing today instead.`,
+  scope: 'app',
+});
+
+const isLoading = (state) => Boolean(state.loading?.resorts || state.loading?.weather);
+const selectedRow = (state) => state.rows.find((row) => row.resort.id === state.selectedResortId) ?? null;
+
+/**
+ * Normalises a parsed route.
+ * 1. Resorts/Resort without a location → Search, with a replace redirect and no notice.
+ * 2. No date → today, silent redirect. 3. Date outside the forecast window → today, redirect, notice.
+ * 4. Unknown level → DEFAULT_LEVEL, silent redirect. 5. `load` when the location is not the loaded one.
+ * The Search step gets normalised date and level too, but never a redirect or a notice: its URL is
+ * only the form's starting point, so `#/` (and any rule-1 target) settles without a redirect loop.
+ */
+export function resolveRoute(route, { today, loadedKey }) {
+  const { location } = route.search;
+  let { step, resortId } = route;
+  let { date, level } = route.search;
+  let redirect = null;
+  const notices = [];
+
+  if (step !== 'search' && location === null) {
+    redirect = formatRoute({ step: 'search', resortId: null, search: { location: null, date, level } });
+    step = 'search';
+    resortId = null;
+  }
+  const onSearch = step === 'search';
+  let changed = false;
+
+  if (date == null) {
+    date = today;
+    changed = true;
+  } else if (date < today || date > addDaysISO(today, FORECAST_DAYS - 1)) {
+    date = today;
+    changed = true;
+    if (!onSearch) notices.push({ ...DATE_RESET_NOTICE });
+  }
+  if (!SKIER_LEVELS.includes(level)) {
+    level = DEFAULT_LEVEL;
+    changed = true;
+  }
+  if (changed && !onSearch) {
+    redirect = formatRoute({ step, resortId, search: { location, date, level } });
+  }
+
+  const load = location !== null && coordKey(location) !== loadedKey;
+  return { step, resortId, location, date, level, load, redirect, notices };
+}
+
+/**
+ * `selectedResortId` after a resolved route: the route's id on the Resort step; elsewhere the last
+ * viewed resort stays marked, unless a new location loads (its id belongs to the old list).
+ */
+export function routeSelection(res, previousId) {
+  if (res.step === 'resort') return res.resortId;
+  return res.load ? null : previousId;
+}
+
+/**
+ * Whether showing `next` ({ step, resortId }) scrolls to the top and focuses the step's heading:
+ * only on a step change or another resort. A same-step route change (a day in the 7-day outlook,
+ * a date reset) leaves scroll and focus where the user is.
+ */
+export function movesFocus(previous, next) {
+  return previous === null || previous.step !== next.step || previous.resortId !== next.resortId;
+}
+
+/**
+ * A search commit for the location whose last load failed retries the load: the route alone does
+ * not, because that location still counts as loaded (`resolveRoute`'s rule 5).
+ */
+export function retryOnCommit(location, { loadedKey, lastLoadFailed }) {
+  return lastLoadFailed && loadedKey !== null && coordKey(location) === loadedKey;
+}
+
+/**
+ * On the Resort step, once a load has finished, a resort id that is not in the list sends the user
+ * back to the Resorts step of the same search. Null while loading and after a failed load (the
+ * failure notice and its Retry cover that case).
+ */
+export function missingResort(state) {
+  if (state.step !== 'resort' || isLoading(state) || !state.location) return null;
+  if (state.resortSource === null && state.rows.length === 0) return null;
+  if (selectedRow(state)) return null;
+  const search = { location: state.location, date: state.date, level: state.level };
+  return {
+    redirect: formatRoute({ step: 'resorts', resortId: null, search }),
+    notice: {
+      key: 'route-resort-missing',
+      kind: 'warning',
+      message: `That resort is not in the list near ${state.location.label}. Pick one below.`,
+      scope: 'app',
+    },
+  };
+}
+
+export function documentTitle(state) {
+  if (state.step === 'resorts' && state.location) return `Resorts near ${state.location.label} – ${APP_NAME}`;
+  if (state.step === 'resort') {
+    const row = isLoading(state) ? null : selectedRow(state);
+    return row ? `${row.resort.name} – ${APP_NAME}` : `Loading resort… – ${APP_NAME}`;
+  }
+  return `${APP_NAME} – Is it a ski day?`;
+}
+
+const countStatus = (rows, status) => rows.filter((row) => row.decision?.status === status).length;
+
+/** Text for the step's live region. */
+export function stepStatusText(state) {
+  if (state.step === 'search' || !state.location) return '';
+  const { label } = state.location;
+  if (isLoading(state)) return `Loading resorts near ${label}…`;
+
+  if (state.step === 'resorts') {
+    const { rows } = state;
+    const unknown = countStatus(rows, STATUS.UNKNOWN);
+    const counts = `${countStatus(rows, STATUS.GO)} GO, ${countStatus(rows, STATUS.CAUTION)} CAUTION, ${countStatus(rows, STATUS.NO_GO)} NO-GO`;
+    const withoutData = unknown > 0 ? `, ${unknown} without data` : '';
+    return `${rows.length} resorts near ${label}: ${counts}${withoutData}.`;
+  }
+  if (state.step === 'resort') {
+    const row = selectedRow(state);
+    return row ? `${row.resort.name}: ${row.decision.status}.` : '';
+  }
+  return '';
+}

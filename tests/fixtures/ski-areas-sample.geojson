@@ -10,12 +10,29 @@
         "activities": ["downhill"],
         "places": [{ "iso3166_1Alpha2": "AT", "iso3166_2": "AT-7" }],
         "statistics": {
-          "lifts": { "byType": { "chair_lift": { "count": 2 }, "cable_car": { "count": 1 } } },
+          "lifts": {
+            "byType": {
+              "chair_lift": { "count": 2, "lengthInKm": 3.52448, "minElevation": 1210.2, "maxElevation": 2205.2 },
+              "cable_car": { "count": 1, "lengthInKm": 2.41194, "minElevation": 905.1, "maxElevation": 1960.5 },
+              "platter": { "count": 0 }
+            },
+            "minElevation": 905.1,
+            "maxElevation": 2205.2
+          },
           "runs": {
             "byActivity": {
-              "downhill": { "byDifficulty": { "easy": { "count": 4 }, "advanced": { "count": 1 } } }
-            }
-          }
+              "downhill": {
+                "byDifficulty": {
+                  "easy": { "count": 4, "lengthInKm": 11.025150807797235, "minElevation": 954.7, "maxElevation": 2333.7 },
+                  "advanced": { "count": 1, "lengthInKm": 2.8102924387699315, "minElevation": 1584.2, "maxElevation": 2333.8 }
+                }
+              }
+            },
+            "minElevation": 954.7,
+            "maxElevation": 2333.8
+          },
+          "minElevation": 905.1,
+          "maxElevation": 2333.8
         }
       },
       "geometry": { "type": "Point", "coordinates": [11.123456789, 47.987654321] }
@@ -39,8 +56,8 @@
         "statistics": {
           "runs": {
             "byActivity": {
-              "downhill": { "byDifficulty": { "intermediate": { "count": 3 } } },
-              "nordic": { "byDifficulty": { "other": { "count": 2 } } }
+              "downhill": { "byDifficulty": { "intermediate": { "count": 3, "lengthInKm": 4.96 } } },
+              "nordic": { "byDifficulty": { "other": { "count": 1, "lengthInKm": 12.5 }, "intermediate": { "count": 1, "lengthInKm": 3 } } }
             }
           }
         }

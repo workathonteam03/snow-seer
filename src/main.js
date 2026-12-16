@@ -6,8 +6,22 @@ import { DEFAULT_LEVEL, SKIER_LEVELS, collectAlerts } from './lib/decision.js';
 import { debounce } from './lib/debounce.js';
 import { createLatestGuard, createCommitTracker } from './lib/latest.js';
 import { toggleCompareSelection, pruneSelection } from './lib/compare.js';
-import { rankRows, pickSelection } from './lib/ranking.js';
+import { rankRows } from './lib/ranking.js';
 import { createNoticeCenter } from './lib/noticeCenter.js';
+import { parseRoute, formatRoute, withStep } from './lib/route.js';
+import {
+  resolveRoute,
+  coordKey,
+  missingResort,
+  routeSelection,
+  movesFocus,
+  retryOnCommit,
+  STEP_FOCUS,
+  documentTitle,
+  stepStatusText,
+} from './lib/flow.js';
+import { createHashNavigator } from './lib/hashNav.js';
+import { createProfileLoader } from './services/profiles.js';
 import { loadDashboard, buildRows } from './services/dashboard.js';
 import { createLocationFlow } from './services/locationFlow.js';
 import { geocodeCity } from './api/geocoding.js';
@@ -23,6 +37,9 @@ import { renderWeekTimeline } from './ui/weekTimeline.js';
 import { renderSnowsureCard } from './ui/snowsureCard.js';
 import { renderNotices, renderToasts } from './ui/notices.js';
 import { openCompareModal, closeCompareModal } from './ui/compareModal.js';
+import { renderStepNav } from './ui/stepNav.js';
+import { renderSearchSummary } from './ui/searchSummary.js';
+import { renderResortProfile } from './ui/resortProfileCard.js';
 
 // Optional demo key; every VITE_* value ends up in the public bundle (see README).
 const SNOWSURE_API_KEY = import.meta.env.VITE_SNOWSURE_API_KEY || '';
@@ -42,9 +59,17 @@ const els = {
   modalRoot: $('modal-root'),
   compareButton: $('compare-button'),
   locationInput: $('location-input'),
+  stepBar: $('step-bar'),
+  searchSummary: $('search-summary'),
+  stepStatus: $('step-status'),
+  profile: $('resort-profile'),
+  backToResorts: $('back-to-resorts'),
+  resortsTitle: $('resorts-title'),
+  stepSections: [...document.querySelectorAll('#main > [data-step]')],
 };
 
 const store = createStore({
+  step: 'search',
   location: null,
   locationPreview: null,
   geocodeError: null,
@@ -58,9 +83,11 @@ const store = createStore({
   notices: [],
   weatherError: null,
   geoHint: null,
+  // Comes only from the route: the Resort step's id, kept on the Resorts step to mark the last resort.
   selectedResortId: null,
   compareIds: [],
   snowsure: null,
+  profile: { resortId: null, status: 'loading', data: null },
 });
 
 const setLoading = (patch) => store.setState({ loading: { ...store.getState().loading, ...patch } });
@@ -74,10 +101,12 @@ const notices = createNoticeCenter({
 const loadGuard = createLatestGuard();
 const geocodeGuard = createLatestGuard();
 const snowsureGuard = createLatestGuard();
+const profileGuard = createLatestGuard();
 // A location the user commits while a geolocation request is pending wins over its late result.
 const userCommits = createCommitTracker();
 
-const coordKey = (loc) => `${loc.lat.toFixed(4)},${loc.lon.toFixed(4)}`;
+const profiles = createProfileLoader();
+
 let loadedKey = null;
 let pendingKey = null;
 let lastLoadFailed = false;
@@ -105,7 +134,6 @@ async function selectLocation(loc, { force = false } = {}) {
     forecasts: null,
     rows: [],
     weatherError: null,
-    selectedResortId: null,
     snowsure: null,
     loading: { ...s.loading, resorts: true, weather: true, snowsure: false },
   });
@@ -127,9 +155,8 @@ async function selectLocation(loc, { force = false } = {}) {
     });
     loadedKey = key;
     lastLoadFailed = Boolean(result.weatherError) || result.source === null;
-    // Auto-select the top-ranked resort (still the current ticket, same synchronous block).
-    const topId = pickSelection(rows, null);
-    if (topId) selectResort(topId);
+    if (checkMissingResort()) return;
+    refreshSnowSure();
   } catch (err) {
     if (isAborted(err) || !ticket.isCurrent()) return;
     const state = store.getState();
@@ -149,11 +176,21 @@ async function selectLocation(loc, { force = false } = {}) {
 // ---------------------------------------------------------------------------
 
 // Startup locates only when permission is already granted; failures never select a location.
+// A startup success only pre-fills the search (team decision); a click success opens the results.
 const flow = createLocationFlow({
   store,
   nav: navigator,
   notices,
-  selectLocation,
+  selectLocation: (loc, { startup = false } = {}) => {
+    if (startup) {
+      // A late answer never replaces the search of a Resorts/Resort route reached meanwhile.
+      if (store.getState().step !== 'search') return;
+      store.setState({ location: loc });
+      els.locationInput.value = loc.label;
+    } else {
+      goToResults(loc);
+    }
+  },
   userCommits,
   clearInput: () => {
     els.locationInput.value = '';
@@ -206,17 +243,20 @@ function commitPreview(preview) {
   setLoading({ geocode: false });
   els.locationInput.value = preview.label;
   store.setState({ locationPreview: null, geocodeError: null });
-  selectLocation(preview);
+  goToResults(preview);
 }
 
 async function onLocationCommit(text) {
   const query = text.trim();
   debouncedGeocode.cancel();
-  if (!query) {
-    // "Check conditions" with an empty field shows the results for the loaded location,
-    // or asks for a location when there is none yet.
-    if (store.getState().location) focusResults();
-    else els.locationInput.focus();
+  const { location } = store.getState();
+  // "Check conditions" with an empty field (or the current location's own label, e.g. a
+  // pre-filled "My location (…)") opens the results for that location, or asks for one.
+  if (!query || (location && query === location.label)) {
+    if (location) {
+      userCommits.commit();
+      goToResults(location);
+    } else els.locationInput.focus();
     return;
   }
   const place = await geocode(query);
@@ -227,14 +267,15 @@ async function onLocationCommit(text) {
 // Date, level, selection, compare
 // ---------------------------------------------------------------------------
 
-function rebuildRows(patch) {
+function rebuildRows(patch, { snowsure = true } = {}) {
   const next = { ...store.getState(), ...patch };
   store.setState({ ...patch, rows: rankRows(buildRows(next.resorts, next.forecasts, next.date, next.level)) });
-  refreshSnowSure();
+  if (snowsure) refreshSnowSure();
 }
 
 async function refreshSnowSure() {
   const state = store.getState();
+  if (state.step !== 'resort') return;
   const row = state.rows.find((r) => r.resort.id === state.selectedResortId);
   if (!row) return;
   const ticket = snowsureGuard.next();
@@ -248,9 +289,20 @@ async function refreshSnowSure() {
   setLoading({ snowsure: false });
 }
 
-function selectResort(id) {
-  store.setState({ selectedResortId: id });
-  refreshSnowSure();
+/** Loads the offline profile of the shown resort; a newer id wins over an older answer. */
+async function loadProfile(id) {
+  const { profile } = store.getState();
+  if (profile.resortId === id && profile.status === 'ready') return;
+  const ticket = profileGuard.next();
+  store.setState({ profile: { resortId: id, status: 'loading', data: null } });
+  try {
+    const data = await profiles.get(id);
+    if (!ticket.isCurrent()) return;
+    store.setState({ profile: { resortId: id, status: 'ready', data } });
+  } catch {
+    if (!ticket.isCurrent()) return;
+    store.setState({ profile: { resortId: id, status: 'error', data: null } });
+  }
 }
 
 function openCompare() {
@@ -261,19 +313,85 @@ function openCompare() {
   openCompareModal(els.modalRoot, selected, { date, returnFocusTo: els.compareButton });
 }
 
-const scrollBehavior = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+// ---------------------------------------------------------------------------
+// Routing: the hash drives the step, the load and the selection.
+// ---------------------------------------------------------------------------
 
-/** Scroll an element into view and move focus to a target (headings carry tabindex="-1"). */
-function revealAndFocus(sectionId, focusId) {
-  const section = document.getElementById(sectionId);
-  section?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
-  document.getElementById(focusId)?.focus({ preventScroll: true });
+const searchOf = (state) => ({ location: state.location, date: state.date, level: state.level });
+
+/** Hash of a step for the store's current search. */
+const routeHref = (state, step, resortId = null) => formatRoute({ step, resortId, search: searchOf(state) });
+
+/**
+ * Search commit: the results route for a location with the current date and level; onRoute loads
+ * it. Committing the location whose last load failed retries that load.
+ */
+function goToResults(location) {
+  const { date, level } = store.getState();
+  if (retryOnCommit(location, { loadedKey, lastLoadFailed })) selectLocation(location);
+  nav.go(formatRoute({ step: 'resorts', resortId: null, search: { location, date, level } }));
 }
 
-/** D7: bring the decision card into view and focus its heading. */
-function focusResults() {
-  revealAndFocus('decision-card', 'decision-title');
+/** Resort id not in the loaded list: back to the Resorts step of the same search, with a notice. */
+function checkMissingResort() {
+  const missing = missingResort(store.getState());
+  if (!missing) return false;
+  notices.add({ ...missing.notice, origin: 'system' });
+  nav.go(missing.redirect, { replace: true });
+  return true;
 }
+
+// A replace redirect re-enters onRoute synchronously; it inherits "initial" so a normalised
+// first load still leaves focus alone.
+let redirectingInitial = false;
+// Step and resort last shown: only a change of either moves scroll and focus.
+let lastShown = null;
+
+function onRoute(route, options) {
+  const initial = options.initial || redirectingInitial;
+  redirectingInitial = false;
+  const res = resolveRoute(route, { today: todayISO(), loadedKey });
+  for (const notice of res.notices) notices.add({ ...notice, origin: 'system' });
+  if (res.redirect) {
+    redirectingInitial = initial;
+    nav.go(res.redirect, { replace: true });
+    redirectingInitial = false;
+    return;
+  }
+
+  closeCompareModal();
+  // Never overwrite a draft the user is typing.
+  if (res.location && res.step === 'search' && els.locationInput.value === '') els.locationInput.value = res.location.label;
+
+  const state = store.getState();
+  store.setState({
+    step: res.step,
+    ...(res.location ? { location: res.location } : {}),
+    selectedResortId: routeSelection(res, state.selectedResortId),
+  });
+  // The Resort step asks SnowSure once below; the rebuild must not ask it a second time.
+  if (res.date !== state.date || res.level !== state.level) rebuildRows({ date: res.date, level: res.level }, { snowsure: false });
+  if (res.load) selectLocation(res.location);
+
+  for (const section of els.stepSections) section.hidden = section.dataset.step !== res.step;
+  document.title = documentTitle(store.getState());
+
+  const shown = { step: res.step, resortId: res.resortId };
+  if (!initial && movesFocus(lastShown, shown)) {
+    window.scrollTo(0, 0);
+    document.getElementById(STEP_FOCUS[res.step])?.focus({ preventScroll: true });
+  }
+  lastShown = shown;
+
+  if (res.step === 'resort') {
+    // Same location already loaded but an unknown id (e.g. edited URL): leave for the list.
+    if (checkMissingResort()) return;
+    loadProfile(res.resortId);
+    refreshSnowSure();
+  }
+}
+
+const nav = createHashNavigator({ win: window, onRoute });
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -281,7 +399,7 @@ function focusResults() {
 
 const handlers = {
   onPreviewCommit: commitPreview,
-  onSelect: selectResort,
+  resortHref: (id) => routeHref(store.getState(), 'resort', id),
   onToggleCompare: (id) => store.setState({ compareIds: toggleCompareSelection(store.getState().compareIds, id) }),
   onDismiss: (id) => notices.dismiss(id),
   onPause: (id, reason) => notices.pause(id, reason),
@@ -291,10 +409,16 @@ const handlers = {
     const { location } = store.getState();
     if (location) selectLocation(location, { force: true });
   },
-  // D8: "Compare resorts →" scrolls to the ranked list and focuses its heading.
-  onShowList: () => revealAndFocus('resorts', 'resorts-title'),
-  // 7-day outlook: a day button re-ranks every resort for that date.
-  onDate: (date) => rebuildRows({ date }),
+  // 7-day outlook: on the detail a day button replaces the route (Back does not walk every day).
+  onDate: (date) => {
+    const state = store.getState();
+    if (state.step !== 'resort') {
+      rebuildRows({ date });
+      return;
+    }
+    const current = { step: state.step, resortId: state.selectedResortId, search: { ...searchOf(state), date } };
+    nav.go(formatRoute(withStep(current, 'resort', state.selectedResortId)), { replace: true });
+  },
 };
 
 function render(state) {
@@ -304,12 +428,27 @@ function render(state) {
   renderAlerts(els.alerts, state.loading.weather ? [] : collectAlerts(state.rows));
   renderNotices(els.notices, state, handlers);
   renderToasts(els.toasts, state.notices, handlers);
-  renderDecisionCard(els.decision, state, handlers);
+  renderDecisionCard(els.decision, state, { ...handlers, resortsHref: routeHref(state, 'resorts') });
   renderWeekTimeline(els.timeline, state, handlers);
   renderSnowsureCard(els.snowsure, state);
   renderResortCards(els.cards, state, handlers);
   renderTable(els.table, state, handlers);
   renderSourcePill(els.source, state.resortSource, state.rows.length);
+
+  const hasSearch = Boolean(state.location);
+  renderStepNav(els.stepBar, state, {
+    search: routeHref(state, 'search'),
+    resorts: hasSearch ? routeHref(state, 'resorts') : null,
+    resort: hasSearch && state.selectedResortId ? routeHref(state, 'resort', state.selectedResortId) : null,
+  });
+  renderSearchSummary(els.searchSummary, state, { changeHref: routeHref(state, 'search') });
+  renderResortProfile(els.profile, state);
+  els.backToResorts.href = hasSearch ? routeHref(state, 'resorts') : '#/';
+  const resortsTitle = hasSearch ? `Resorts near ${state.location.label}` : 'Resorts';
+  if (els.resortsTitle.textContent !== resortsTitle) els.resortsTitle.textContent = resortsTitle;
+  const status = stepStatusText(state);
+  if (els.stepStatus.textContent !== status) els.stepStatus.textContent = status;
+  document.title = documentTitle(state);
 }
 
 store.subscribe(render);
@@ -326,4 +465,6 @@ initSidebar({
 });
 
 render(store.getState());
-flow.start();
+nav.start();
+// Startup geolocation only pre-fills, and only when the link carries no location.
+if (parseRoute(window.location.hash).search.location === null) flow.start();

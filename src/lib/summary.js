@@ -18,6 +18,7 @@ const PHRASES = {
   GUST_STRONG: 'strong gusts',
   GUST_EXTREME: 'lift-closing gusts',
   BASE_THIN: 'a thin snow base',
+  BASE_BARE: 'no snow on the ground',
   SNOW_BASE: 'a solid snow base',
   PARTIAL_DATA: 'partial data',
 };
@@ -37,6 +38,7 @@ const ORDER = [
   PHRASES.GUST_EXTREME,
   PHRASES.COLD_EXTREME,
   PHRASES.RAIN_HEAVY,
+  PHRASES.BASE_BARE,
   PHRASES.RAIN_LIGHT,
   PHRASES.VISIBILITY_LOW,
   PHRASES.BASE_THIN,

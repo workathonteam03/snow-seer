@@ -249,10 +249,11 @@ export function renderDecisionCard(container, state, handlers = {}) {
       ),
       h(
         'div',
-        { 'data-testid': 'stat-tiles', className: 'grid grid-cols-3 gap-2' },
+        { 'data-testid': 'stat-tiles', className: 'grid grid-cols-2 gap-2 sm:grid-cols-4' },
         tile('thermometer', 'Temperature', fmtValue(c?.temperatureC, 1, '°C')),
         tile('wind', 'Wind', fmtValue(c?.windKmh, 0, 'km/h')),
         tile('snow', 'Fresh snow', fmtValue(c?.snowfallCm, 1, 'cm')),
+        tile('depth', 'Snow depth', fmtValue(c?.snowDepthCm, 0, 'cm')),
       ),
       elevationText
         ? h(

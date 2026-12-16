@@ -22,7 +22,7 @@ const MAX_FACTORS = 4;
 const MIN_FACTORS = 2;
 const MIN_PULL = 1;
 const FACTOR_ORDER = ['snow', 'wind', 'temp', 'rain', 'vis', 'gust'];
-const VETO_CODES = new Set(['WIND_EXTREME', 'GUST_EXTREME', 'COLD_EXTREME', 'RAIN_HEAVY']);
+const VETO_CODES = new Set(['WIND_EXTREME', 'GUST_EXTREME', 'COLD_EXTREME', 'RAIN_HEAVY', 'BASE_BARE']);
 const CAP_CODES = new Set(['WIND_STRONG', 'GUST_STRONG', 'RAIN_LIGHT', 'VISIBILITY_LOW', 'BASE_THIN']);
 const AS_IS_CODES = new Set(['NOT_WORTH_IT', 'SCORE_MODEST', 'INCOMPLETE_DATA', 'NO_DATA']);
 const FIT_GOOD = 0.3;
@@ -42,7 +42,8 @@ function snowText(c, p) {
   const fresh = isNum(c.freshSnowCm) ? c.freshSnowCm : c.snowfallCm;
   const depth = c.snowDepthCm;
   let base = '';
-  if (isNum(depth) && depth < p.thinBaseCm) base = `thin base ${limits()} (below ${fmt(p.thinBaseCm)} cm)`;
+  if (isNum(depth) && depth < p.bareBaseCm) base = `bare ground ${RULES_OUT} (below ${fmt(p.bareBaseCm)} cm)`;
+  else if (isNum(depth) && depth < p.thinBaseCm) base = `thin base ${limits()} (below ${fmt(p.thinBaseCm)} cm)`;
   else if (isNum(depth) && depth >= p.solidBaseCm) base = `solid base (from ${fmt(p.solidBaseCm)} cm)`;
   if (!isNum(fresh)) {
     const value = `Snow base ${fmt(depth)} cm`;

@@ -163,6 +163,15 @@ describe('calibration scenarios', () => {
     }
   });
 
+  it('bare ground is NO-GO with BASE_BARE at every level', () => {
+    const c = perfect({ snowDepthCm: 0 });
+    for (const k of Object.keys(LEVELS)) {
+      const d = run(c, k);
+      expect(d.status, k).toBe('NO-GO');
+      expect(codes(d), k).toContain('BASE_BARE');
+    }
+  });
+
   it('missing visibility keeps GO but is flagged partial', () => {
     const d = run(ref({ visibilityM: null }), 'I');
     expect(d.status).toBe('GO');

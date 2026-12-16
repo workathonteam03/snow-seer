@@ -31,6 +31,10 @@ export function parseOverpass(json) {
   if (!json || typeof json !== 'object' || !Array.isArray(json.elements)) {
     throw new OverpassParseError('Overpass response has no elements array');
   }
+  // Overpass sends `remark` only for runtime errors and timeouts: the element list is unreliable then.
+  if (typeof json.remark === 'string' && json.remark.trim() !== '') {
+    throw new OverpassParseError(`Overpass remark: ${json.remark}`);
+  }
   const seen = new Set();
   const out = [];
   for (const el of json.elements) {

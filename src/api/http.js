@@ -12,8 +12,12 @@ export const isAborted = (err) => err instanceof ApiError && err.kind === 'abort
 
 /**
  * fetch + JSON parse with a timeout and caller-abort support. Every failure becomes an ApiError.
+ * `requireJson`: a present Content-Type without "json" fails as 'parse' (a missing header is tolerated).
  */
-export async function fetchJson(url, { method = 'GET', headers, body, timeoutMs = 15000, signal, fetchImpl = globalThis.fetch } = {}) {
+export async function fetchJson(
+  url,
+  { method = 'GET', headers, body, timeoutMs = 15000, signal, fetchImpl = globalThis.fetch, requireJson = false } = {},
+) {
   if (signal?.aborted) throw new ApiError('aborted', 'Request aborted');
 
   const controller = new AbortController();
@@ -36,6 +40,12 @@ export async function fetchJson(url, { method = 'GET', headers, body, timeoutMs 
     }
     if (!response.ok) {
       throw new ApiError('http', `HTTP ${response.status}`, response.status);
+    }
+    if (requireJson) {
+      const type = response.headers?.get?.('content-type');
+      if (type && !type.toLowerCase().includes('json')) {
+        throw new ApiError('parse', `Response is not JSON (${type})`);
+      }
     }
     let text;
     try {

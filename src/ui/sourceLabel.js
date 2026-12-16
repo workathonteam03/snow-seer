@@ -3,11 +3,11 @@
 const LABELS = {
   openskimap: { name: 'OpenSkiMap', title: 'Resorts from OpenSkiMap (data: OpenStreetMap contributors, ODbL)' },
   overpass: { name: 'Live OSM', title: 'Resorts from OpenStreetMap via the Overpass API' },
-  sample: { name: 'Demo data', title: 'Sample resorts – resort data unavailable for this location' },
 };
 
-/** `{ text, title }` for a resort source, or null when nothing is loaded. */
+/** `{ text, title }` for a resort source, or null when nothing is loaded (unknown source or no resorts). */
 export function sourceLabel(source, count) {
+  if (!(count > 0)) return null;
   const label = Object.hasOwn(LABELS, source ?? '') ? LABELS[source] : null;
   if (!label) return null;
   return { text: `${label.name} · ${count} resorts`, title: label.title };
@@ -18,7 +18,6 @@ const ICE = 'bg-ice-100 text-navy-900 ring-ice-200';
 const TONE = {
   openskimap: ICE,
   overpass: ICE,
-  sample: 'bg-amber-50 text-amber-900 ring-amber-200',
 };
 
 /** Fill the pill element; hidden when there is no label. */

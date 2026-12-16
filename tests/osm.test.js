@@ -56,6 +56,20 @@ describe('parseOverpass', () => {
   it('returns [] for an empty elements array', () => {
     expect(parseOverpass({ elements: [] })).toEqual([]);
   });
+
+  it('throws OverpassParseError on a runtime-error remark with an empty elements array', () => {
+    const json = { remark: 'runtime error: Query timed out in "query" at line 3 after 26 seconds.', elements: [] };
+    expect(() => parseOverpass(json)).toThrow(OverpassParseError);
+    expect(() => parseOverpass(json)).toThrow(/^Overpass remark: runtime error/);
+  });
+
+  it('throws OverpassParseError on a remark even when elements are present', () => {
+    expect(() => parseOverpass({ ...sample, remark: 'runtime error: out of memory' })).toThrow(OverpassParseError);
+  });
+
+  it('ignores an empty remark string', () => {
+    expect(parseOverpass({ ...sample, remark: '  ' })).toEqual(resorts);
+  });
 });
 
 describe('rankResorts', () => {

@@ -1,5 +1,5 @@
 import { haversineKm } from './geo.js';
-import { SEARCH_RADIUS_M } from '../config.js';
+import { SEARCH_RADII_M, SEARCH_RADIUS_M } from '../config.js';
 
 const DEAD_STATUSES = new Set(['abandoned', 'disused']);
 
@@ -134,4 +134,18 @@ export function skiAreasWithin(areas, origin, radiusM = SEARCH_RADIUS_M) {
     if (distanceKm <= maxKm) out.push({ ...area, source: 'openskimap', distanceKm });
   }
   return out.sort((a, b) => a.distanceKm - b.distanceKm || a.name.localeCompare(b.name));
+}
+
+/**
+ * Ski areas of the smallest radius in `radiiM` (ascending) that holds at least one area:
+ * `{radiusM, areas}`, nearest first, uncapped. `{radiusM: last radius, areas: []}` when none.
+ */
+export function nearestSkiAreas(areas, origin, radiiM = SEARCH_RADII_M) {
+  const all = skiAreasWithin(areas, origin, Math.max(...radiiM));
+  for (const radiusM of radiiM) {
+    const maxKm = radiusM / 1000;
+    const hits = all.filter((a) => a.distanceKm <= maxKm);
+    if (hits.length > 0) return { radiusM, areas: hits };
+  }
+  return { radiusM: radiiM[radiiM.length - 1], areas: [] };
 }

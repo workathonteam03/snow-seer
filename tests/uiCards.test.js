@@ -109,7 +109,7 @@ describe('scoreRing', () => {
 });
 
 describe('sourceLabel / renderSourcePill', () => {
-  it('openskimap, overpass, sample and unknown sources', () => {
+  it('openskimap and overpass sources; sample, unknown and empty give null', () => {
     expect(sourceLabel('openskimap', 12)).toEqual({
       text: 'OpenSkiMap · 12 resorts',
       title: 'Resorts from OpenSkiMap (data: OpenStreetMap contributors, ODbL)',
@@ -118,10 +118,9 @@ describe('sourceLabel / renderSourcePill', () => {
       text: 'Live OSM · 7 resorts',
       title: 'Resorts from OpenStreetMap via the Overpass API',
     });
-    expect(sourceLabel('sample', 5)).toEqual({
-      text: 'Demo data · 5 resorts',
-      title: 'Sample resorts – resort data unavailable for this location',
-    });
+    expect(sourceLabel('sample', 5)).toBeNull();
+    expect(sourceLabel('openskimap', 0)).toBeNull();
+    expect(sourceLabel('overpass', 0)).toBeNull();
     expect(sourceLabel(null, 0)).toBeNull();
     expect(sourceLabel('osm', 3)).toBeNull();
     expect(sourceLabel('mock', 3)).toBeNull();
@@ -130,26 +129,22 @@ describe('sourceLabel / renderSourcePill', () => {
 
   it('renderSourcePill sets text, title, tone and hidden', () => {
     const el = document.createElement('span');
-    renderSourcePill(el, 'sample', 5);
-    expect(el.hidden).toBe(false);
-    expect(el.textContent).toBe('Demo data · 5 resorts');
-    expect(el.title).toBe('Sample resorts – resort data unavailable for this location');
-    expect(el.className).toContain('bg-amber-50');
-    expect(el.className).not.toContain('bg-ice-100');
     renderSourcePill(el, 'openskimap', 12);
     expect(el.hidden).toBe(false);
     expect(el.textContent).toBe('OpenSkiMap · 12 resorts');
     expect(el.title).toBe('Resorts from OpenSkiMap (data: OpenStreetMap contributors, ODbL)');
     expect(el.className).toContain('bg-ice-100');
-    expect(el.className).not.toContain('bg-amber-50');
     renderSourcePill(el, 'overpass', 7);
     expect(el.textContent).toBe('Live OSM · 7 resorts');
     expect(el.title).toBe('Resorts from OpenStreetMap via the Overpass API');
     expect(el.className).toContain('bg-ice-100');
-    expect(el.className).not.toContain('bg-amber-50');
     renderSourcePill(el, null, 0);
     expect(el.hidden).toBe(true);
     expect(el.textContent).toBe('');
+    renderSourcePill(el, 'openskimap', 0);
+    expect(el.hidden).toBe(true);
+    expect(el.textContent).toBe('');
+    expect(el.title).toBe('');
   });
 });
 

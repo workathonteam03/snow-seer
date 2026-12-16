@@ -115,7 +115,7 @@ async function selectLocation(loc, { force = false } = {}) {
       loading: { ...state.loading, resorts: false, weather: false },
     });
     loadedKey = key;
-    lastLoadFailed = Boolean(result.weatherError) || result.source === 'sample';
+    lastLoadFailed = Boolean(result.weatherError) || result.source === null;
     // Auto-select the top-ranked resort (still the current ticket, same synchronous block).
     const topId = pickSelection(rows, null);
     if (topId) selectResort(topId);

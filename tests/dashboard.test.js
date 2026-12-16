@@ -58,15 +58,18 @@ describe('loadDashboard', () => {
     expect(rows.every((r) => r.decision.status === 'UNKNOWN' && r.conditions === null && r.goldenDay === null && r.road === null && r.powderAlarm === false && r.week.length === 0 && r.hourly === null)).toBe(true);
   });
 
-  it('keeps the sample notice when Overpass falls back', async () => {
+  it('an all-mirrors-failed load returns no resorts, the error notice and makes no forecast call', async () => {
     const fetchImpl = routedFetch({
       overpass: () => jsonResponse('busy', 429),
       meteo: (url) => jsonResponse(forecastResponseFor(url)),
     });
     const res = await loadDashboard(ORIGIN, { fetchImpl, loadSkiAreas: noDataset });
-    expect(res.source).toBe('sample');
-    expect(res.notice.message).toContain('sample resorts');
-    expect(res.forecasts).toHaveLength(5);
+    expect(res.source).toBeNull();
+    expect(res.resorts).toEqual([]);
+    expect(res.notice.kind).toBe('error');
+    expect(res.notice.message).toContain('HTTP 429');
+    expect(res.forecasts).toEqual([]);
+    expect(fetchImpl.count('meteo')).toBe(0);
   });
 
   it('an already-aborted signal rejects with kind aborted', async () => {

@@ -36,19 +36,22 @@ npm run update-resorts   # refresh the OpenSkiMap resort dataset
    (`Munich, Bavaria, Germany`) via the Open-Meteo geocoding API. Press **Enter**, click **Check conditions** or click the
    preview to load that place. Typing alone never queries OpenStreetMap or the weather API. With an empty field,
    **Check conditions** scrolls to the decision card of the loaded location.
-3. **Resorts.** Three sources, tried in order; the header pill names the one that answered:
+3. **Resorts.** Two real sources, tried in order; the header pill names the one that answered. The app never shows
+   sample or demo resorts:
    - **OpenSkiMap dataset (primary).** `src/data/skiAreas.json` bundles about 5,100 named OpenSkiMap ski areas
      (`{id, name, lat, lon, country?, lifts?, runs?}`: the centroid of each area's geometry, coordinates rounded to 5
      decimals; abandoned/disused and nordic-only areas are dropped). It is loaded lazily as a separate chunk, not in
-     the main bundle. Areas within 50 km (`SEARCH_RADIUS_M`) are sorted by distance, deduplicated by name, and the
-     **nearest 12** are kept. Pill: **OpenSkiMap**.
-   - **Overpass (fallback only)**, when the dataset has nothing within 50 km: OpenStreetMap `node` and `way` features
-     with `sport=skiing` within 50 km (`out center`), tried on overpass-api.de, overpass.kumi.systems and
-     overpass.private.coffee in that order (about 10 s timeout each; the first valid JSON wins). Nameless entries are
-     skipped, duplicates are merged by id and by name (the nearest wins), and the nearest 12 are kept. Note: some
-     Overpass rows may be individual pistes or lifts rather than whole resorts. Pill: **Live OSM**.
-   - **Sample resorts**, when both give nothing: 5 sample resorts around Innsbruck and a warning banner. Pill:
-     **Demo data**. There is no warning when the dataset answered.
+     the main bundle. It is searched in widening rings of 50 → 100 → 200 → 400 km (`SEARCH_RADII_M`), stopping at the
+     first ring that holds a resort. Those areas are sorted by distance, deduplicated by name, and the **nearest 12**
+     are kept. Pill: **OpenSkiMap**. Within 50 km there is no banner; beyond it an info banner says "No resorts within
+     50 km. Showing the nearest ones (closest: N km)." with the real distance of the nearest resort.
+   - **Overpass (last resort)**, only when the dataset cannot load or is empty: OpenStreetMap `node` and `way` features
+     with `sport=skiing` (`out center`) in the same 50 → 100 → 200 → 400 km rings, tried on overpass-api.de,
+     overpass.kumi.systems and overpass.private.coffee in that order (about 10 s timeout each; the first valid JSON
+     wins). An answer with a `remark` (Overpass runtime error or timeout), an HTML/XML page or any non-JSON content
+     type counts as a failed mirror, and the next mirror is tried. Nameless entries are skipped, duplicates are merged
+     by id and by name (the nearest wins), and the nearest 12 are kept. Note: some Overpass rows may be individual
+     pistes or lifts rather than whole resorts. Pill: **Live OSM**.
 
    To refresh the dataset run `npm run update-resorts`: it re-downloads the OpenSkiMap ski areas and rewrites
    `src/data/skiAreas.json` (commit the result). Behind a proxy Node's `fetch` needs
@@ -69,13 +72,13 @@ npm run update-resorts   # refresh the OpenSkiMap resort dataset
 
 | Situation | Behaviour |
 |---|---|
-| OpenSkiMap dataset has no ski area within 50 km | Overpass mirrors are queried in order; the header pill reads **Live OSM** |
-| Dataset empty and every Overpass mirror fails (timeout, HTTP error, bad JSON) or finds no named resort | 5 sample resorts around Innsbruck + a warning banner; the header pill reads **Demo data** |
+| OpenSkiMap dataset has no ski area within 50 km | The wider rings (100, 200, 400 km) are searched; an info banner names the real distance of the nearest resort |
+| No ski area within 400 km | No resorts + a warning banner "No ski resorts found within 400 km."; Overpass is not asked when the dataset loaded |
+| Dataset cannot load or is empty | Overpass mirrors are queried in order, ring by ring; the header pill reads **Live OSM** |
+| Dataset unavailable and every Overpass mirror fails (timeout, HTTP error, bad JSON, `remark`, non-JSON type) | No resorts + a red error banner; the header pill is hidden; the next location search retries |
 | Weather request fails (timeout 15 s, HTTP error) | Values show "—", the status is UNKNOWN (grey), the score ring shows "–" / **No data**; an error banner with **Retry** |
 | City not found / geocoding unreachable | Inline message under the location input |
 | No SnowSure key, or SnowSure fails | The local explanation engine answers; the card names the source and the reason |
-
-The sample resorts are Nordkette, Axamer Lizum, Stubaier Gletscher, Patscherkofel and Seefeld (Rosshütte).
 
 ## Daily values
 
@@ -252,9 +255,9 @@ src/style.css         Tailwind v4 @theme (navy / ice palette, font), focus ring,
 src/data/skiAreas.json  bundled OpenSkiMap ski areas (generated by npm run update-resorts)
 src/lib/              pure logic: dates, geo, weather, decision (hybrid status), matchScore, roadSafety, goldenDay,
                       ranking, summary, osm, explain, compare, debounce, latest, hourlyHint
-  skiAreas.js         OpenSkiMap transform and the 50 km radius filter (nearest 12)
+  skiAreas.js         OpenSkiMap transform and the radius filter, widening 50–400 km (nearest 12)
 src/api/              network: http (timeouts, error kinds), geocoding, overpass, openMeteo, snowsure
-src/services/         loadResorts (with fallback), loadDashboard, buildRows
+src/services/         loadResorts (widening rings, Overpass fallback), loadDashboard, buildRows
 src/ui/               DOM rendering per region:
   sidebar.js          hero controls (location, Today / Tomorrow, date, level, Compare button)
   decisionCard.js     decision card with score ring, tiles, summary, hourly chart and Details
@@ -278,6 +281,6 @@ tests/                Vitest unit tests (+ fixtures)
 - [OpenSkiMap](https://openskimap.org) ski areas: the primary resort source, bundled as `src/data/skiAreas.json`.
   © OpenStreetMap contributors, ODbL, via OpenSkiMap (this line is also shown in the page footer).
 - [OpenStreetMap](https://www.openstreetmap.org/copyright) via the [Overpass API](https://overpass-api.de/): fallback
-  only, when the dataset has no ski area within 50 km
+  only, when the dataset fails to load or is empty
 - [Open-Meteo](https://open-meteo.com/) forecast and geocoding APIs (no key needed)
 - SnowSure AI (optional)

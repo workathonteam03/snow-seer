@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { centroidOf, toSkiArea, transformSkiAreas, round5, skiAreasWithin } from '../src/lib/skiAreas.js';
+import { centroidOf, toSkiArea, transformSkiAreas, round5, skiAreasWithin, nearestSkiAreas } from '../src/lib/skiAreas.js';
+import { SEARCH_RADII_M, SEARCH_RADIUS_M } from '../src/config.js';
 import { haversineKm } from '../src/lib/geo.js';
 import dataset from '../src/data/skiAreas.json';
 
@@ -167,6 +168,44 @@ describe('skiAreasWithin', () => {
     expect(skiAreasWithin(areas, INNSBRUCK, 60000).map((a) => a.id)).toContain('far');
     expect(skiAreasWithin(areas, INNSBRUCK, 2000).map((a) => a.id)).toEqual(['near']);
     expect(areas).toEqual(copy);
+  });
+});
+
+describe('nearestSkiAreas', () => {
+  // 1° lat ≈ 111.2 km along a meridian.
+  const at = (id, km) => ({ id, name: id, lat: INNSBRUCK.lat + km / 111.195, lon: INNSBRUCK.lon });
+
+  it('stops at 50 km when something is within 50 km', () => {
+    const out = nearestSkiAreas([at('far', 80), at('near', 20)], INNSBRUCK);
+    expect(out.radiusM).toBe(50000);
+    expect(out.areas.map((a) => a.id)).toEqual(['near']);
+  });
+
+  it('widens to the first radius with a hit, nearest first', () => {
+    const out = nearestSkiAreas([at('b', 180), at('a', 130), at('c', 300)], INNSBRUCK);
+    expect(out.radiusM).toBe(200000);
+    expect(out.areas.map((a) => a.id)).toEqual(['a', 'b']);
+    expect(out.areas.every((a) => a.source === 'openskimap' && a.distanceKm <= 200)).toBe(true);
+  });
+
+  it('returns [] with the last radius when nothing is within 400 km', () => {
+    expect(nearestSkiAreas([at('x', 450)], INNSBRUCK)).toEqual({ radiusM: 400000, areas: [] });
+    expect(nearestSkiAreas([], INNSBRUCK)).toEqual({ radiusM: 400000, areas: [] });
+  });
+
+  it('includes an area exactly on the radius boundary', () => {
+    const edge = { id: 'edge', name: 'Edge', lat: 47.9, lon: INNSBRUCK.lon };
+    const km = haversineKm(INNSBRUCK, edge);
+    const out = nearestSkiAreas([edge], INNSBRUCK, [km * 1000, 400000]);
+    expect(out.radiusM).toBe(km * 1000);
+    expect(out.areas.map((a) => a.id)).toEqual(['edge']);
+  });
+
+  it('SEARCH_RADII_M starts at SEARCH_RADIUS_M and ascends', () => {
+    expect(SEARCH_RADII_M).toEqual([50000, 100000, 200000, 400000]);
+    expect(SEARCH_RADII_M[0]).toBe(SEARCH_RADIUS_M);
+    for (let i = 1; i < SEARCH_RADII_M.length; i++) expect(SEARCH_RADII_M[i]).toBeGreaterThan(SEARCH_RADII_M[i - 1]);
+    expect(Object.isFrozen(SEARCH_RADII_M)).toBe(true);
   });
 });
 

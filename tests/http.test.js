@@ -84,6 +84,35 @@ describe('fetchJson', () => {
   });
 });
 
+describe('fetchJson requireJson', () => {
+  const typed = (body, type) => async () => new Response(body, { status: 200, headers: { 'Content-Type': type } });
+
+  it('rejects a text/html body as parse even when the text is valid JSON', async () => {
+    const err = await fetchJson('https://x.test', { requireJson: true, fetchImpl: typed('{"elements":[]}', 'text/html; charset=utf-8') }).catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.kind).toBe('parse');
+    expect(err.message).toBe('Response is not JSON (text/html; charset=utf-8)');
+  });
+
+  it('rejects application/xml', async () => {
+    const err = await fetchJson('https://x.test', { requireJson: true, fetchImpl: typed('{}', 'application/xml') }).catch((e) => e);
+    expect(err.kind).toBe('parse');
+  });
+
+  it('accepts application/json; charset=utf-8', async () => {
+    await expect(fetchJson('https://x.test', { requireJson: true, fetchImpl: typed('{"a":1}', 'application/json; charset=utf-8') })).resolves.toEqual({ a: 1 });
+  });
+
+  it('tolerates a missing Content-Type header and lets JSON.parse decide', async () => {
+    const fetchImpl = async () => ({ ok: true, status: 200, headers: new Headers(), text: async () => '{"a":2}' });
+    await expect(fetchJson('https://x.test', { requireJson: true, fetchImpl })).resolves.toEqual({ a: 2 });
+  });
+
+  it('without requireJson a text/plain JSON body still parses', async () => {
+    await expect(fetchJson('https://x.test', { fetchImpl: typed('{"a":3}', 'text/plain') })).resolves.toEqual({ a: 3 });
+  });
+});
+
 describe('describeError', () => {
   it('gives short user texts', () => {
     expect(describeError(new ApiError('timeout', 'x'))).toBe('timed out');

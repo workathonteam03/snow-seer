@@ -1,5 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { MOCK_RESORTS } from '../src/data/mockResorts.js';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { MOCK_RESORTS } from './fixtures/mockResorts.js';
+
+const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+
+/** Every source file under src/ (the bundled JSON dataset excluded). */
+const sourceFiles = (dir) =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? sourceFiles(join(dir, e.name)) : /\.(js|mjs|css|html)$/.test(e.name) ? [join(dir, e.name)] : [],
+  );
 
 describe('MOCK_RESORTS', () => {
   it('holds exactly 5 resorts with unique ids', () => {
@@ -19,5 +30,15 @@ describe('MOCK_RESORTS', () => {
       expect(r.lon).toBeLessThanOrEqual(180);
       expect(r.source).toBe('mock');
     }
+  });
+});
+
+describe('no sample fallback at runtime', () => {
+  it('the app ships no sample fallback', () => {
+    expect(existsSync(join(SRC, 'data', 'mockResorts.js'))).toBe(false);
+    const files = sourceFiles(SRC);
+    expect(files.length).toBeGreaterThan(10);
+    const offenders = files.filter((f) => /mockResorts|MOCK_RESORT|'sample'/.test(readFileSync(f, 'utf8')));
+    expect(offenders).toEqual([]);
   });
 });

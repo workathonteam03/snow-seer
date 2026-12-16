@@ -16,7 +16,7 @@ export function renderNotices(container, state, handlers) {
     return h(
       'div',
       { className: `${BANNER} ${kind.classes}`, role: 'status' },
-      h('span', { className: 'flex items-start gap-2' }, h('span', { className: 'mt-0.5 shrink-0' }, icon(n.kind === 'warning' ? 'alertTriangle' : 'info', { className: 'h-4 w-4' })), n.message),
+      h('span', { className: 'flex items-start gap-2' }, h('span', { className: 'mt-0.5 shrink-0' }, icon(kind.icon, { className: 'h-4 w-4' })), n.message),
       h(
         'button',
         { type: 'button', className: 'shrink-0 rounded-full p-1 hover:bg-black/5', 'aria-label': 'Dismiss notice', onClick: () => handlers.onDismiss(i) },

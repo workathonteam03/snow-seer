@@ -6,11 +6,11 @@ export const DEFAULT_LOCATION = Object.freeze({ label: 'Innsbruck, Tyrol, Austri
 /** Nearest N named resorts kept after deduplication (D7). */
 export const RESORT_LIMIT = 12;
 
-/** Number of mock resorts shown as the fallback. */
-export const MOCK_RESORT_COUNT = 5;
-
-/** Overpass search radius in metres (spec). */
+/** Near search radius in metres; first search step (spec). */
 export const SEARCH_RADIUS_M = 50000;
+
+/** Widening resort search steps in metres; the search stops at the first ring with a resort. */
+export const SEARCH_RADII_M = Object.freeze([50000, 100000, 200000, 400000]);
 
 /** Ski hours (local resort time, inclusive). */
 export const SKI_HOURS = Object.freeze({ from: 9, to: 16 });
@@ -27,7 +27,7 @@ export const MIN_QUERY_LEN = 2;
 
 export const OPEN_METEO_FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 export const OPEN_METEO_GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
-/** Overpass mirrors, tried in order when the bundled OpenSkiMap dataset has nothing nearby. */
+/** Overpass mirrors, tried in order only when the bundled OpenSkiMap dataset fails to load or is empty. */
 export const OVERPASS_URLS = Object.freeze([
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',

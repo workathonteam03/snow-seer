@@ -1,11 +1,10 @@
-import { MOCK_RESORT_COUNT, RESORT_LIMIT, SEARCH_RADIUS_M } from '../config.js';
-import { MOCK_RESORTS } from '../data/mockResorts.js';
+import { RESORT_LIMIT, SEARCH_RADII_M, SEARCH_RADIUS_M } from '../config.js';
 import { fetchOverpassResorts } from '../api/overpass.js';
 import { ApiError, describeError, isAborted } from '../api/http.js';
 import { rankResorts } from '../lib/osm.js';
-import { skiAreasWithin } from '../lib/skiAreas.js';
+import { nearestSkiAreas } from '../lib/skiAreas.js';
 
-const RADIUS_KM = SEARCH_RADIUS_M / 1000;
+const NEAR_KM = SEARCH_RADIUS_M / 1000;
 
 /**
  * A loader that imports the dataset module once and caches the promise. A rejected
@@ -26,51 +25,71 @@ export function createSkiAreasLoader(importModule) {
 /** The bundled OpenSkiMap dataset, imported lazily (own chunk). */
 const loadSkiAreasDefault = createSkiAreasLoader(() => import('../data/skiAreas.json'));
 
-const sampleResult = (origin, message) => ({
-  resorts: rankResorts(MOCK_RESORTS, origin, MOCK_RESORT_COUNT),
-  source: 'sample',
-  notice: { kind: 'warning', message },
-});
-
 const throwIfAborted = (signal) => {
   if (signal?.aborted) throw new ApiError('aborted', 'Request aborted');
 };
 
-async function nearbySkiAreas(origin, loadSkiAreas) {
+/** The bundled areas, or null when the dataset cannot load or is empty. */
+async function availableSkiAreas(loadSkiAreas) {
   let areas;
   try {
     areas = await loadSkiAreas();
   } catch (err) {
     console.warn('OpenSkiMap dataset unavailable, falling back to Overpass.', err);
-    return [];
+    return null;
   }
-  return Array.isArray(areas) ? skiAreasWithin(areas, origin, SEARCH_RADIUS_M) : [];
+  return Array.isArray(areas) && areas.length > 0 ? areas : null;
+}
+
+const FAR_KM = SEARCH_RADII_M[SEARCH_RADII_M.length - 1] / 1000;
+
+/** Ranked, capped result; an info notice with the real nearest distance when beyond the near radius. */
+function found(hits, origin, source, radiusM) {
+  if (hits.length === 0) return { resorts: [], source, notice: { kind: 'warning', message: `No ski resorts found within ${FAR_KM} km.` } };
+  const resorts = rankResorts(hits, origin, RESORT_LIMIT);
+  const notice =
+    radiusM > SEARCH_RADIUS_M
+      ? {
+          kind: 'info',
+          message: `No resorts within ${NEAR_KM} km. Showing the nearest ones (closest: ${Math.round(resorts[0].distanceKm)} km).`,
+        }
+      : null;
+  return { resorts, source, notice };
 }
 
 /**
- * Nearby resorts: the bundled OpenSkiMap dataset first (no network), then the Overpass
- * mirrors, then the 5 sample resorts with a notice. An abort is rethrown so the newer
- * location wins.
+ * Nearby resorts, never sample data. The bundled OpenSkiMap dataset is searched in widening
+ * rings (`SEARCH_RADII_M`) and stops at the first ring with a resort; a loaded dataset never
+ * triggers a network call. Only when it fails to load or is empty are the Overpass mirrors
+ * asked, ring by ring; a ring where every mirror fails ends the search with an error notice
+ * and no resorts (`source: null`). An abort is rethrown so the newer location wins.
  */
 export async function loadResorts(origin, { fetchImpl, signal, loadSkiAreas = loadSkiAreasDefault } = {}) {
-  const near = await nearbySkiAreas(origin, loadSkiAreas);
+  const areas = await availableSkiAreas(loadSkiAreas);
   throwIfAborted(signal);
-  if (near.length > 0) {
-    return { resorts: rankResorts(near, origin, RESORT_LIMIT), source: 'openskimap', notice: null };
+  if (areas) {
+    const { radiusM, areas: hits } = nearestSkiAreas(areas, origin);
+    return found(hits, origin, 'openskimap', radiusM);
   }
 
-  let found;
-  try {
-    found = await fetchOverpassResorts(origin.lat, origin.lon, { fetchImpl, signal });
-  } catch (err) {
-    if (isAborted(err)) throw err;
-    return sampleResult(
-      origin,
-      `No ski resorts found within ${RADIUS_KM} km (live OpenStreetMap lookup: ${describeError(err)}). Showing ${MOCK_RESORT_COUNT} sample resorts instead.`,
-    );
+  let hits = [];
+  let radiusM;
+  for (radiusM of SEARCH_RADII_M) {
+    throwIfAborted(signal);
+    try {
+      hits = await fetchOverpassResorts(origin.lat, origin.lon, { fetchImpl, signal, radiusM });
+    } catch (err) {
+      if (isAborted(err)) throw err;
+      return {
+        resorts: [],
+        source: null,
+        notice: {
+          kind: 'error',
+          message: `Could not load ski resorts: the bundled resort data is unavailable and the live OpenStreetMap lookup failed (${describeError(err)}).`,
+        },
+      };
+    }
+    if (hits.length > 0) break;
   }
-  if (found.length === 0) {
-    return sampleResult(origin, `No named ski resorts found within ${RADIUS_KM} km. Showing ${MOCK_RESORT_COUNT} sample resorts instead.`);
-  }
-  return { resorts: rankResorts(found, origin, RESORT_LIMIT), source: 'overpass', notice: null };
+  return found(hits, origin, 'overpass', radiusM);
 }

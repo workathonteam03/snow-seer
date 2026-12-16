@@ -15,6 +15,11 @@ const PHRASES = {
   NOT_WORTH_IT: 'not worth the trip',
   SCORE_MODEST: 'a modest Match Score',
   INCOMPLETE_DATA: 'incomplete forecast data',
+  GUST_STRONG: 'strong gusts',
+  GUST_EXTREME: 'lift-closing gusts',
+  BASE_THIN: 'a thin snow base',
+  SNOW_BASE: 'a solid snow base',
+  PARTIAL_DATA: 'partial data',
 };
 
 const NOT_IDEAL = { temperature: 'temperatures outside the ideal range', snow: 'little fresh snow' };
@@ -22,19 +27,24 @@ const NOT_IDEAL = { temperature: 'temperatures outside the ideal range', snow: '
 // Fixed phrase order (the D11 table order): good news first, then the problems.
 const ORDER = [
   PHRASES.SNOW_FRESH,
+  PHRASES.SNOW_BASE,
   PHRASES.WIND_CALM,
   PHRASES.TEMP_GOOD,
   PHRASES.NOT_WORTH_IT,
   PHRASES.WIND_STRONG,
+  PHRASES.GUST_STRONG,
   PHRASES.WIND_EXTREME,
+  PHRASES.GUST_EXTREME,
   PHRASES.COLD_EXTREME,
   PHRASES.RAIN_HEAVY,
   PHRASES.RAIN_LIGHT,
   PHRASES.VISIBILITY_LOW,
+  PHRASES.BASE_THIN,
   NOT_IDEAL.temperature,
   NOT_IDEAL.snow,
   PHRASES.SCORE_MODEST,
   PHRASES.INCOMPLETE_DATA,
+  PHRASES.PARTIAL_DATA,
 ];
 
 const STATUS_SENTENCE = {

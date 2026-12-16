@@ -66,8 +66,9 @@ npm run update-resorts   # refresh the OpenSkiMap resort dataset
    `src/data/skiAreas.json` (commit the result). Behind a proxy Node's `fetch` needs
    `NODE_USE_ENV_PROXY=1 npm run update-resorts`; offline, convert a downloaded file with
    `node scripts/update-resorts.mjs --input <file.geojson>`.
-4. **Weather.** One batched Open-Meteo request for all resorts (`forecast_days=7`, `timezone=auto`; hourly temperature,
-   snowfall, precipitation, rain, wind, visibility, snow depth and `weather_code`). Changing the date
+4. **Weather.** One batched Open-Meteo request for all resorts (`forecast_days=7`, `past_days=2`, `timezone=auto`; hourly temperature,
+   apparent temperature, snowfall, precipitation, rain, wind, wind gusts, visibility, snow depth and `weather_code`).
+   The two past days are input to the fresh-snow sum only and are never shown. Changing the date
    (today … today + 6) or the skier level re-uses the cached forecast and makes no new request.
 5. **Date.** The **Today / Tomorrow** toggle sets the date in one click; the **Other date** field picks any day in the
    7-day window (then neither toggle button is pressed). The hero headline follows the date ("Is tomorrow a ski day?").
@@ -104,13 +105,20 @@ system warnings stay inline above the decision card until they are fixed or clos
 
 For the selected date, in the resort's local time zone:
 
-- **Snow forecast** = sum of all 24 hourly snowfall values (cm).
-- Over the ski hours **09:00–16:00** (8 hourly samples): **temperature** = mean, **wind** = max, **visibility** = min,
-  **rain** = max (mm/h), **precipitation** = sum, **snow depth** = last known value (m → cm).
+- **Snow forecast** (24 h snowfall) = sum of the hourly snowfall from **16:00 the previous day to 16:00** on the date
+  (cm). Snow that fell after the lifts closed counts for the next morning.
+- **Fresh snow** (3-day weighted) = `w(D) + 0.5·w(D−1) + 0.25·w(D−2)`, where `w(X)` is the 16:00→16:00 window ending on
+  day X. It uses the two past days that the forecast request adds (history is input only). The decision, the Match
+  Score and the SNOW_FRESH reason read this value.
+- The **calendar-day sum** of all 24 hourly snowfall values is kept separately for the road-safety chains rule.
+- Over the ski hours **09:00–16:00** (8 hourly samples): **temperature** = mean, **feels-like** (apparent temperature) =
+  mean, **snow depth** = last known value (m → cm), **precipitation** = sum. **Wind**, **gusts** and **rain** (mm/h) =
+  the **2nd-highest** ski hour, **visibility** = the **2nd-lowest**, so one outlier hour cannot decide the day and a
+  veto needs at least two hours beyond its limit. A lone sample is used as is.
 - Missing samples are ignored; a value with no samples is "unknown".
-- Snowfall, precipitation, temperature and snow depth are rounded to 0.1 before the decision, so floating-point sums
-  cannot flip the "> 2 cm" or "> 15 cm" boundaries. The powder alarm, the snow-chains rule and the 7-day outlook all use
-  this same rounded whole-day snowfall.
+- Snowfall, precipitation, temperature, feels-like and snow depth are rounded to 0.1 before the decision, so
+  floating-point sums cannot flip the "> 2 cm" or "> 15 cm" boundaries. The powder alarm and the 7-day outlook use the
+  rounded snowfall of the 16:00→16:00 window; the snow-chains rule uses the rounded calendar-day sum.
 
 ## Decision thresholds
 
@@ -127,9 +135,16 @@ Units: °C, cm of fresh snow per 24 h, km/h of wind, metres of visibility, mm/h 
 | Heavy rain NO-GO (from, mm/h, veto) | 4.0 | 4.0 | 4.0 | 4.0 |
 | Light rain CAUTION (from, mm/h, cap) | 0.1 | 0.1 | 0.1 | 0.1 |
 | Low visibility CAUTION (below, m, cap) | 1000 | 1000 | 1000 | 1000 |
+| Gust CAUTION from (km/h, cap) | 45 | 60 | 70 | 70 |
+| Gust NO-GO (strictly above, km/h, veto) | 60 | 80 | 95 | 90 |
+| Comfort wind (score plateau up to, km/h) | 15 | 20 | 25 | 25 |
+| Thin base CAUTION (snow depth below, cm, cap) | 20 | 20 | 20 | 20 |
 
 Expert is the former "Advanced" level. Powder Chaser has Expert's safety limits except a lower storm-wind limit
-(55 km/h), so a 60 km/h day with 30 cm of fresh snow is still NO-GO for a Powder Chaser.
+(55 km/h), so a 60 km/h day with 30 cm of fresh snow is still NO-GO for a Powder Chaser. Its gust limit is 90 km/h (Expert 95).
+
+The **cold veto uses the air temperature**: apparent temperature already folds in wind, which has its own veto. The
+Match Score uses the **feels-like** temperature (air temperature when feels-like is unknown).
 
 "Light rain" is `0.1 ≤ rain < 4.0` mm/h (0.1 mm/h is Open-Meteo's resolution), "heavy rain" is `≥ 4.0` mm/h, and "low
 visibility" is below 1000 m (the WMO definition of fog).
@@ -137,12 +152,13 @@ visibility" is below 1000 m (the WMO definition of fog).
 **Rule order (hybrid status):**
 
 1. No forecast for the date → **UNKNOWN** (grey), no score.
-2. Any NO-GO safety trigger (wind, cold, heavy rain) → **NO-GO** (red). A veto always wins: no score, bonus or level
+2. Any NO-GO safety trigger (wind, gusts, cold, heavy rain) → **NO-GO** (red). A veto always wins: no score, bonus or level
    lifts it.
 3. Otherwise, if temperature, fresh snow or wind is unknown → **CAUTION** (amber) with "incomplete data".
 4. Otherwise the **Match Score** decides: **GO** from 75, **CAUTION** 45–74, **NO-GO** below 45 ("not worth the trip";
    this NO-GO raises no safety alert).
-5. Any CAUTION trigger (wind between the CAUTION and NO-GO limits, light rain, low visibility) caps a GO at
+5. Any CAUTION trigger (wind or gusts between their CAUTION and NO-GO limits, light rain, low visibility, a known snow base below
+   20 cm) caps a GO at
    **CAUTION**. A cap never lifts a NO-GO-by-score.
 
 The status is always shown as a word next to its colour (pill, ring, summary). The SnowSure mock explanation still
@@ -150,30 +166,44 @@ starts its heading with a coloured-circle emoji; that is markdown content, not a
 
 ### Match Score
 
-`evaluateConditions(conditions, level)` (in `src/lib/decision.js`) returns the status, the displayed `score` and the
-`rawScore`; `scoreConditions(conditions, level)` returns the displayed score. The raw score comes from
-`matchScore(conditions, profile)` in `src/lib/matchScore.js`:
+`evaluateConditions(conditions, level)` (in `src/lib/decision.js`) returns the status, the displayed `score`, the
+`rawScore` and a `confidence`; `scoreConditions(conditions, level)` returns the displayed score. The raw score comes
+from `matchScore(conditions, profile)` in `src/lib/matchScore.js`:
 
 ```
-base    = 100 × Σ(weight × factor) / Σ(weights of the known factors)   (unknown factors dropped; none known → 0)
-bonus   = powder bonus if fresh snow > 15 cm, else 0
-penalty = min(max, perKmh × (wind − from))  +  min(max, perDeg × (below − temperature))   (levels that have them)
-raw     = clamp(round(base + bonus − penalty), 0, 100)
+raw   = clamp(round(100 × Σ(weight × factor) / Σ(weights of the known factors)), 0, 100)
+snow  = freshShare × curve(fresh) + (1 − freshShare) × clamp(baseDepth / 100 cm)    (one part alone if the other is unknown)
+curve(fresh) = 1 − exp(−min(fresh, avalancheSnow) / freshK)
 ```
 
-Each factor is clamped to [0, 1]: snow = `snowfall / full snow`, wind = `1 − wind / NO-GO wind limit`, temperature =
-1 inside the ideal range, else `1 − (°C outside the range) / 8`, visibility = `visibility / 5000 m`, rain =
-`1 − rain / 4.0 mm/h`.
+`fresh` is the 3-day weighted fresh snow. Each factor is clamped to [0, 1]:
 
-| Level | Snow | Wind | Temp | Visibility | Rain | Full snow (cm) | Powder bonus | Wind penalty | Cold penalty |
-|---|---|---|---|---|---|---|---|---|---|
-| Beginner | 0.25 | 0.35 | 0.25 | 0.10 | 0.05 | 5 | 0 | 1.5 per km/h above 25, max 30 | 3 per °C below −8, max 30 |
-| Intermediate | 0.35 | 0.25 | 0.20 | 0.10 | 0.10 | 10 | 0 | 1 per km/h above 30, max 20 | 2 per °C below −10, max 20 |
-| Expert | 0.45 | 0.20 | 0.20 | 0.10 | 0.05 | 20 | 15 | — | — |
-| Powder Chaser | 0.60 | 0.15 | 0.15 | 0.05 | 0.05 | 25 | 25 | — | — |
+- **wind** = 1 up to the level's comfort wind, then falling linearly to 0 at the NO-GO wind limit.
+- **temperature** (feels-like) = 1 inside the ideal range; below it, falling linearly to 0 at the NO-GO cold limit;
+  above it, falling to 0 over `warmSpanC` (10 °C).
+- **gusts** = 1 up to the gust CAUTION limit, then falling linearly to 0 at the gust NO-GO limit.
+- **visibility** = `visibility / 5000 m`; **rain** = `1 − rain / 4.0 mm/h`.
 
-So deep snow raises the score most for a Powder Chaser and least for a Beginner, while wind and cold lower a Beginner's
-score fastest.
+Snow, wind and temperature are core: a missing one is dropped (weights renormalised) and the status is capped at
+CAUTION. Visibility, rain and gusts are optional: a missing one scores a **neutral 0.5**. The `PARTIAL_DATA` info
+reason ("scored as neutral") appears whenever an optional value (visibility, rain, gusts, snow depth, feels-like) is
+missing, and `confidence` is `full` (everything known), `partial` (something missing) or `none` (no forecast for the
+date).
+
+| Level | Snow | Wind | Temp | Vis | Rain | Gust | freshShare | freshK (cm) | Comfort wind | Gust CAUTION / NO-GO | warmSpanC |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Beginner | 0.25 | 0.25 | 0.25 | 0.10 | 0.10 | 0.05 | 0.30 | 5 | 15 | 45 / 60 | 10 |
+| Intermediate | 0.35 | 0.20 | 0.20 | 0.10 | 0.10 | 0.05 | 0.50 | 8 | 20 | 60 / 80 | 10 |
+| Expert | 0.40 | 0.15 | 0.15 | 0.10 | 0.10 | 0.10 | 0.65 | 12 | 25 | 70 / 95 | 10 |
+| Powder Chaser | 0.45 | 0.15 | 0.10 | 0.10 | 0.10 | 0.10 | 0.80 | 15 | 25 | 70 / 90 | 10 |
+
+There are no penalty or bonus terms (`windPenalty`, `coldPenalty` and `powderBonus` are gone): the plateaus and the
+snow curve carry that. A Powder Chaser's weights and `freshShare` favour new snow; a Beginner's favour calm, mild
+conditions.
+
+**Worked reference day.** Intermediate, 10 cm of fresh snow, 80 cm base, −5 °C, 15 km/h wind, gusts under 60 km/h,
+10 km visibility, no rain: snow = 0.5 × (1 − e^(−10/8)) + 0.5 × 0.8 ≈ 0.757; every other factor = 1. Score =
+100 × (0.35 × 0.757 + 0.65) ≈ **92** (GO).
 
 The displayed score is capped to its status so the ring never contradicts the badge:
 
@@ -188,7 +218,8 @@ There is no lower clamp: a capped CAUTION day can show a low number; its colour 
 
 ### Ranking
 
-The cards and the table share one order: status **GO → CAUTION → NO-GO → UNKNOWN**, then the higher score, then the
+The cards and the table share one order: status **GO → CAUTION → NO-GO → UNKNOWN**, then the higher **raw** Match Score (the
+displayed number can be capped, so it does not rank), then the
 nearer resort, then the name. The rank number (#) is the same in both views.
 
 ### Severe weather alerts
@@ -196,10 +227,11 @@ nearer resort, then the name. The rank number (#) is the same in both views.
 | Alert | Level | When |
 |---|---|---|
 | Storm-force wind | danger | wind above the level's NO-GO limit |
+| Lift-closing gusts | danger | gusts above the level's gust NO-GO limit |
 | Extreme cold | danger | temperature below the level's NO-GO limit |
 | Heavy rain – wet-snow avalanche risk | danger | rain ≥ 4.0 mm/h |
-| Blizzard risk | danger | fresh snow ≥ 5 cm **and** wind ≥ the level's CAUTION limit |
-| Heavy fresh snow – avalanche risk | warning | fresh snow ≥ 30 cm |
+| Blizzard risk | danger | fresh snow ≥ 5 cm in the 24 h to 16:00 **and** wind ≥ the level's CAUTION limit |
+| Heavy fresh snow – avalanche risk | warning | fresh snow ≥ 30 cm in the 24 h to 16:00 |
 
 Alerts follow the selected skier level, so every NO-GO caused by a safety veto shows at least one danger alert. A NO-GO
 only because the Match Score is below 45 ("not worth the trip") is not a safety alert.
@@ -207,14 +239,14 @@ only because the Match Score is below 45 ("not worth the trip") is not a safety 
 ### Powder alarm
 
 A **❄️ POWDER ALARM** badge appears in the ranked cards, the table, the decision card and the 7-day outlook when the
-day's fresh snow is **more than 15 cm** (the rounded whole-day sum, so 15.0 cm does not trigger). The badge glows and
+fresh snow is **more than 15 cm in the 24 h to 16:00** (the rounded sum, so 15.0 cm does not trigger). The badge glows and
 pulses gently; with `prefers-reduced-motion: reduce` the pulse stops and the static glow stays. The snowflake is
 decorative; the words "POWDER ALARM" carry the meaning.
 
 ### Road safety
 
 For the **selected resort on the selected date**, urgent banners appear above the weather alerts
-(`src/lib/roadSafety.js`). All 24 hours of the calendar day count, because people drive up early:
+(`src/lib/roadSafety.js`). The snow-chains rule still uses the calendar-day sum, not the 16:00 window: all 24 hours of the day count, because people drive up early:
 
 | Banner | Level | When |
 |---|---|---|
@@ -228,7 +260,7 @@ whether chains are required.
 
 The **7-day outlook** under the decision card shows a Match Score trend line and one button per day (date, status
 word, score, powder alarm). Clicking a day selects that date and re-ranks every resort. The **GOLDEN SKI DAY 🏆** is the
-GO or CAUTION day with the **highest displayed Match Score**, then the **most fresh snow** (rounded to 0.1 cm), then the
+GO or CAUTION day with the **highest raw Match Score**, then the **most fresh snow** (rounded to 0.1 cm), then the
 **least wind**, then the **earliest** date. NO-GO and UNKNOWN days are never golden; when no day qualifies the outlook
 says "No golden ski day this week". The ranked cards, the table, the decision card and the comparison show the same
 golden day.

@@ -139,7 +139,8 @@ describe('buildRows', () => {
     const [row] = buildRows(resorts, forecasts, '2026-12-15', 'intermediate');
     expect(row.resort).toBe(resorts[0]);
     expect(row.week).toHaveLength(2);
-    expect(Object.keys(row.week[0]).sort()).toEqual(['date', 'powderAlarm', 'score', 'snowfallCm', 'status', 'windKmh']);
+    expect(row.rawScore).toBe(row.decision.rawScore);
+    expect(Object.keys(row.week[0]).sort()).toEqual(['date', 'powderAlarm', 'rawScore', 'score', 'snowfallCm', 'status', 'windKmh']);
     expect(row.goldenDay).toBe(row.week.find((d) => d.date === row.goldenDay.date));
     expect(row.goldenDay.date).toBe('2026-12-15');
     expect(row.powderAlarm).toBe(false);
@@ -152,7 +153,7 @@ describe('buildRows', () => {
   it('flags the powder alarm above 15 cm of day snowfall', () => {
     const base = forecastResponseFor('https://api.open-meteo.com/v1/forecast?latitude=47&longitude=11');
     const snowy = structuredClone(base);
-    snowy.hourly.snowfall = snowy.hourly.snowfall.map((v, i) => (i === 10 ? 14.6 : v));
+    snowy.hourly.snowfall = snowy.hourly.snowfall.map((v, i) => (i === 58 ? 14.6 : v));
     expect(summarizeDay(snowy, '2026-12-15').snowfallCm).toBeGreaterThan(15);
     const [row] = buildRows([{ id: 'r', name: 'R', lat: 47, lon: 11, distanceKm: 1 }], [snowy], '2026-12-15', 'powder');
     expect(row.powderAlarm).toBe(true);
@@ -168,6 +169,7 @@ describe('buildRows', () => {
         const entry = row.week.find((d) => d.date === date);
         expect(entry.status).toBe(row.decision.status);
         expect(entry.score).toBe(row.score);
+        expect(entry.rawScore).toBe(row.rawScore);
       }
     }
   });

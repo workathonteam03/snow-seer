@@ -75,7 +75,7 @@ export function buildMockExplanation({ resort, date, conditions, decision, powde
     ...(powder ? ['❄️ POWDER ALARM: more than 15 cm of fresh snow.', ''] : []),
     `**Snow:** fresh snow ${val(c.snowfallCm, 'cm')} in 24 h; snow depth ${val(c.snowDepthCm, 'cm', 0)}.`,
     '',
-    `**Conditions:** temperature ${val(c.temperatureC, '°C')}, wind up to ${val(c.windKmh, 'km/h', 0)}, visibility down to ${val(c.visibilityM, 'm', 0)}, rain up to ${val(c.rainMmH, 'mm/h')} (ski hours 09–16).`,
+    `**Conditions:** temperature ${val(c.temperatureC, '°C')}, wind (2nd-highest ski hour) ${val(c.windKmh, 'km/h', 0)}, visibility (2nd-lowest) ${val(c.visibilityM, 'm', 0)}, rain (2nd-highest) ${val(c.rainMmH, 'mm/h')} (ski hours 09–16).`,
     '',
     roadsLine(road),
     '',

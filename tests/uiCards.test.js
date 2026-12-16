@@ -13,6 +13,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const day = (over = {}) => ({
   date: '2026-12-15',
   temperatureC: -5,
+  feelsLikeC: -5,
+  gustKmh: 15,
   snowfallCm: 5,
   windKmh: 10,
   visibilityM: 10000,
@@ -199,7 +201,7 @@ describe('renderDecisionCard', () => {
     expect(tiles.textContent).toContain('5.0 cm');
     expect(tiles.querySelectorAll('svg')).toHaveLength(3);
 
-    expect(container.querySelector('[data-testid="decision-summary"]').textContent).toBe('Fresh snow, light winds and comfortable temperatures.');
+    expect(container.querySelector('[data-testid="decision-summary"]').textContent).toBe('Fresh snow, a solid snow base, light winds and comfortable temperatures.');
     expect(container.textContent).toContain('Check official lift status before leaving.');
 
     const btn = [...container.querySelectorAll('button')].find((b) => b.textContent.includes('Compare resorts'));
@@ -215,13 +217,22 @@ describe('renderDecisionCard', () => {
     expect(details.open).toBe(false);
     expect(details.querySelector('summary').textContent).toContain('Details');
     const terms = [...details.querySelectorAll('dt')].map((d) => d.textContent);
-    expect(terms).toEqual(['Temperature', 'Fresh snow', 'Snow depth', 'Wind (max)', 'Visibility (min)', 'Rain (max)']);
+    expect(terms).toEqual(['Temperature', 'Feels like', 'Fresh snow', 'Snow depth', 'Wind', 'Gusts', 'Visibility', 'Rain']);
     expect(details.querySelectorAll('li')).toHaveLength(row.decision.reasons.length);
     for (const r of row.decision.reasons) expect(details.textContent).toContain(r.message);
     expect(details.querySelectorAll('li svg').length).toBe(row.decision.reasons.length);
     expect(details.textContent).toContain('Golden ski day: Thu 17 Dec (Match Score 88, 8.0 cm snow)');
     expect(details.textContent).toContain('12.3 km, straight line');
     expect(details.textContent).toContain('level Intermediate');
+  });
+
+  it('lists a PARTIAL_DATA reason in the details', () => {
+    const row = makeRow('a', 'Nordkette', day());
+    row.decision = { ...row.decision, reasons: [...row.decision.reasons, { code: 'PARTIAL_DATA', severity: 'info', message: 'Partial data: some hours are missing' }] };
+    renderDecisionCard(container, state({ rows: [row], selectedResortId: 'a' }), handlers);
+    const details = container.querySelector('details#decision-details');
+    expect(details.textContent).toContain('Partial data');
+    expect(details.querySelectorAll('li svg').length).toBe(row.decision.reasons.length);
   });
 
   it('details stay open on re-render of the same resort and close on a new resort', () => {

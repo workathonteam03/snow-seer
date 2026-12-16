@@ -321,6 +321,29 @@ describe('renderDecisionCard', () => {
     expect(container.querySelector('b')).toBeNull();
     expect(container.querySelector('#decision-title').textContent).toBe('<img src=x onerror=alert(1)>');
   });
+
+  it('heading shows the English name with the original name in smaller text under it', () => {
+    const row = makeRow('u', 'Uyazy-Tau', day());
+    row.resort.originalName = 'Уязы-Тау';
+    renderDecisionCard(container, state({ rows: [row], selectedResortId: 'u' }), handlers);
+    const title = container.querySelector('#decision-title');
+    expect(title.textContent).toBe('Uyazy-Tau');
+    const original = container.querySelector('[data-testid="original-name"]');
+    expect(original.textContent).toBe('Уязы-Тау');
+    expect(original.className).toContain('text-sm');
+    expect(title.nextElementSibling).toBe(original);
+    expect(contrastOverSnow(`${original.parentElement.className} ${original.className}`)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('heading has no original-name line when the resort has none, and renders one with markup as text', () => {
+    renderDecisionCard(container, state({ rows: [makeRow('l', 'Latin Only', day())], selectedResortId: 'l' }), handlers);
+    expect(container.querySelector('[data-testid="original-name"]')).toBeNull();
+    const row = makeRow('m', 'Markup', day());
+    row.resort.originalName = '<b>原名</b>';
+    renderDecisionCard(container, state({ rows: [row], selectedResortId: 'm' }), handlers);
+    expect(container.querySelector('b')).toBeNull();
+    expect(container.querySelector('[data-testid="original-name"]').textContent).toBe('<b>原名</b>');
+  });
 });
 
 describe('renderDecisionCard hourly chart', () => {

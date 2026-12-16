@@ -52,6 +52,7 @@ export function renderTable(container, state, handlers) {
           openSkiMapLink(resort),
           !loading.weather && powderAlarm ? powderBadge({ size: 'sm' }) : null,
         ),
+        resort.originalName ? h('span', { className: 'block text-xs font-normal text-slate-600' }, resort.originalName) : null,
       ),
       h('td', { className: `${TD} text-right tabular-nums` }, fmtValue(resort.distanceKm, 1)),
       h('td', { className: `${TD} text-right tabular-nums` }, loading.weather ? '…' : fmtValue(c?.temperatureC, 1)),

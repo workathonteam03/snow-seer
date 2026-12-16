@@ -16,6 +16,17 @@ describe('CHANGELOG.md (release gate)', () => {
     ).toBe(true);
   });
 
+  it('1.1.0 adds the English resort names and keeps [Unreleased] empty above it', () => {
+    const lines = changelog.split(/\r?\n/);
+    const unreleased = lines.indexOf('## [Unreleased]');
+    const release = lines.indexOf('## [1.1.0] - 2026-12-16');
+    expect(release).toBeGreaterThan(unreleased);
+    expect(lines.slice(unreleased + 1, release).every((line) => line.trim() === '')).toBe(true);
+    const section = lines.slice(release, lines.indexOf('## [1.0.0] - 2026-12-16')).join('\n');
+    expect(section).toMatch(/### Added\n\n- English resort names/);
+    expect(section).toContain('### Changed');
+  });
+
   it('starts with the Changelog title and lists [Unreleased] as the first release heading', () => {
     expect(changelog.split(/\r?\n/)[0]).toBe('# Changelog');
     const first = changelog.split(/\r?\n/).find((line) => line.startsWith('## '));

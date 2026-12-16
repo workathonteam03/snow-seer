@@ -121,6 +121,34 @@ describe('renderResortCards', () => {
     expect(container.querySelector('img')).toBeNull();
     expect(container.textContent).toContain('<img src=x onerror=alert(1)>');
   });
+
+  it('shows the original name under the English name', () => {
+    const row = makeRow('u', 'Uyazy-Tau', day());
+    row.resort.originalName = 'Уязы-Тау';
+    renderResortCards(container, state({ rows: [row] }), handlers);
+    const link = container.querySelector('a[href="#/resort/u"]');
+    expect(link.textContent).toBe('Uyazy-Tau');
+    const original = link.parentElement.nextElementSibling;
+    expect(original.tagName).toBe('P');
+    expect(original.textContent).toBe('Уязы-Тау');
+    expect(original.className).toBe('text-xs text-slate-600');
+    expect(original.nextElementSibling.textContent).toContain('km, straight line');
+  });
+
+  it('no secondary line for Latin names', () => {
+    renderResortCards(container, state({ rows: [makeRow('n', 'Nordkette', day())] }), handlers);
+    const link = container.querySelector('a[href="#/resort/n"]');
+    expect(link.parentElement.nextElementSibling.textContent).toContain('km, straight line');
+    expect(link.parentElement.parentElement.querySelectorAll('p')).toHaveLength(1);
+  });
+
+  it('renders the original name as text', () => {
+    const row = makeRow('x', 'X', day());
+    row.resort.originalName = '<b>bold</b>';
+    renderResortCards(container, state({ rows: [row] }), handlers);
+    expect(container.querySelector('b')).toBeNull();
+    expect(container.textContent).toContain('<b>bold</b>');
+  });
 });
 
 describe('renderTable', () => {
@@ -184,6 +212,19 @@ describe('renderTable', () => {
     const link = [...container.querySelectorAll('tbody a')].find((a) => a.textContent === 'Near Hill');
     expect(link.getAttribute('href')).toBe('#/resort/near');
     expect(container.querySelectorAll('tbody button')).toHaveLength(0);
+  });
+
+  it('shows the original name in the name cell, as text, only when set', () => {
+    const row = makeRow('u', 'Uyazy-Tau', day());
+    row.resort.originalName = '<b>Уязы-Тау</b>';
+    renderTable(container, state({ rows: [row, makeRow('n', 'Nordkette', day())] }), handlers);
+    const cellOf = (id) => container.querySelector(`a[href="#/resort/${id}"]`).closest('td');
+    const original = cellOf('u').querySelector('span.block');
+    expect(original.textContent).toBe('<b>Уязы-Тау</b>');
+    expect(original.className).toBe('block text-xs font-normal text-slate-600');
+    expect(original.previousElementSibling.querySelector('a').textContent).toBe('Uyazy-Tau');
+    expect(container.querySelector('b')).toBeNull();
+    expect(cellOf('n').querySelector('span.block')).toBeNull();
   });
 
   it('keeps the loading / empty texts', () => {

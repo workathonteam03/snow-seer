@@ -182,6 +182,18 @@ describe('layout shell', () => {
     expect(document.getElementById('day-today').getAttribute('type')).toBe('button');
   });
 
+  it('the Other date and Skier level fields stack below sm and sit side by side from sm (issue #54)', () => {
+    const wrapper = $('date-input').closest('.grid');
+    expect(wrapper.contains($('level-select'))).toBe(true);
+    expect([...wrapper.classList]).toEqual(expect.arrayContaining(['grid', 'grid-cols-1', 'sm:grid-cols-2']));
+    expect(wrapper.classList.contains('grid-cols-2')).toBe(false);
+    for (const id of ['date-input', 'level-select']) {
+      expect($(id).classList.contains('w-full'), id).toBe(true);
+    }
+    expect(precedes($('date-input'), $('level-select'))).toBe(true);
+    expect(document.querySelector('label[for="level-select"]').textContent.trim()).toBe('Skier level');
+  });
+
   it('list section: cards below lg, table from lg, compare button in the header', () => {
     const list = document.getElementById('resorts');
     expect(list.tagName).toBe('SECTION');

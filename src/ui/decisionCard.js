@@ -8,7 +8,7 @@ import { summarizeDecision } from '../lib/summary.js';
 import { deriveHourlyHint } from '../lib/hourlyHint.js';
 import { hourlyChart } from './hourlyChart.js';
 import { openSkiMapLink } from './openSkiMapLink.js';
-import { resortFacts } from '../lib/resortFacts.js';
+import { resortFacts, countLabel } from '../lib/resortFacts.js';
 import { emptyLocationPanel } from './emptyState.js';
 
 const SEVERITY_ICON = {
@@ -39,14 +39,15 @@ function tile(iconName, label, value) {
 }
 
 /**
- * Banner line: the country (when known) and the OpenSkiMap link; null when both are absent.
- * Lifts and runs are left to the resort profile on the same detail step.
+ * Banner line: country, lifts, runs (each when known) and the OpenSkiMap link; null when all are absent.
  */
 function factsLine(resort) {
   const f = resortFacts(resort);
   const fact = (label, text) => h('span', {}, h('span', { className: 'sr-only' }, `${label}: `), text);
   const items = [
     f.country ? fact('Country', f.country.name) : null,
+    f.lifts !== undefined ? fact('Lifts', countLabel(f.lifts, 'lift', 'lifts')) : null,
+    f.runs !== undefined ? fact('Runs', countLabel(f.runs, 'run', 'runs')) : null,
     openSkiMapLink(resort, { variant: 'text' }),
   ].filter(Boolean);
   if (items.length === 0) return null;
@@ -163,7 +164,7 @@ export function renderDecisionCard(container, state, handlers = {}) {
 
   const banner = h(
     'div',
-    { className: 'relative h-40 overflow-hidden sm:h-44' },
+    { className: 'relative min-h-40 overflow-hidden sm:min-h-44' },
     h('div', { className: 'absolute inset-0' }, mountainScene({ variant: 'banner', seed: resort.id })),
     h('div', { className: 'absolute inset-0 bg-gradient-to-b from-navy-950/85 via-navy-900/50 to-transparent' }),
     h(

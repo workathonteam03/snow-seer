@@ -1,5 +1,4 @@
 import { h } from './dom.js';
-import { valueOr, LEGAL_FORM_LABEL } from './placeholder.js';
 import { formatVersion } from '../lib/buildInfo.js';
 import { SAFETY_DISCLAIMER } from '../config.js';
 
@@ -11,11 +10,11 @@ const external = (href, text) => h('a', { href, rel: 'noopener', className: LINK
 const route = (key, text, props = {}) => h('a', { href: '#/', 'data-footer-link': key, className: LINK, ...props }, text);
 
 function companyColumn(company) {
-  const legalForm = valueOr(company.legalForm, LEGAL_FORM_LABEL);
+  const name = company.legalForm ? `${company.name} ${company.legalForm}` : company.name;
   return h(
     'div',
     { className: 'space-y-2' },
-    h('p', { className: 'font-semibold text-white' }, company.name, ' ', legalForm),
+    h('p', { className: 'font-semibold text-white' }, name),
     h('p', {}, `${company.city}, ${company.country}`),
     h('p', {}, 'Contact: ', h('a', { href: `mailto:${company.email}`, className: LINK }, company.email)),
   );

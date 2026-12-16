@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest';
 import { mountFooter, updateFooterLinks } from '../src/ui/footer.js';
-import { placeholder, valueOr } from '../src/ui/placeholder.js';
 import { COMPANY, ATTRIBUTION_URLS, SAFETY_DISCLAIMER } from '../src/config.js';
 
 // The removed service name is built from parts: tests/docs.test.js bans it as a literal outside the history.
@@ -16,24 +15,6 @@ function footer() {
 }
 
 const mount = (el, over = {}) => mountFooter(el, { company: COMPANY, build: BUILD, year: 2026, urls: ATTRIBUTION_URLS, ...over });
-
-describe('placeholder', () => {
-  it('renders a visible "[label – to be completed]" span', () => {
-    const el = placeholder('VAT number');
-    expect(el.tagName).toBe('SPAN');
-    expect(el.hasAttribute('data-placeholder')).toBe(true);
-    expect(el.textContent).toBe('[VAT number \u2013 to be completed]');
-    expect(el.className).toContain('border-dashed');
-  });
-
-  it('valueOr gives a text node for a value and a placeholder for null or empty', () => {
-    const text = valueOr('EOOD', 'legal form');
-    expect(text.nodeType).toBe(Node.TEXT_NODE);
-    expect(text.textContent).toBe('EOOD');
-    expect(valueOr(null, 'legal form').hasAttribute('data-placeholder')).toBe(true);
-    expect(valueOr('', 'legal form').hasAttribute('data-placeholder')).toBe(true);
-  });
-});
 
 describe('mountFooter', () => {
   let el;
@@ -69,15 +50,16 @@ describe('mountFooter', () => {
     expect(mail.textContent).toBe(COMPANY.email);
   });
 
-  it('shows the legal form as an obvious placeholder while it is unknown', () => {
+  it('shows only the company name, with no placeholder, while the legal form is unknown', () => {
     mount(el);
-    const marks = el.querySelectorAll('[data-placeholder]');
-    expect(marks).toHaveLength(1);
-    expect(marks[0].textContent).toBe('[legal form \u2013 OOD (\u041E\u041E\u0414) or EOOD (\u0415\u041E\u041E\u0414), to be completed]');
+    expect(el.querySelector('[data-placeholder]')).toBeNull();
+    expect(el.textContent).not.toContain('to be completed');
+    expect(el.textContent).not.toMatch(/\[[^\]]*\]/);
+    expect(el.querySelector('p.font-semibold').textContent).toBe('The Snowflow Orchestrators');
   });
 
   it('shows a known legal form as text, without a placeholder', () => {
-    mount(el, { company: { ...COMPANY, legalForm: 'EOOD' } });
+    mount(el, { company: { ...COMPANY, legalForm: 'EOOD', uic: '123456789' } });
     expect(el.querySelector('[data-placeholder]')).toBeNull();
     expect(el.textContent).toContain('The Snowflow Orchestrators EOOD');
   });

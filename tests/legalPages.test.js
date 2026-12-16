@@ -31,17 +31,31 @@ beforeEach(() => {
 });
 
 describe('renderLegalNotice', () => {
-  it('shows a placeholder for every unknown registration value', () => {
+  const NOT_REGISTERED = 'The Snowflow Orchestrators is not yet a registered company.';
+
+  it('shows no placeholder and no details list while every registration value is unknown', () => {
+    for (const key of ['legalForm', 'registeredAddress', 'uic', 'vatNumber', 'managingDirector']) {
+      expect(COMPANY[key], key).toBeNull();
+    }
     renderLegalNotice(el, COMPANY);
-    const marks = [...el.querySelectorAll('[data-placeholder]')].map((m) => m.textContent);
-    for (const label of ['legal form', 'street address', 'UIC', 'VAT number', 'managing director']) {
-      expect(marks.some((m) => m.includes(label)), label).toBe(true);
-    }
-    expect(marks.every((m) => m.includes('to be completed'))).toBe(true);
     const text = el.textContent;
-    for (const part of ['The Snowflow Orchestrators', 'Sofia, Bulgaria', 'Bulgarian Commercial Register', 'UIC/\u0415\u0418\u041A']) {
-      expect(text, part).toContain(part);
-    }
+    expect(el.querySelector('[data-placeholder]')).toBeNull();
+    expect(text).not.toMatch(/to be completed/i);
+    expect(text).not.toMatch(/\[[^\]]*\]/);
+    expect(el.querySelector('dl')).toBeNull();
+    expect(text).toContain(NOT_REGISTERED);
+    for (const part of ['The Snowflow Orchestrators', 'Sofia, Bulgaria']) expect(text, part).toContain(part);
+  });
+
+  it('shows exactly the known registration rows and drops the not-registered sentence', () => {
+    renderLegalNotice(el, { ...COMPANY, legalForm: 'EOOD', uic: '123456789' });
+    const rows = [...el.querySelectorAll('dl > div')].map((row) => [row.querySelector('dt').textContent, row.querySelector('dd').textContent]);
+    expect(rows).toEqual([
+      ['Legal form', 'EOOD'],
+      ['UIC/\u0415\u0418\u041A (Bulgarian Commercial Register)', '123456789'],
+    ]);
+    expect(el.textContent).not.toContain(NOT_REGISTERED);
+    expect(el.querySelector('[data-placeholder]')).toBeNull();
   });
 
   it('invents no registration number', () => {
@@ -49,10 +63,10 @@ describe('renderLegalNotice', () => {
     expect(el.textContent).not.toMatch(/\d{9,}/);
   });
 
-  it('shows a known value instead of its placeholder', () => {
+  it('shows a known value in its row', () => {
     renderLegalNotice(el, { ...COMPANY, vatNumber: 'BG000' });
     expect(el.textContent).toContain('BG000');
-    expect([...el.querySelectorAll('[data-placeholder]')].some((m) => m.textContent.includes('VAT number'))).toBe(false);
+    expect(el.querySelector('dl').textContent).toContain('VAT number');
   });
 
   it('links the contact address and renders once', () => {
@@ -122,6 +136,53 @@ describe('renderChangelogPage', () => {
     const html = el.innerHTML;
     renderChangelogPage(el, { markdown: FIXTURE, build: BUILD });
     expect(el.innerHTML).toBe(html);
+  });
+
+  describe('with a release-please section on top', () => {
+    const COMPARE = 'https://github.com/workathonteam03/snow-seer/compare/v1.2.0...v1.3.0';
+    const RP_FIXTURE = FIXTURE.replace(
+      '## [1.0.0] - 2026-12-16',
+      [
+        `## [1.3.0](${COMPARE}) (2026-12-20)`,
+        '',
+        '### Added',
+        '',
+        '* **ui:** text ([#73](https://github.com/workathonteam03/snow-seer/issues/73)) ([abc1234](https://github.com/workathonteam03/snow-seer/commit/abc1234))',
+        '',
+        '## [1.0.0] - 2026-12-16',
+      ].join('\n'),
+    );
+
+    it('marks the linked heading of the running version and renders its bullets', () => {
+      renderChangelogPage(el, { markdown: RP_FIXTURE, build: { ...BUILD, version: '1.3.0' } });
+      const marked = el.querySelectorAll('[aria-current]');
+      expect(marked).toHaveLength(1);
+      expect(marked[0].tagName).toBe('H3');
+      expect(marked[0].id).toBe('release-1.3.0');
+      expect(marked[0].querySelector('a').getAttribute('href')).toBe(COMPARE);
+      expect(marked[0].textContent.trim()).toBe('1.3.0 (2026-12-20)');
+      const item = [...el.querySelectorAll('li')].find((li) => li.textContent.includes('text'));
+      expect(item.innerHTML).toContain('<strong>ui:</strong>');
+      const hrefs = [...item.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+      expect(hrefs).toEqual([
+        'https://github.com/workathonteam03/snow-seer/issues/73',
+        'https://github.com/workathonteam03/snow-seer/commit/abc1234',
+      ]);
+      expect(el.textContent).not.toContain('No notes for');
+    });
+
+    it('still marks the dated heading of an older running version', () => {
+      renderChangelogPage(el, { markdown: RP_FIXTURE, build: BUILD });
+      const marked = el.querySelectorAll('[aria-current]');
+      expect(marked).toHaveLength(1);
+      expect(marked[0].id).toBe('release-1.0.0');
+    });
+
+    it.each(['1.3.01', '11.3.0', '2.0.0'])('marks nothing for version %s', (version) => {
+      renderChangelogPage(el, { markdown: RP_FIXTURE, build: { ...BUILD, version } });
+      expect(el.querySelector('[aria-current]')).toBeNull();
+      expect(el.textContent).toContain(`No notes for v${version} yet.`);
+    });
   });
 
   it('defaults to the bundled CHANGELOG.md', () => {

@@ -41,7 +41,7 @@ export const OVERPASS_URLS = Object.freeze([
 /** Timeout per Overpass mirror. */
 export const OVERPASS_TIMEOUT_MS = 10000;
 
-/** Company data shown in the footer and the Legal notice. null = not known yet (rendered as a placeholder). */
+/** Company data shown in the footer and the Legal notice. null = not known yet (not shown; fill in the real value and it appears). */
 export const COMPANY = Object.freeze({
   name: 'The Snowflow Orchestrators',
   legalForm: null, // 'OOD' (ООД, several owners) or 'EOOD' (ЕООД, one owner) – not decided

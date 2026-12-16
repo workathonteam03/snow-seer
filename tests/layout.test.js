@@ -84,18 +84,15 @@ describe('layout shell', () => {
     for (const id of [`${page}-back`, `${page}-content`]) expect(section.contains($(id)), id).toBe(true);
   });
 
-  it('the legal and privacy pages show a visible draft note; What\'s new does not', () => {
+  it('the pages carry their titles and no draft or placeholder note', () => {
     expect($('legal-title').textContent.trim()).toBe('Legal notice');
     expect($('privacy-title').textContent.trim()).toBe('Privacy');
     expect($('changelog-title').textContent.trim()).toBe("What's new");
-    for (const page of ['legal', 'privacy']) {
-      const note = $(`step-${page}`).querySelector('.draft-note');
-      expect(note, page).not.toBeNull();
-      expect(note.textContent.trim()).toBe('Draft – to be completed');
-      expect(note.getAttribute('role')).toBe('note');
-      expect(note.hidden).toBe(false);
+    for (const page of ['legal', 'privacy', 'changelog']) {
+      const section = $(`step-${page}`);
+      expect(section.querySelector('.draft-note'), page).toBeNull();
+      expect(section.textContent, page).not.toContain('to be completed');
     }
-    expect($('step-changelog').querySelector('.draft-note')).toBeNull();
   });
 
   it('#notices and #step-status sit outside and before <main>', () => {

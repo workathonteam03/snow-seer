@@ -1,5 +1,4 @@
 import { h } from './dom.js';
-import { valueOr, LEGAL_FORM_LABEL } from './placeholder.js';
 
 const H3 = 'text-lg font-semibold text-navy-900';
 const LINK = 'font-semibold text-navy-700 underline';
@@ -10,29 +9,34 @@ const field = (term, ...value) =>
   h('div', { className: 'grid grid-cols-1 gap-1 sm:grid-cols-[14rem_1fr]' }, h('dt', { className: 'font-semibold' }, term), h('dd', {}, ...value));
 
 /**
- * Fills `#legal-content` with the Legal notice. Unknown values (null in COMPANY) render as visible
- * placeholders, never as made-up values. Renders only into an empty container.
+ * Fills `#legal-content` with the Legal notice. Unknown values (null in COMPANY) are not shown at all:
+ * no row, no label, no placeholder, never a made-up value. Renders only into an empty container.
  */
 export function renderLegalNotice(el, company) {
   if (el.childElementCount > 0) return;
+  const rows = [
+    company.legalForm && field('Legal form', company.legalForm),
+    company.registeredAddress && field('Registered address', company.registeredAddress, `, ${company.city}, ${company.country}`),
+    company.uic && field('UIC/\u0415\u0418\u041A (Bulgarian Commercial Register)', company.uic),
+    company.vatNumber && field('VAT number', company.vatNumber),
+    company.managingDirector && field('Managing director', company.managingDirector),
+  ].filter(Boolean);
   el.append(
     h('h3', { className: H3 }, 'Service provider'),
     h(
-      'dl',
-      { className: 'space-y-3' },
-      field('Company', company.name),
-      field('Legal form', valueOr(company.legalForm, LEGAL_FORM_LABEL)),
-      field(
-        'Registered address',
-        valueOr(company.registeredAddress, 'street address'),
-        `, ${company.city}, ${company.country}`,
-      ),
-      field('UIC/\u0415\u0418\u041A (Bulgarian Commercial Register)', valueOr(company.uic, 'UIC/\u0415\u0418\u041A')),
-      field('VAT number', valueOr(company.vatNumber, 'VAT number')),
-      field('Managing director', valueOr(company.managingDirector, 'managing director')),
-      field('Contact', mail(company)),
+      'p',
+      {},
+      `Snow Seer is a project by the team ${company.name}, ${company.city}, ${company.country}. Contact: `,
+      mail(company),
+      '.',
     ),
   );
+  if (!company.uic) {
+    el.append(
+      h('p', {}, `${company.name} is not yet a registered company. Company details will be added here once it is registered.`),
+    );
+  }
+  if (rows.length > 0) el.append(h('dl', { className: 'space-y-3' }, ...rows));
 }
 
 const section = (title, ...body) => [h('h3', { className: H3 }, title), ...body];

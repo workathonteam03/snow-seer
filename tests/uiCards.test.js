@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { statusBadge, scoreRing } from '../src/ui/badges.js';
 import { renderDecisionCard } from '../src/ui/decisionCard.js';
 import { formatDayLabel } from '../src/lib/dates.js';
@@ -10,9 +13,15 @@ import { SAFETY_DISCLAIMER } from '../src/config.js';
 import { evaluateConditions, scoreConditions } from '../src/lib/decision.js';
 import { hasPowderAlarm } from '../src/lib/matchScore.js';
 import { powderBadge } from '../src/ui/badges.js';
-import { contrastOverSnow } from './helpers/contrast.js';
+import { classContrast } from './helpers/contrast.js';
+import { PALETTE, contrastRatio } from '../src/ui/palette.js';
+import { blend } from './helpers/contrast.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+// Worst case under the banner's .scene-plate: 92% white over the darkest scene colour (the pines).
+const PLATE = blend(PALETTE.white, PALETTE.pine, 0.92);
+const onPlate = (token) => contrastRatio(PALETTE[token], PLATE);
+const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'style.css'), 'utf8');
 const day = (over = {}) => ({
   date: '2026-12-15',
   temperatureC: -5,
@@ -68,6 +77,8 @@ describe('statusBadge', () => {
   ])('%s pill shows the status text and an SVG icon', (status, text) => {
     const pill = statusBadge(status);
     expect(pill.textContent.trim()).toBe(text);
+    const modifier = { GO: 'go', CAUTION: 'maybe', 'NO-GO': 'nogo', UNKNOWN: 'unknown' }[status];
+    expect([...pill.classList]).toEqual(['status', `status--${modifier}`]);
     const svg = pill.querySelector('svg');
     expect(svg.namespaceURI).toBe(SVG_NS);
     expect(svg.getAttribute('aria-hidden')).toBe('true');
@@ -84,8 +95,14 @@ describe('powderBadge', () => {
       expect(b.querySelector('[aria-hidden="true"]').textContent).toBe('\u2744\uFE0F');
       expect(b.getAttribute('aria-label')).toBe('Powder alarm: more than 15 cm of fresh snow');
       expect(b.getAttribute('title')).toBe('Powder alarm: more than 15 cm of fresh snow');
-      expect(contrastOverSnow(b.className)).toBeGreaterThanOrEqual(4.5);
+      expect(classContrast(css, '.powder-alarm')).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it('only the sm pill (week tile) may wrap and uses tighter padding; md keeps the one-line pill', () => {
+    const wraps = ['max-w-full', 'whitespace-normal', 'px-2'];
+    for (const name of wraps) expect(powderBadge({ size: 'sm' }).classList.contains(name), name).toBe(true);
+    for (const name of wraps) expect(powderBadge({ size: 'md' }).classList.contains(name), name).toBe(false);
   });
 });
 
@@ -99,7 +116,22 @@ describe('scoreRing', () => {
     expect(circles).toHaveLength(2);
     const arc = circles[1];
     const len = Number(arc.getAttribute('stroke-dasharray'));
+    expect(len).toBe(326.73);
     expect(Number(arc.getAttribute('stroke-dashoffset'))).toBeCloseTo(len * 0.11, 1);
+    expect([...circles].map((c) => c.getAttribute('class'))).toEqual(['score-ring__track', 'score-ring__arc']);
+    expect([...ring.classList]).toEqual(['score-ring', 'score-ring--lg', 'is-go']);
+    expect(ring.querySelector('svg').getAttribute('viewBox')).toBe('0 0 120 120');
+    expect(ring.querySelector('.score-ring__value').classList.contains('score-ring__value--word')).toBe(true);
+  });
+
+  it.each([
+    ['CAUTION', ['score-ring', 'is-maybe']],
+    ['NO-GO', ['score-ring', 'is-nogo']],
+    ['UNKNOWN', ['score-ring']],
+  ])('%s sm ring has the classes %j and no word modifier', (status, classes) => {
+    const ring = scoreRing(status === 'UNKNOWN' ? null : 50, status, { size: 'sm' });
+    expect([...ring.classList]).toEqual(classes);
+    expect(ring.querySelector('.score-ring__value').classList.contains('score-ring__value--word')).toBe(false);
   });
 
   it('sm ring shows the score number', () => {
@@ -187,8 +219,10 @@ describe('renderDecisionCard', () => {
     const backing = title.parentElement;
     const line = title.nextElementSibling;
     expect(line.parentElement).toBe(backing);
-    expect(contrastOverSnow(`${backing.className} ${title.className}`)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastOverSnow(`${backing.className} ${line.className}`)).toBeGreaterThanOrEqual(4.5);
+    expect(backing.classList.contains('scene-plate')).toBe(true);
+    expect(title.className).not.toMatch(/text-white/);
+    expect(onPlate('ink')).toBeGreaterThanOrEqual(4.5);
+    expect(onPlate('ink-muted')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('shows ring, score, three tiles, summary, hint and the "All resorts" link', () => {
@@ -216,14 +250,18 @@ describe('renderDecisionCard', () => {
     expect(tiles.textContent).toContain('5.0 cm');
     expect(tiles.querySelectorAll('svg')).toHaveLength(3);
 
-    expect(container.querySelector('[data-testid="decision-summary"]').textContent).toBe(
-      'Fresh snow, a solid snow base, light winds and comfortable temperatures.',
-    );
+    const summary = container.querySelector('[data-testid="decision-summary"]');
+    expect(summary.textContent).toBe('Fresh snow, a solid snow base, light winds and comfortable temperatures.');
+    expect([...summary.classList]).toEqual(expect.arrayContaining(['summary', 'summary--go']));
+    expect(tiles.querySelectorAll('.tile .tile__value')).toHaveLength(3);
+    expect(tiles.querySelectorAll('.tile .tile__label')).toHaveLength(3);
+    expect(ring.classList.contains('score-ring--lg')).toBe(true);
     expect(container.textContent).toContain('Check official lift status before leaving.');
 
     const link = [...container.querySelectorAll('a')].find((a) => a.textContent.includes('All resorts'));
     expect(link.getAttribute('href')).toBe('#/resorts?lat=47&lon=11');
-    expect(link.className).toContain('rounded-full');
+    expect(link.classList.contains('btn')).toBe(true);
+    expect(link.classList.contains('btn--ghost')).toBe(true);
     expect(container.textContent).not.toContain('Compare resorts');
     expect([...container.querySelectorAll('button')].some((b) => b.textContent.includes('resorts'))).toBe(false);
   });
@@ -251,6 +289,8 @@ describe('renderDecisionCard', () => {
     const details = container.querySelector('details#decision-details');
     expect(details.open).toBe(false);
     expect(details.querySelector('summary').textContent).toContain('Details');
+    // A <summary> is a tap target too: 44 px (min-h-11), and flex keeps the chevron at the right edge.
+    expect(details.querySelector('summary').classList.contains('min-h-11')).toBe(true);
     const terms = [...details.querySelectorAll('dt')].map((d) => d.textContent);
     expect(terms).toEqual([
       'Temperature',
@@ -266,6 +306,8 @@ describe('renderDecisionCard', () => {
     for (const r of row.decision.reasons) expect(details.textContent).toContain(r.message);
     expect(details.querySelectorAll('li svg').length).toBe(row.decision.reasons.length);
     expect(details.textContent).toContain('Golden ski day: Thu 17 Dec (Match Score 88, 8.0 cm snow)');
+    expect(details.querySelector('.golden-line').textContent).toContain('Golden ski day: Thu 17 Dec');
+    expect(details.className).toContain('border-line');
     expect(details.textContent).toContain('12.3 km, straight line');
     expect(details.textContent).toContain('level Intermediate');
   });
@@ -355,9 +397,10 @@ describe('renderDecisionCard', () => {
     expect(title.textContent).toBe('Uyazy-Tau');
     const original = container.querySelector('[data-testid="original-name"]');
     expect(original.textContent).toBe('Уязы-Тау');
-    expect(original.className).toContain('text-sm');
+    expect(original.className).toContain('t-sm');
     expect(title.nextElementSibling).toBe(original);
-    expect(contrastOverSnow(`${original.parentElement.className} ${original.className}`)).toBeGreaterThanOrEqual(4.5);
+    expect(original.parentElement.classList.contains('scene-plate')).toBe(true);
+    expect(original.classList.contains('muted')).toBe(true);
   });
 
   it('heading has no original-name line when the resort has none, and renders one with markup as text', () => {
@@ -603,7 +646,9 @@ describe('renderDecisionCard OpenSkiMap facts', () => {
     expect(link.getAttribute('href')).toBe(`https://openskimap.org/?obj=${ID}`);
     expect(title.textContent).toBe('Nordkette');
     expect(title.querySelector('a')).toBeNull();
-    expect(contrastOverSnow(`${facts.parentElement.className} ${facts.className}`)).toBeGreaterThanOrEqual(4.5);
+    expect(facts.parentElement.classList.contains('scene-plate')).toBe(true);
+    expect(link.classList.contains('link')).toBe(true);
+    expect(onPlate('accent-ink')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('decision card keeps zero and singular counts', () => {

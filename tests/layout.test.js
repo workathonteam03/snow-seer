@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { initSidebar, renderSidebar } from '../src/ui/sidebar.js';
 import { addDaysISO, todayISO, heroTitle } from '../src/lib/dates.js';
-import { contrastOverSnow } from './helpers/contrast.js';
+import { classContrast, ruleBody } from './helpers/contrast.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const html = readFileSync(join(root, 'index.html'), 'utf8');
@@ -108,12 +108,15 @@ describe('layout shell', () => {
     expect(document.querySelectorAll('[data-step]')).toHaveLength(6);
   });
 
-  it('the location input sits in the .location-pill, a rounded white .on-light pill (#33)', () => {
-    const pill = $('location-input').closest('.location-pill');
-    expect(pill).not.toBeNull();
-    expect($('hero').contains(pill)).toBe(true);
-    for (const name of ['rounded-full', 'bg-white', 'on-light']) expect(pill.classList.contains(name), name).toBe(true);
-    expect(document.querySelectorAll('.location-pill')).toHaveLength(1);
+  it('the location input sits in exactly one .field inside the white #search-card inside the hero (#33)', () => {
+    const field = $('location-input').closest('.field');
+    expect(field).not.toBeNull();
+    expect($('search-card').contains(field)).toBe(true);
+    expect($('hero').contains($('search-card'))).toBe(true);
+    expect($('location-input').closest('#search-card')).toBe($('search-card'));
+    expect(document.querySelectorAll('#search-card .field input#location-input')).toHaveLength(1);
+    expect(document.querySelectorAll('.location-pill')).toHaveLength(0);
+    expect($('location-form').parentElement).toBe($('search-card'));
   });
 
   it('#location-status takes no space when empty but stays a polite live region (#33)', () => {
@@ -194,11 +197,45 @@ describe('layout shell', () => {
     expect($('resorts-title').textContent.trim()).toBe('Resorts');
   });
 
-  it('the search step holds the hero; the resorts step holds the alerts, the list and the compare button', () => {
+  it('the search step holds the site hero; the resorts step holds the alerts, the list and the compare button', () => {
     expect($('step-search').contains($('hero'))).toBe(true);
-    expect($('step-search').className).toContain('mx-auto');
-    expect($('step-search').className).toContain('max-w-2xl');
+    expect($('hero').classList.contains('site-hero')).toBe(true);
     for (const id of ['alerts', 'resorts', 'compare-button']) expect($('step-resorts').contains($(id)), id).toBe(true);
+  });
+
+  it('the hero is two columns from lg (copy left, card right) and one column below', () => {
+    const grid = $('hero-copy').parentElement;
+    expect($('hero').contains(grid)).toBe(true);
+    expect(grid.contains($('search-card'))).toBe(true);
+    for (const name of [
+      'mx-auto',
+      'grid',
+      'w-full',
+      'max-w-7xl',
+      'grid-cols-1',
+      'lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]',
+    ]) {
+      expect(grid.classList.contains(name), name).toBe(true);
+    }
+    expect(precedes($('hero-copy'), $('search-card'))).toBe(true);
+    for (const name of ['card', 'search-card']) expect($('search-card').classList.contains(name), name).toBe(true);
+    expect($('hero-copy').contains($('hero-title'))).toBe(true);
+    expect($('hero-title').classList.contains('hero-title')).toBe(true);
+    expect($('hero-copy').querySelector('p.hero-lead').textContent).toBe(
+      'Get clear, simple recommendations based on real conditions.',
+    );
+  });
+
+  it('the hero art and the snowfall are decorative and sit behind the content', () => {
+    const grid = $('hero-copy').parentElement;
+    const snowfall = document.querySelector('#hero .snowfall');
+    expect(snowfall).not.toBeNull();
+    for (const el of [$('hero-art'), snowfall]) {
+      expect(el.getAttribute('aria-hidden')).toBe('true');
+      expect(el.classList.contains('-z-10')).toBe(true);
+      expect(precedes(el, grid)).toBe(true);
+    }
+    expect($('hero').className).not.toContain('on-dark');
   });
 
   it('the resort step: back link, main column road alerts > decision > outlook, profile and the score hint in an aside', () => {
@@ -248,7 +285,8 @@ describe('layout shell', () => {
 
   it('hero holds the controls with the right labels', () => {
     const hero = document.getElementById('hero');
-    expect(hero.classList.contains('on-dark')).toBe(true);
+    expect(hero.className).not.toContain('on-dark');
+    expect(hero.classList.contains('site-hero')).toBe(true);
     expect(hero.getAttribute('aria-labelledby')).toBe('hero-title');
     for (const id of [
       'location-form',
@@ -306,20 +344,36 @@ describe('layout shell', () => {
     expect(grid.classList.contains('lg:grid-cols-[minmax(0,1fr)_22rem]')).toBe(true);
   });
 
-  it('controls on white surfaces inside the hero sit in an .on-light container', () => {
-    const hero = document.getElementById('hero');
-    for (const id of ['location-input', 'day-today', 'day-tomorrow', 'date-input', 'level-select', 'search-button']) {
-      const surface = document.getElementById(id).closest('.on-light');
-      expect(surface, id).not.toBeNull();
-      expect(hero.contains(surface), id).toBe(true);
-      expect(surface.className, id).toMatch(/(^|\s)bg-white(\s|$)/);
+  it('every search control sits in the white #search-card, styled by the shared pieces', () => {
+    for (const id of [
+      'location-input',
+      'geolocate-button',
+      'day-today',
+      'day-tomorrow',
+      'date-input',
+      'level-select',
+      'search-button',
+    ]) {
+      expect($('search-card').contains($(id)), id).toBe(true);
     }
-    // The geolocate button sits directly on the dark hero and keeps the white outline.
-    expect(document.getElementById('geolocate-button').closest('.on-light')).toBeNull();
+    for (const name of ['btn', 'btn--primary', 'btn--lg'])
+      expect($('search-button').classList.contains(name), name).toBe(true);
+    for (const name of ['btn', 'btn--ghost']) expect($('geolocate-button').classList.contains(name), name).toBe(true);
+    expect($('day-today').closest('[role="group"]').classList.contains('segmented')).toBe(true);
+    for (const id of ['date-input', 'level-select']) expect($(id).closest('.field'), id).not.toBeNull();
+    expect($('level-select').closest('.field').classList.contains('field--select')).toBe(true);
+    for (const forAttr of ['date-input', 'level-select']) {
+      expect(document.querySelector(`label[for="${forAttr}"]`).classList.contains('label'), forAttr).toBe(true);
+    }
+    expect(document.querySelector('label[for="location-input"]').classList.contains('sr-only')).toBe(true);
   });
 
-  it('#current-location has its own backing that reaches 4.5:1 over the snowy foreground', () => {
-    expect(contrastOverSnow(document.getElementById('current-location').className)).toBeGreaterThanOrEqual(4.5);
+  it('#current-location is a .chip that wraps long place names and reaches 4.5:1', () => {
+    const chip = $('current-location');
+    for (const name of ['chip', 'whitespace-normal', 'wrap-anywhere', 'max-w-full']) {
+      expect(chip.classList.contains(name), name).toBe(true);
+    }
+    expect(classContrast(css, '.chip')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('#toasts is a fixed region directly in <body>, outside <main>', () => {
@@ -333,17 +387,21 @@ describe('layout shell', () => {
     expect(toasts.previousElementSibling.tagName).toBe('FOOTER');
   });
 
-  it('#geolocate-hint directly follows the geolocate button and reaches 4.5:1 over the snow', () => {
+  it('#geolocate-hint directly follows the geolocate button, is a status line and reaches 4.5:1', () => {
     const hint = document.getElementById('geolocate-hint');
     expect(document.getElementById('geolocate-button').nextElementSibling).toBe(hint);
     expect(hint.getAttribute('role')).toBe('status');
-    expect(contrastOverSnow(hint.className)).toBeGreaterThanOrEqual(4.5);
+    expect(hint.classList.contains('hint')).toBe(true);
+    expect(hint.classList.contains('empty:hidden')).toBe(true);
+    expect(classContrast(css, '.hint')).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('the reduced-motion block turns the notice pulse off', () => {
+  it('the reduced-motion block turns the notice pulse and the snowfall off', () => {
     const block = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
     expect(block).toMatch(/\.notice-pulse\s*\{\s*animation:\s*none;/);
+    expect(block).toMatch(/\.snowfall\s*\{\s*animation:\s*none;/);
     expect(css).toMatch(/@keyframes snowseer-notice-pulse/);
+    expect(css).toMatch(/@keyframes snowfall/);
   });
 
   it('has no unpaired focus:outline-none', () => {
@@ -359,13 +417,17 @@ describe('layout shell', () => {
     expect(document.querySelector('header').contains(footers[0])).toBe(false);
   });
 
-  it('the footer is the dark #data-licence band outside <main>, directly before #toasts', () => {
+  it('the footer is the #data-licence .site-footer band outside <main>, directly before #toasts', () => {
     const footer = document.querySelector('footer');
     expect(footer.id).toBe('data-licence');
-    expect(footer.classList.contains('on-dark')).toBe(true);
-    expect(footer.classList.contains('bg-navy-950')).toBe(true);
+    expect(footer.classList.contains('site-footer')).toBe(true);
+    expect(footer.className).not.toMatch(/on-dark|navy/);
     expect(document.querySelector('main').contains(footer)).toBe(false);
     expect(footer.nextElementSibling.id).toBe('toasts');
+  });
+
+  it('the header is the .site-header sky band', () => {
+    expect(document.querySelector('header').classList.contains('site-header')).toBe(true);
   });
 
   it('sticky footer: <body> is a viewport-high flex column, <main> grows, the footer stays in the flow', () => {
@@ -381,6 +443,76 @@ describe('layout shell', () => {
     const centred = [...document.body.children].filter((el) => el.classList.contains('mx-auto'));
     expect(centred.map((el) => el.id)).toContain('notices');
     for (const el of centred) expect(el.classList.contains('w-full'), el.id).toBe(true);
+  });
+
+  it('the hero legend is a static, non-interactive GO / MAYBE / NO-GO row (T-LAY-7)', () => {
+    const list = $('hero-verdicts');
+    expect(list.tagName).toBe('UL');
+    expect(list.getAttribute('aria-label')).toBeTruthy();
+    expect($('hero-copy').contains(list)).toBe(true);
+    const items = [...list.querySelectorAll(':scope > li')];
+    expect(items).toHaveLength(3);
+    expect(items.map((li) => li.textContent.trim())).toEqual(['GO', 'MAYBE', 'NO-GO']);
+    expect(items.map((li) => li.firstElementChild.className)).toEqual([
+      'status status--go',
+      'status status--maybe',
+      'status status--nogo',
+    ]);
+    for (const li of items) {
+      expect(li.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+      expect(li.querySelector('svg').getAttribute('focusable')).toBe('false');
+    }
+    expect(list.querySelector('a, button, input, [tabindex], [title], [role="button"]')).toBeNull();
+  });
+
+  it('the header holds the brand and the avatar only: no "Resorts:" chip (T-LAY-8)', () => {
+    const header = document.querySelector('header');
+    expect(header.textContent).not.toContain('Resorts:');
+    expect(header.querySelector('.chip')).toBeNull();
+    expect(header.textContent).not.toContain('OpenSkiMap');
+  });
+
+  it('the step bar is a .stepbar whose current step is the accent fill (T-LAY-10)', () => {
+    expect($('step-nav').classList.contains('stepbar')).toBe(true);
+    const rule = ruleBody(css, '.stepbar [aria-current="step"]');
+    expect(rule).toContain('background: var(--color-accent)');
+    expect(rule).toContain('color: var(--color-on-accent)');
+  });
+
+  it('a pressed golden day keeps its gold edge (the pressed rule is more specific) and the table name keeps the cell size', () => {
+    expect(ruleBody(css, '.week-day--golden[aria-pressed="true"]')).toContain('border-color: var(--color-gold-line)');
+    expect(ruleBody(css, '.data-table .resort-title')).toContain('font-size: var(--fs-sm)');
+    expect(css).toMatch(/\.data-table tbody tr:hover \.resort-title\s*\{\s*text-decoration:\s*underline/);
+  });
+
+  it('nothing can force a horizontal scroll: wrapping text, minmax(0, …) columns, scrolling tracks (T-LAY-11)', () => {
+    expect($('current-location').className).toMatch(/wrap-anywhere/);
+    expect($('hero-copy').parentElement.className).toContain('minmax(0,');
+    for (const name of ['min-w-0']) expect($('hero-copy').classList.contains(name), name).toBe(true);
+    expect($('search-card').className).not.toMatch(/(^|\s)(w-\d|w-\[|min-w-\[|max-w-\[)/);
+    expect($('table-container').classList.contains('overflow-x-auto')).toBe(true);
+  });
+
+  it('every button and link outside the step bar is a 44 px target (T-LAY-12)', () => {
+    for (const selector of [
+      '.btn',
+      '.btn-icon',
+      '.check',
+      '.segmented button',
+      '.stepbar a',
+      '.place-option',
+      '.icon-link',
+      '.site-footer li .link',
+    ]) {
+      expect(ruleBody(css, selector), selector).toContain('min-height: var(--tap)');
+    }
+    expect(ruleBody(css, ':root')).toContain('--tap: 44px');
+    const shared = ['btn', 'btn-icon', 'check', 'icon-link', 'place-option', 'min-h-11'];
+    // Exemptions: the step bar (#step-nav) and the .segmented buttons; both rules above set min-height: var(--tap).
+    const loose = [...document.querySelectorAll('button, a')]
+      .filter((el) => !el.closest('#step-nav') && !el.closest('.segmented'))
+      .filter((el) => !shared.some((name) => el.classList.contains(name)));
+    expect(loose.map((el) => el.id || el.outerHTML.slice(0, 60))).toEqual([]);
   });
 
   it('no external resources', () => {
@@ -485,7 +617,8 @@ describe('controls', () => {
     );
     const preview = document.querySelector('#location-status button');
     expect(preview.textContent).toBe('Munich');
-    expect(preview.classList.contains('on-light')).toBe(true);
+    expect(preview.classList.contains('place-option')).toBe(true);
+    expect(preview.classList.contains('on-light')).toBe(false);
     expect(preview.querySelector('svg')).not.toBeNull();
     expect(preview.title).toBe('Load resorts near this place');
     preview.click();
@@ -516,7 +649,8 @@ describe('controls', () => {
     expect(buttons.map((b) => b.textContent)).toEqual(VAILS.map((p) => p.label));
     for (const button of buttons) {
       expect(button.type).toBe('button');
-      expect(button.classList.contains('on-light')).toBe(true);
+      expect(button.classList.contains('place-option')).toBe(true);
+      expect(button.classList.contains('max-w-full')).toBe(true);
       expect(button.querySelector('svg')).not.toBeNull();
       expect(button.title).toBe('Load resorts near this place');
     }

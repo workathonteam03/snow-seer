@@ -37,7 +37,7 @@ function trend(week) {
       svgEl('polyline', {
         points: points.join(' '),
         fill: 'none',
-        stroke: PALETTE['navy-700'],
+        stroke: PALETTE['accent-ink'],
         'stroke-width': 3,
         'stroke-linecap': 'round',
         'stroke-linejoin': 'round',
@@ -73,13 +73,7 @@ export function renderWeekTimeline(container, state, handlers = {}) {
           type: 'button',
           dataset: { date: d.date },
           'aria-pressed': selected ? 'true' : 'false',
-          className: `flex h-full w-32 flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-center text-navy-900 ring-1 hover:bg-ice-50 ${
-            selected
-              ? 'bg-ice-100 ring-2 ring-navy-800'
-              : golden
-                ? 'bg-white ring-2 ring-amber-400'
-                : 'bg-white ring-ice-200'
-          }`,
+          className: `week-day${golden ? ' week-day--golden' : ''} flex h-full w-32 flex-col items-center gap-1.5 px-2 py-3 text-center`,
           onClick: () => handlers.onDate?.(d.date),
         },
         h('span', { className: 'text-sm font-semibold' }, formatDayLabel(d.date)),
@@ -89,11 +83,7 @@ export function renderWeekTimeline(container, state, handlers = {}) {
         golden
           ? h(
               'span',
-              {
-                'data-testid': 'golden-day',
-                className:
-                  'rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold tracking-wide text-amber-900 ring-1 ring-amber-300',
-              },
+              { 'data-testid': 'golden-day', className: 'golden whitespace-normal text-center text-[11px]' },
               `GOLDEN SKI DAY ${TROPHY}`,
             )
           : null,
@@ -104,11 +94,11 @@ export function renderWeekTimeline(container, state, handlers = {}) {
   container.append(
     h(
       'div',
-      { className: 'space-y-3 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-ice-200' },
-      h('h2', { className: 'text-lg font-bold text-navy-900' }, `7-day outlook – ${row.resort.name}`),
+      { className: 'card space-y-3' },
+      h('h2', { className: 'card-title' }, `7-day outlook – ${row.resort.name}`),
       h('div', { className: 'overflow-x-auto' }, h('div', { className: 'min-w-[56rem]' }, trend(week))),
       h('ol', { className: 'flex gap-2 overflow-x-auto pb-1' }, ...days),
-      goldenDay ? null : h('p', { className: 'text-sm text-slate-600' }, 'No golden ski day this week'),
+      goldenDay ? null : h('p', { className: 't-sm muted' }, 'No golden ski day this week'),
     ),
   );
 }

@@ -8,10 +8,10 @@ function section(testid, title, items) {
   return h(
     'div',
     { 'data-testid': testid, className: 'mt-3' },
-    h('h3', { className: 'text-sm font-semibold text-navy-900' }, title),
+    h('h3', { className: 'text-sm font-semibold' }, title),
     h(
       'ul',
-      { className: 'mt-1 list-disc space-y-1 pl-5 text-sm text-navy-900' },
+      { className: 'mt-1 list-disc space-y-1 pl-5 text-sm' },
       items.map((text) => h('li', {}, text)),
     ),
   );
@@ -28,7 +28,7 @@ export function renderScoreHint(container, state) {
   const { resort } = row;
   const body = [];
   if (state.loading?.weather) {
-    body.push(h('p', { className: 'text-sm text-slate-600' }, WAITING));
+    body.push(h('p', { className: 't-sm muted' }, WAITING));
   } else {
     const profile =
       state.profile?.resortId === resort.id && state.profile.status === 'ready' ? state.profile.data : null;
@@ -41,7 +41,7 @@ export function renderScoreHint(container, state) {
       road: row.road,
     });
     body.push(
-      h('p', { 'data-testid': 'hint-verdict', className: 'font-semibold text-navy-900' }, hint.verdict.text),
+      h('p', { 'data-testid': 'hint-verdict', className: 'font-semibold' }, hint.verdict.text),
       section(
         'hint-safety',
         'Safety first',
@@ -58,8 +58,8 @@ export function renderScoreHint(container, state) {
         hint.holdBack.map((x) => x.text),
       ),
       section('hint-context', 'About the resort', hint.context),
-      h('p', { 'data-testid': 'hint-closing', className: 'mt-3 text-sm text-navy-900' }, hint.closing),
-      h('p', { 'data-testid': 'hint-note', className: 'mt-2 text-xs text-slate-600' }, hint.note),
+      h('p', { 'data-testid': 'hint-closing', className: 'mt-3 text-sm' }, hint.closing),
+      h('p', { 'data-testid': 'hint-note', className: 'mt-2 t-xs muted' }, hint.note),
     );
   }
 
@@ -67,9 +67,9 @@ export function renderScoreHint(container, state) {
   container.replaceChildren(
     h(
       'div',
-      { className: 'rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200' },
-      h('h2', { id: 'score-hint-title', className: 'mb-2 text-lg font-bold text-navy-900' }, HINT_TITLE),
-      h('p', { 'data-testid': 'hint-resort', className: 'mb-2 text-sm text-slate-600' }, resort.name),
+      { className: 'card' },
+      h('h2', { id: 'score-hint-title', className: 'card-title mb-2' }, HINT_TITLE),
+      h('p', { 'data-testid': 'hint-resort', className: 'mb-2 t-sm muted' }, resort.name),
       body,
     ),
   );

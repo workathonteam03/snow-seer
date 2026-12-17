@@ -6,14 +6,14 @@ const LEVEL = {
   danger: {
     word: 'Danger',
     icon: 'alertOctagon',
-    banner: 'bg-red-50 text-red-800 ring-red-200',
-    pill: 'bg-red-700 text-white',
+    banner: 'alert alert--danger',
+    pill: 'alert__level',
   },
   warning: {
     word: 'Warning',
     icon: 'alertTriangle',
-    banner: 'bg-amber-50 text-amber-900 ring-amber-200',
-    pill: 'bg-amber-200 text-amber-900',
+    banner: 'alert alert--warning',
+    pill: 'alert__level',
   },
 };
 
@@ -31,10 +31,10 @@ export function renderAlerts(container, alerts) {
   const dangerCount = alerts.filter((a) => a.level === 'danger').length;
   const panel = h(
     'div',
-    { role: 'alert', className: 'rounded-3xl bg-white p-4 shadow-sm ring-1 ring-red-200' },
+    { role: 'alert', className: 'card' },
     h(
       'h2',
-      { className: 'mb-3 flex items-center gap-2 text-base font-bold text-red-800' },
+      { className: 'card-title mb-3 flex items-center gap-2 text-nogo-ink' },
       icon('alertOctagon'),
       `Severe weather alerts (${alerts.length}${dangerCount ? `, ${dangerCount} danger` : ''})`,
     ),
@@ -45,7 +45,7 @@ export function renderAlerts(container, alerts) {
         const lv = LEVEL[a.level] ?? LEVEL.warning;
         return h(
           'li',
-          { className: `flex items-start gap-3 rounded-2xl px-3 py-2.5 ring-1 ${lv.banner}` },
+          { className: `${lv.banner} px-3 py-2.5` },
           h('span', { className: 'mt-0.5 shrink-0' }, icon(lv.icon)),
           h(
             'div',
@@ -53,11 +53,7 @@ export function renderAlerts(container, alerts) {
             h(
               'p',
               { className: 'flex flex-wrap items-center gap-2 font-semibold' },
-              h(
-                'span',
-                { className: `rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${lv.pill}` },
-                lv.word,
-              ),
+              h('span', { className: lv.pill }, lv.word),
               `${a.resortName}: ${a.title}`,
             ),
             h('p', { className: 'mt-0.5' }, a.message),
@@ -71,7 +67,7 @@ export function renderAlerts(container, alerts) {
 
 /**
  * Road-safety banners for the selected resort and date (black ice, snow chains). Urgent frame:
- * role="alert", ring-2, the level icon and word, and the uppercase title. Hidden without alerts.
+ * role="alert", the .alert box, the level icon and word, and the uppercase title. Hidden without alerts.
  */
 export function renderRoadAlerts(container, road) {
   container.replaceChildren();
@@ -89,23 +85,14 @@ export function renderRoadAlerts(container, road) {
           role: 'alert',
           'data-testid': 'road-alert',
           dataset: { code: a.code },
-          className: `flex items-start gap-3 rounded-3xl px-4 py-3 shadow-sm ring-2 ${lv.banner}`,
+          className: lv.banner,
         },
-        h('span', { className: 'mt-0.5 shrink-0' }, icon(lv.icon, { className: 'h-6 w-6' })),
+        icon(lv.icon, { className: 'icon' }),
         h(
           'div',
-          { className: 'min-w-0' },
-          h(
-            'p',
-            { className: 'flex flex-wrap items-center gap-2 text-base font-extrabold uppercase tracking-wide' },
-            h(
-              'span',
-              { className: `rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${lv.pill}` },
-              lv.word,
-            ),
-            a.title,
-          ),
-          h('p', { className: 'mt-0.5 text-sm' }, a.message),
+          { className: 'alert__body' },
+          h('p', { className: 'alert__title' }, h('span', { className: lv.pill }, lv.word), a.title),
+          h('p', { className: 'alert__text' }, a.message),
         ),
       );
     }),

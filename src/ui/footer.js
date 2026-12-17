@@ -3,8 +3,10 @@ import { formatVersion } from '../lib/buildInfo.js';
 import { SAFETY_DISCLAIMER } from '../config.js';
 
 const COPY = '\u00A9';
-const LINK = 'underline text-white hover:text-ice-200';
-const HEADING = 'mb-2 text-xs font-semibold uppercase tracking-wide text-ice-200';
+const LINK = 'link';
+const HEADING = 'mb-2 t-xs caps font-semibold muted';
+// Links that sit outside a list item are 44 px targets too (list-item links get it from .site-footer li .link).
+const LOOSE_LINK = `${LINK} inline-flex min-h-11 items-center`;
 
 const external = (href, text) => h('a', { href, rel: 'noopener', className: LINK }, text);
 const route = (key, text, props = {}) =>
@@ -15,9 +17,9 @@ function companyColumn(company) {
   return h(
     'div',
     { className: 'space-y-2' },
-    h('p', { className: 'font-semibold text-white' }, name),
+    h('p', { className: 'font-semibold' }, name),
     h('p', {}, `${company.city}, ${company.country}`),
-    h('p', {}, 'Contact: ', h('a', { href: `mailto:${company.email}`, className: LINK }, company.email)),
+    h('p', {}, 'Contact: ', h('a', { href: `mailto:${company.email}`, className: LOOSE_LINK }, company.email)),
   );
 }
 
@@ -75,7 +77,7 @@ export function mountFooter(footerEl, { company, build, year, urls }) {
   footerEl.replaceChildren(
     h(
       'div',
-      { className: 'mx-auto max-w-7xl space-y-6 px-4 py-8' },
+      { className: 'mx-auto max-w-7xl space-y-6 px-4' },
       h(
         'div',
         { className: 'grid grid-cols-1 gap-6 md:grid-cols-3' },
@@ -85,9 +87,13 @@ export function mountFooter(footerEl, { company, build, year, urls }) {
       ),
       h(
         'div',
-        { className: 'flex flex-wrap items-center justify-between gap-2 border-t border-navy-700 pt-4 text-xs' },
+        { className: 'flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-xs' },
         h('p', {}, `${COPY} ${year} ${company.name}`),
-        route('changelog', version, { id: 'footer-version', 'aria-label': `Version ${version} \u2013 what's new` }),
+        route('changelog', version, {
+          id: 'footer-version',
+          className: LOOSE_LINK,
+          'aria-label': `Version ${version} \u2013 what's new`,
+        }),
       ),
     ),
   );

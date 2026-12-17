@@ -88,6 +88,14 @@ describe('renderWeekTimeline', () => {
     expect(container.querySelectorAll('[data-testid="powder-alarm"]')).toHaveLength(1);
   });
 
+  it('the powder pill can wrap inside its 128 px tile: the nowrap pill is about 145 px and would spill over the border', () => {
+    renderWeekTimeline(container, state(), handlers);
+    const pill = container.querySelector('[data-testid="powder-alarm"]');
+    expect(pill.closest('button').classList.contains('w-32')).toBe(true);
+    for (const name of ['max-w-full', 'whitespace-normal', 'px-2'])
+      expect(pill.classList.contains(name), name).toBe(true);
+  });
+
   it('ribbon date equals the list label date', () => {
     renderWeekTimeline(container, state(), handlers);
     const list = document.createElement('ol');

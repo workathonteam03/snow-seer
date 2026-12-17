@@ -3,8 +3,8 @@ import { icon } from './icons.js';
 import { openSkiMapUrl } from '../lib/openSkiMap.js';
 
 const CLASSES = {
-  icon: 'inline-flex items-center rounded p-1 text-sky-700 hover:bg-sky-50 hover:text-sky-800',
-  text: 'inline-flex items-center gap-1 text-sm font-medium text-white underline underline-offset-2 hover:text-ice-100',
+  icon: 'icon-link',
+  text: 'link t-sm inline-flex min-h-11 items-center gap-1',
 };
 
 /** External link to the resort on openskimap.org, or null when no URL can be built. Never put it inside a button. */

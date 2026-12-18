@@ -1,9 +1,8 @@
 import { h } from './dom.js';
 
-const PILL = 'rounded-full px-3 py-1 aria-[current=step]:bg-navy-900 aria-[current=step]:text-white';
-const LINK = `${PILL} hover:bg-ice-100`;
-
-const TRUNCATE = 'block max-w-[10rem] truncate sm:max-w-[16rem]';
+// The look of each item (pill, current step) comes from the .stepbar rules in style.css.
+// A long resort name stays on one line (truncate) in a 44 px item (leading-[2.75rem]).
+const TRUNCATE = 'block max-w-[10rem] truncate leading-[2.75rem] sm:max-w-[16rem]';
 
 const STEPS = [
   { step: 'search', label: 'Search', key: 'search' },
@@ -21,7 +20,8 @@ const STEPS = [
  */
 export function renderStepNav(container, state, hrefs) {
   const nav =
-    container.querySelector('#step-nav') ?? container.appendChild(h('nav', { id: 'step-nav', 'aria-label': 'Steps' }));
+    container.querySelector('#step-nav') ??
+    container.appendChild(h('nav', { id: 'step-nav', className: 'stepbar', 'aria-label': 'Steps' }));
   const list = nav.querySelector('ol') ?? nav.appendChild(h('ol'));
 
   const resortName = state.rows?.find((r) => r.resort.id === state.selectedResortId)?.resort.name;
@@ -31,10 +31,10 @@ export function renderStepNav(container, state, hrefs) {
       const href = hrefs?.[key] ?? null;
       const current = state.step === step ? 'step' : undefined;
       const named = key === 'resort' && state.selectedResortId != null && resortName ? resortName : null;
-      const trunc = named ? `${TRUNCATE} ` : '';
+      const className = named ? TRUNCATE : undefined;
       const item = href
-        ? h('a', { href, className: trunc + LINK, 'aria-current': current, title: named }, named ?? label)
-        : h('span', { className: trunc + PILL, 'aria-current': current, title: named }, named ?? label);
+        ? h('a', { href, className, 'aria-current': current, title: named }, named ?? label)
+        : h('span', { className, 'aria-current': current, title: named }, named ?? label);
       return h('li', {}, item);
     }),
   );

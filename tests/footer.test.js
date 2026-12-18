@@ -14,7 +14,7 @@ const HREFS = {
 
 function footer() {
   document.body.innerHTML =
-    '<footer id="data-licence" class="on-dark"><p>&copy; OpenStreetMap contributors, ODbL, via OpenSkiMap</p></footer><div id="toasts"></div>';
+    '<footer id="data-licence" class="site-footer"><p>&copy; OpenStreetMap contributors, ODbL, via OpenSkiMap</p></footer><div id="toasts"></div>';
   return document.getElementById('data-licence');
 }
 
@@ -45,7 +45,7 @@ describe('mountFooter', () => {
     }
     expect(text).not.toMatch(REMOVED_SERVICE);
     expect(el.dataset.mounted).toBe('true');
-    expect(el.classList.contains('on-dark')).toBe(true);
+    expect(el.classList.contains('site-footer')).toBe(true);
   });
 
   it('links the contact address with mailto', () => {

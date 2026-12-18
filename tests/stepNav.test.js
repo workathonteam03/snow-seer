@@ -24,6 +24,15 @@ describe('renderStepNav', () => {
     bar = shell();
   });
 
+  it('builds a .stepbar nav when the static one is missing, so its items keep the step bar look and 44 px height', () => {
+    document.body.innerHTML = '<div id="step-bar"><div id="search-summary"></div></div>';
+    const fallback = document.getElementById('step-bar');
+    renderStepNav(fallback, { step: 'resorts' }, HREFS);
+    const nav = fallback.querySelector('#step-nav');
+    expect(nav.classList.contains('stepbar')).toBe(true);
+    expect(items(fallback)).toHaveLength(2);
+  });
+
   it.each([
     ['search', 0],
     ['resorts', 1],

@@ -1,22 +1,123 @@
 @import "tailwindcss";
 
-/* Design tokens. The hex values are mirrored in src/ui/palette.js (pinned by tests/palette.test.js). */
+/* Design tokens, the "bluebird day" palette. Every --color-* hex is mirrored in src/ui/palette.js
+   (tests/palette.test.js pins the two lists one to one). */
 @theme {
   --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --color-navy-950: #0a1830;
-  --color-navy-900: #0f2240;
-  --color-navy-800: #17305a;
-  --color-navy-700: #24467a;
-  --color-ice-50: #f4f8fc;
-  --color-ice-100: #e8f1fa;
-  --color-ice-200: #d3e4f5;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+
+  /* Navy: small dark accents only (the brand mark, the primary button, the pressed segment). */
+  --color-night-950: #050a18;
+  --color-night-900: #0a1330;
+  --color-night-800: #111d42;
+  --color-night-700: #1c2b5a;
+
+  /* The morning scene (hero art): clear sky to dawn warmth behind sunlit peaks. */
+  --color-sky-top: #a8d8ff;
+  --color-sky-mid: #d4ecff;
+  --color-sky-horizon: #fde9df;
+  --color-dawn-peach: #ffc9a8;
+  --color-dawn-pink: #ffb8cc;
+  --color-sun: #fff4d6;
+  --color-ridge-far: #c9d8f0;
+  --color-ridge-mid: #9fb6df;
+  --color-ridge-near: #7391c9;
+  --color-ridge-shade: #5a78b3;
+  --color-pine: #2b4a78;
+
+  /* Light grounds and rules. */
+  --color-white: #ffffff;
+  --color-snow-50: #f6f9fd;
+  --color-glacier-50: #f4f8fd;
+  --color-glacier-100: #e8f0fa;
+  --color-frost-100: #e6f1fc;
+  --color-line: #d3e0f0;
+  --color-line-strong: #7a8cab;
+
+  /* Text. */
+  --color-ink: #0b1530;
+  --color-ink-muted: #44526f;
+  --color-snow: #f5f9ff;
+
+  /* The one electric accent: a fill (with on-accent text); as text or a line on light use accent-ink. */
+  --color-accent: #2ee6ff;
+  --color-accent-hover: #8af2ff;
+  --color-accent-ink: #0b6a85;
+  --color-on-accent: #050a18;
+  --color-focus: #0e7490;
+
+  /* Verdicts: graphic colour, ink text on a tint. */
+  --color-go: #15803d;
+  --color-go-ink: #166534;
+  --color-go-tint: #dcfce7;
+  --color-maybe: #c2610a;
+  --color-maybe-ink: #92400e;
+  --color-maybe-tint: #fef3c7;
+  --color-nogo: #dc2626;
+  --color-nogo-ink: #991b1b;
+  --color-nogo-tint: #fee2e2;
+
+  /* Golden ski day. */
+  --color-gold: #facc15;
+  --color-gold-ink: #422006;
+  --color-gold-line: #a16207;
+
+  /* Alerts. */
+  --color-warn-tint: #fef3c7;
+  --color-warn-ink: #78350f;
+  --color-warn-line: #f59e0b;
+  --color-danger-fill: #b91c1c;
+}
+
+/* The non-colour design tokens (names as in the design's tokens.css). */
+:root {
+  --fs-xs: 12px;
+  --lh-xs: 16px;
+  --fs-sm: 14px;
+  --lh-sm: 20px;
+  --fs-md: 16px;
+  --lh-md: 24px;
+  --fs-lg: 20px;
+  --lh-lg: 28px;
+  --fs-xl: 28px;
+  --lh-xl: 34px;
+  --fs-2xl: 44px;
+  --lh-2xl: 48px;
+  --fs-display: clamp(44px, 5.4vw, 76px);
+  --lh-display: 1.02;
+
+  --fw-regular: 400;
+  --fw-semibold: 600;
+  --fw-bold: 800;
+  --fw-black: 900;
+  --tracking-tight: -0.02em;
+  --tracking-caps: 0.06em;
+
+  --r-sm: 8px;
+  --r-md: 16px;
+  --r-lg: 32px;
+  --r-pill: 999px;
+
+  --shadow-1: 0 1px 2px rgb(11 21 48 / 0.06), 0 6px 20px rgb(30 64 120 / 0.1);
+  --shadow-2: 0 2px 6px rgb(11 21 48 / 0.08), 0 20px 48px rgb(30 64 120 / 0.18);
+  --shadow-glow: 0 0 0 1px rgb(11 106 133 / 0.6), 0 0 18px rgb(46 230 255 / 0.75);
+
+  --tap: 44px;
+  --field-h: 52px;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --dur-press: 120ms;
+  --dur-fast: 160ms;
+  --dur-base: 240ms;
+  --snowfall-dur: 14s;
 }
 
 @layer base {
   body {
     font-family: var(--font-sans);
-    background-color: var(--color-ice-50);
-    color: var(--color-navy-900);
+    background-color: var(--color-snow-50);
+    color: var(--color-ink);
   }
 
   html {
@@ -25,32 +126,1089 @@
 
   /* Visible keyboard focus on every control (D13). */
   :where(a, button, input, select, summary, [tabindex]):focus-visible {
-    outline: 3px solid var(--color-sky-600);
+    outline: 3px solid var(--color-focus);
     outline-offset: 2px;
-  }
-
-  .on-dark :where(a, button, input, select, summary, [tabindex]):focus-visible {
-    outline-color: #fff;
-  }
-
-  /* White surfaces inside the dark hero (the location pill, the controls panel) need the dark outline back. */
-  .on-dark .on-light :where(a, button, input, select, summary, [tabindex]):focus-visible,
-  .on-dark :where(a, button, input, select, summary, [tabindex]).on-light:focus-visible {
-    outline-color: var(--color-sky-600);
-  }
-
-  /* The location field is the pill, not its borderless input, so the pill carries the ring (#33). */
-  .location-pill:focus-within {
-    outline: 3px solid var(--color-sky-600);
-    outline-offset: 2px;
-  }
-
-  .location-pill input:focus-visible {
-    outline: none;
   }
 
   summary {
     cursor: pointer;
+  }
+}
+
+/* Shared pieces: the design's component classes. Tailwind utilities on the same element win (layout). */
+@layer components {
+  /* ---------- Type ---------- */
+  .t-display {
+    font-size: var(--fs-display);
+    line-height: var(--lh-display);
+    font-weight: var(--fw-black);
+    letter-spacing: var(--tracking-tight);
+    text-wrap: balance;
+  }
+
+  .t-xl {
+    font-size: var(--fs-xl);
+    line-height: var(--lh-xl);
+    font-weight: var(--fw-bold);
+  }
+
+  .t-lg {
+    font-size: var(--fs-lg);
+    line-height: var(--lh-lg);
+    font-weight: var(--fw-bold);
+  }
+
+  .t-sm {
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+
+  .t-xs {
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+  }
+
+  .caps {
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .muted {
+    color: var(--color-ink-muted);
+  }
+
+  /* ---------- Icons (24 x 24 viewBox, stroke 2, round, currentColor) ---------- */
+  .icon {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    vertical-align: middle;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .icon--sm {
+    width: 16px;
+    height: 16px;
+  }
+
+  .icon--lg {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* ---------- Surfaces ---------- */
+  .card {
+    padding: 24px;
+    border-radius: var(--r-lg);
+    background: var(--color-white);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-1);
+  }
+
+  .card-title {
+    font-size: var(--fs-lg);
+    line-height: var(--lh-lg);
+    font-weight: var(--fw-bold);
+  }
+
+  .row-card {
+    padding: 16px;
+    border-radius: var(--r-md);
+    background: var(--color-white);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-1);
+  }
+
+  /* The decision card is a white card lifted above the others; its dividers are divide-y utilities. */
+  .decision-card {
+    box-shadow: var(--shadow-2);
+  }
+
+  /* Stat tile, nested in a card (radius 32 - padding 24 = 8). */
+  .tile {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 4px;
+    min-width: 0;
+    padding: 12px;
+    border-radius: var(--r-sm);
+    background: var(--color-glacier-100);
+    color: var(--color-ink);
+    text-align: center;
+  }
+
+  .tile__value {
+    font-size: clamp(14px, 4.5vw, var(--fs-xl));
+    line-height: var(--lh-xl);
+    font-weight: var(--fw-bold);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .tile__label {
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+    color: var(--color-ink-muted);
+  }
+
+  /* ---------- Links ---------- */
+  .link {
+    color: var(--color-accent-ink);
+    font-weight: var(--fw-semibold);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    border-radius: var(--r-sm);
+  }
+
+  .icon-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--tap);
+    min-height: var(--tap);
+    border-radius: var(--r-sm);
+    color: var(--color-accent-ink);
+  }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: var(--tap);
+    padding: 0 20px;
+    border: 1px solid transparent;
+    border-radius: var(--r-pill);
+    font-size: var(--fs-md);
+    line-height: var(--lh-md);
+    font-weight: var(--fw-semibold);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      transform var(--dur-press) var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-base) var(--ease-out);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* The one hero action: navy with the electric glow and an electric arrow. */
+  .btn--primary {
+    background: var(--color-night-900);
+    color: var(--color-snow);
+    box-shadow: var(--shadow-glow);
+  }
+
+  .btn--primary .icon {
+    color: var(--color-accent);
+  }
+
+  .btn--lg {
+    width: 100%;
+    min-height: 60px;
+    font-size: var(--fs-lg);
+    line-height: var(--lh-lg);
+    font-weight: var(--fw-bold);
+  }
+
+  /* Solid ink: secondary actions (Compare). */
+  .btn--dark {
+    background: var(--color-ink);
+    color: var(--color-white);
+  }
+
+  /* Outline: quiet actions. */
+  .btn--ghost {
+    background: var(--color-white);
+    color: var(--color-ink);
+    border-color: var(--color-line-strong);
+  }
+
+  /* A destructive retry on a red notice. */
+  .btn--danger {
+    background: var(--color-danger-fill);
+    color: var(--color-white);
+  }
+
+  /* Close and dismiss buttons: a glyph in a 44 px target. */
+  .btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--tap);
+    min-height: var(--tap);
+    border: 0;
+    border-radius: var(--r-pill);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  /* ---------- Chips and status pills ---------- */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 12px;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--color-line);
+    background: var(--color-glacier-100);
+    color: var(--color-ink-muted);
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+    font-weight: var(--fw-semibold);
+    white-space: nowrap;
+  }
+
+  /* Status pill: icon + word, never colour alone (ink on tint, 6:1 or better). */
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 12px 4px 8px;
+    border-radius: var(--r-pill);
+    border: 1px solid;
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+    font-weight: var(--fw-bold);
+    letter-spacing: var(--tracking-caps);
+    white-space: nowrap;
+  }
+
+  .status .icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .status--go {
+    background: var(--color-go-tint);
+    color: var(--color-go-ink);
+    border-color: var(--color-go);
+  }
+
+  .status--maybe {
+    background: var(--color-maybe-tint);
+    color: var(--color-maybe-ink);
+    border-color: var(--color-maybe);
+  }
+
+  .status--nogo {
+    background: var(--color-nogo-tint);
+    color: var(--color-nogo-ink);
+    border-color: var(--color-nogo);
+  }
+
+  .status--unknown {
+    background: var(--color-glacier-100);
+    color: var(--color-ink-muted);
+    border-color: var(--color-line-strong);
+  }
+
+  /* POWDER ALARM: electric and glowing with a gentle pulse (off for reduced motion); navy on cyan 13:1. */
+  .powder-alarm {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 12px;
+    border-radius: var(--r-pill);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    box-shadow: var(--shadow-glow);
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+    font-weight: var(--fw-black);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    white-space: nowrap;
+    animation: snowseer-powder-glow 2s ease-in-out infinite;
+  }
+
+  /* GOLDEN SKI DAY: dark gold ink on gold 9.5:1, edged so it holds on white. */
+  .golden {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 12px;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--color-gold-line);
+    background: var(--color-gold);
+    color: var(--color-gold-ink);
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+    font-weight: var(--fw-black);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* The Details sentence "Golden ski day: ...": ink on white with a gold edge. */
+  .golden-line {
+    padding: 8px 12px;
+    border-left: 4px solid var(--color-gold-line);
+    border-radius: var(--r-sm);
+    background: var(--color-white);
+    color: var(--color-ink);
+  }
+
+  /* ---------- Score ring ----------
+     <div class="score-ring score-ring--lg is-go" role="img" aria-label="GO, score 91 out of 100">
+       <svg viewBox="0 0 120 120"><circle class="score-ring__track"/><circle class="score-ring__arc"/></svg>
+       <span class="score-ring__value">91</span></div>
+     dashoffset = 326.73 x (1 - score / 100). */
+  .score-ring {
+    --ring: var(--color-line-strong);
+    --ring-text: var(--color-ink);
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+  }
+
+  .score-ring svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .score-ring__track {
+    fill: none;
+    stroke: var(--color-line);
+    stroke-width: 10;
+  }
+
+  .score-ring__arc {
+    fill: none;
+    stroke: var(--ring);
+    stroke-width: 10;
+    stroke-linecap: round;
+  }
+
+  .score-ring__value {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    color: var(--ring-text);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    font-weight: var(--fw-bold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .score-ring--lg {
+    width: 184px;
+    height: 184px;
+  }
+
+  .score-ring--lg .score-ring__track,
+  .score-ring--lg .score-ring__arc {
+    stroke-width: 9;
+  }
+
+  .score-ring--lg .score-ring__value {
+    font-size: var(--fs-2xl);
+    line-height: var(--lh-2xl);
+    font-weight: var(--fw-black);
+  }
+
+  /* The big ring carries the status word (GO, MAYBE, NO-GO) instead of a number. */
+  .score-ring--lg .score-ring__value--word {
+    font-size: var(--fs-xl);
+    line-height: var(--lh-xl);
+    font-weight: var(--fw-black);
+  }
+
+  .score-ring.is-go {
+    --ring: var(--color-go);
+    --ring-text: var(--color-go-ink);
+  }
+
+  .score-ring.is-maybe {
+    --ring: var(--color-maybe);
+    --ring-text: var(--color-maybe-ink);
+  }
+
+  .score-ring.is-nogo {
+    --ring: var(--color-nogo);
+    --ring-text: var(--color-nogo-ink);
+  }
+
+  /* ---------- Form controls ---------- */
+  .label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    font-weight: var(--fw-semibold);
+    color: var(--color-ink-muted);
+  }
+
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--field-h);
+    padding: 0 16px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--r-sm);
+    background: var(--color-glacier-50);
+    color: var(--color-ink);
+    transition: border-color var(--dur-fast) var(--ease-out);
+  }
+
+  .field > .icon {
+    color: var(--color-accent-ink);
+  }
+
+  .field input,
+  .field select {
+    flex: 1;
+    min-width: 0;
+    min-height: calc(var(--field-h) - 2px);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-ink);
+    font-size: var(--fs-md);
+    line-height: var(--lh-md);
+    outline: none;
+  }
+
+  .field input::placeholder {
+    color: var(--color-ink-muted);
+    opacity: 1;
+  }
+
+  /* The field is the visible control, so it carries the focus ring and its input draws none (#33). */
+  .field input:focus-visible {
+    outline: none;
+  }
+
+  .field:focus-within {
+    border-color: var(--color-focus);
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* A select with its own chevron: the native arrow is hidden. */
+  .field--select {
+    position: relative;
+  }
+
+  .field--select select {
+    appearance: none;
+    padding-right: 28px;
+  }
+
+  .field--select > svg:last-child {
+    position: absolute;
+    right: 16px;
+    pointer-events: none;
+    color: var(--color-ink-muted);
+  }
+
+  .hint {
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+    color: var(--color-ink-muted);
+  }
+
+  /* Today / Tomorrow. */
+  .segmented {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--r-pill);
+    background: var(--color-glacier-100);
+  }
+
+  .segmented button {
+    min-height: var(--tap);
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: transparent;
+    color: var(--color-ink);
+    font-weight: var(--fw-semibold);
+    cursor: pointer;
+    transition:
+      transform var(--dur-press) var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out);
+  }
+
+  .segmented button:active {
+    transform: scale(0.97);
+  }
+
+  .segmented button[aria-pressed="true"] {
+    background: var(--color-ink);
+    color: var(--color-white);
+  }
+
+  /* Compare checkbox: the whole label is the 44 px target. */
+  .check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--tap);
+    padding: 0 16px 0 12px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--r-pill);
+    color: var(--color-ink);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    font-weight: var(--fw-semibold);
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out);
+  }
+
+  .check input {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--color-accent-ink);
+  }
+
+  .check:has(input:checked) {
+    background: var(--color-glacier-100);
+    border-color: var(--color-accent-ink);
+  }
+
+  .check:has(input:disabled) {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* The geocoder's match and preview buttons. */
+  .place-option {
+    min-height: var(--tap);
+    padding: 8px 12px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--r-sm);
+    background: var(--color-white);
+    color: var(--color-ink);
+    text-align: left;
+  }
+
+  /* ---------- Step bar ---------- */
+  .stepbar ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--r-pill);
+    background: var(--color-white);
+    border: 1px solid var(--color-line);
+    box-shadow: var(--shadow-1);
+    width: fit-content;
+  }
+
+  .stepbar a,
+  .stepbar span {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    padding: 0 16px;
+    border-radius: var(--r-pill);
+    color: var(--color-ink-muted);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    font-weight: var(--fw-semibold);
+    text-decoration: none;
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out);
+  }
+
+  .stepbar [aria-current="step"] {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font-weight: var(--fw-bold);
+  }
+
+  /* ---------- Alerts (weather and road) ---------- */
+  .alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px;
+    border: 2px solid;
+    border-radius: var(--r-md);
+    color: var(--color-ink);
+  }
+
+  .alert > .icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .alert__body {
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+  }
+
+  .alert__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--fs-md);
+    line-height: var(--lh-md);
+    font-weight: var(--fw-black);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+  }
+
+  .alert__text {
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    max-width: 65ch;
+  }
+
+  .alert__level {
+    display: inline-flex;
+    padding: 0 8px;
+    border-radius: var(--r-pill);
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+    font-weight: var(--fw-bold);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .alert--warning {
+    background: var(--color-warn-tint);
+    color: var(--color-warn-ink);
+    border-color: var(--color-warn-line);
+  }
+
+  .alert--warning .alert__level {
+    background: var(--color-warn-ink);
+    color: var(--color-warn-tint);
+  }
+
+  .alert--danger {
+    background: var(--color-nogo-tint);
+    color: var(--color-nogo-ink);
+    border-color: var(--color-nogo);
+  }
+
+  .alert--danger .alert__level {
+    background: var(--color-danger-fill);
+    color: var(--color-white);
+  }
+
+  /* ---------- Notices and toasts (the notice centre) ---------- */
+  .notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 16px;
+    border: 1px solid;
+    border-radius: var(--r-md);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+
+  .notice--warning {
+    background: var(--color-warn-tint);
+    color: var(--color-warn-ink);
+    border-color: var(--color-warn-line);
+  }
+
+  .notice--info {
+    background: var(--color-glacier-100);
+    color: var(--color-ink);
+    border-color: var(--color-accent-ink);
+  }
+
+  .notice--success {
+    background: var(--color-go-tint);
+    color: var(--color-go-ink);
+    border-color: var(--color-go);
+  }
+
+  .notice--error {
+    background: var(--color-nogo-tint);
+    color: var(--color-nogo-ink);
+    border-color: var(--color-nogo);
+  }
+
+  .toast {
+    border: 1px solid var(--color-line);
+    border-left-width: 4px;
+    border-radius: var(--r-md);
+    background: var(--color-white);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-2);
+  }
+
+  .toast--warning {
+    border-left-color: var(--color-warn-line);
+  }
+
+  .toast--info {
+    border-left-color: var(--color-accent-ink);
+  }
+
+  .toast--success {
+    border-left-color: var(--color-go);
+  }
+
+  .toast--error {
+    border-left-color: var(--color-nogo);
+  }
+
+  /* The decision summary box: a tint ground with status ink text. */
+  .summary {
+    padding: 12px;
+    border: 1px solid;
+    border-radius: var(--r-sm);
+  }
+
+  .summary--go {
+    background: var(--color-go-tint);
+    color: var(--color-go-ink);
+    border-color: var(--color-go);
+  }
+
+  .summary--maybe {
+    background: var(--color-maybe-tint);
+    color: var(--color-maybe-ink);
+    border-color: var(--color-maybe);
+  }
+
+  .summary--nogo {
+    background: var(--color-nogo-tint);
+    color: var(--color-nogo-ink);
+    border-color: var(--color-nogo);
+  }
+
+  .summary--unknown {
+    background: var(--color-glacier-100);
+    color: var(--color-ink-muted);
+    border-color: var(--color-line-strong);
+  }
+
+  /* ---------- Shell: header, hero, footer ---------- */
+  /* The sky blue of the hero's top stop, so on the Search screen the header flows into the sky. */
+  .site-header {
+    background: var(--color-sky-top);
+    color: var(--color-ink);
+  }
+
+  .site-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    background: var(--color-sky-mid);
+    padding-bottom: clamp(48px, 10vw, 160px);
+  }
+
+  .search-card {
+    display: grid;
+    gap: 24px;
+    container-type: inline-size;
+    box-shadow: var(--shadow-2);
+  }
+
+  .hero-title {
+    font-size: var(--fs-display);
+    line-height: var(--lh-display);
+    font-weight: var(--fw-black);
+    letter-spacing: var(--tracking-tight);
+    text-wrap: balance;
+  }
+
+  .hero-lead {
+    max-width: 46ch;
+    margin-top: 16px;
+    color: var(--color-ink-muted);
+    font-size: var(--fs-lg);
+    line-height: var(--lh-lg);
+  }
+
+  /* Snowfall: white flakes with a faint blue edge so they read on a bright sky (hero only). */
+  .snowfall {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.9;
+    background-image:
+      radial-gradient(circle at 24px 40px, var(--color-white) 0 1.5px, var(--color-ridge-far) 2px, transparent 2.5px),
+      radial-gradient(circle at 150px 110px, var(--color-white) 0 2px, var(--color-ridge-far) 2.5px, transparent 3px),
+      radial-gradient(circle at 90px 200px, var(--color-white) 0 1px, var(--color-ridge-far) 1.5px, transparent 2px),
+      radial-gradient(circle at 210px 20px, var(--color-white) 0 1.5px, var(--color-ridge-far) 2px, transparent 2.5px),
+      radial-gradient(circle at 60px 130px, var(--color-white) 0 1px, var(--color-ridge-far) 1.5px, transparent 2px),
+      radial-gradient(circle at 280px 260px, var(--color-white) 0 2.5px, var(--color-ridge-far) 3px, transparent 3.5px);
+    background-size: 240px 240px, 240px 240px, 240px 240px, 320px 320px, 320px 320px, 360px 360px;
+    animation: snowfall var(--snowfall-dur) linear infinite;
+  }
+
+  /* A light plate behind text that sits on a scene (the decision banner): ink on 92% white. */
+  .scene-plate {
+    border-radius: var(--r-md);
+    background: rgb(255 255 255 / 0.92);
+    color: var(--color-ink);
+  }
+
+  .site-footer {
+    background: linear-gradient(180deg, var(--color-frost-100), var(--color-sky-horizon));
+    padding-block: 48px;
+    border-top: 1px solid var(--color-line);
+    color: var(--color-ink);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+
+  .site-footer li .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+  }
+
+  .avatar {
+    background: var(--color-glacier-100);
+  }
+
+  /* ---------- Resort list ---------- */
+  .rank-badge {
+    display: grid;
+    place-items: center;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 6px;
+    border-radius: var(--r-pill);
+    background: var(--color-ink);
+    color: var(--color-white);
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+    font-weight: var(--fw-bold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .resort-card {
+    padding: 16px;
+    border-radius: var(--r-md);
+    background: var(--color-white);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-1);
+    cursor: pointer;
+    transition:
+      box-shadow var(--dur-base) var(--ease-out),
+      transform var(--dur-base) var(--ease-out);
+  }
+
+  .resort-card[aria-current="true"] {
+    outline: 2px solid var(--color-accent-ink);
+    outline-offset: -2px;
+  }
+
+  .resort-title {
+    color: var(--color-ink);
+    font-size: var(--fs-lg);
+    line-height: var(--lh-lg);
+    font-weight: var(--fw-bold);
+    text-decoration: none;
+    border-radius: var(--r-sm);
+  }
+
+  /* In the desktop table the name is a table-cell link, not a card heading: it keeps the cell's small size. */
+  .data-table .resort-title {
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+
+  .resort-meta {
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+    color: var(--color-ink-muted);
+  }
+
+  .resort-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .data-table thead {
+    background: var(--color-glacier-100);
+  }
+
+  .data-table th {
+    color: var(--color-ink-muted);
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+  }
+
+  .data-table tbody tr + tr {
+    border-top: 1px solid var(--color-line);
+  }
+
+  .data-table tbody tr[aria-selected="true"] {
+    background: var(--color-glacier-100);
+    box-shadow: inset 0 0 0 2px var(--color-accent-ink);
+  }
+
+  .data-table input[type="checkbox"] {
+    accent-color: var(--color-accent-ink);
+  }
+
+  /* ---------- Week outlook, hourly chart, compare ---------- */
+  .week-day {
+    border: 1px solid var(--color-line);
+    border-radius: var(--r-sm);
+    background: var(--color-glacier-50);
+    color: var(--color-ink);
+  }
+
+  .week-day[aria-pressed="true"] {
+    border: 2px solid var(--color-accent-ink);
+    background: var(--color-glacier-100);
+  }
+
+  .week-day--golden {
+    border: 2px solid var(--color-gold-line);
+  }
+
+  /* The pressed rule above has a higher specificity than .week-day--golden: keep the gold edge, add the ring. */
+  .week-day--golden[aria-pressed="true"] {
+    border-color: var(--color-gold-line);
+    box-shadow: 0 0 0 2px var(--color-accent-ink);
+  }
+
+  .chart-panel {
+    border: 1px solid var(--color-line);
+    border-radius: var(--r-md);
+    background: var(--color-white);
+    color: var(--color-ink);
+  }
+
+  .chart-hint {
+    background: var(--color-glacier-100);
+    color: var(--color-ink);
+  }
+
+  /* A small navy accent per the brand: the chart tooltip. */
+  .chart-tip {
+    background: var(--color-ink);
+    color: var(--color-white);
+  }
+
+  .mini-card {
+    border: 1px solid var(--color-line);
+    border-radius: var(--r-sm);
+    background: var(--color-glacier-100);
+    color: var(--color-ink);
+  }
+
+  .dialog-scrim {
+    background: rgb(5 10 24 / 0.55);
+  }
+}
+
+/* Hover (pointer devices only). */
+@media (hover: hover) and (pointer: fine) {
+  .btn--primary:hover:not(:disabled),
+  .btn--dark:hover:not(:disabled) {
+    background: var(--color-night-700);
+  }
+
+  .btn--ghost:hover:not(:disabled) {
+    border-color: var(--color-accent-ink);
+    background: var(--color-glacier-50);
+  }
+
+  .btn--danger:hover:not(:disabled) {
+    background: var(--color-nogo-ink);
+  }
+
+  .btn-icon:hover,
+  .icon-link:hover,
+  .place-option:hover {
+    background: var(--color-glacier-100);
+  }
+
+  .link:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .segmented button:hover:not([aria-pressed="true"]) {
+    background: var(--color-white);
+  }
+
+  .check:hover {
+    border-color: var(--color-accent-ink);
+  }
+
+  .stepbar a:hover:not([aria-current="step"]) {
+    background: var(--color-glacier-100);
+    color: var(--color-ink);
+  }
+
+  .field:hover:not(:focus-within) {
+    border-color: var(--color-accent-ink);
+  }
+
+  .resort-card:hover {
+    box-shadow: var(--shadow-2);
+    transform: translateY(-2px);
+  }
+
+  .resort-card:hover .resort-title,
+  .data-table tbody tr:hover .resort-title {
+    text-decoration: underline;
+  }
+
+  .data-table tbody tr:hover {
+    background: var(--color-glacier-50);
+  }
+
+  .week-day:hover:not([aria-pressed="true"]) {
+    background: var(--color-glacier-100);
+  }
+
+  .data-table tbody tr[aria-selected="true"]:hover {
+    background: var(--color-glacier-100);
   }
 }
 
@@ -82,7 +1240,7 @@
   font-weight: 600;
 }
 .prose-lite a {
-  color: var(--color-navy-700);
+  color: var(--color-accent-ink);
   text-decoration: underline;
 }
 .prose-lite a:not([href]) {
@@ -92,7 +1250,7 @@
 .prose-lite code {
   font-family: ui-monospace, monospace;
   font-size: 0.85em;
-  background: #f1f5f9;
+  background: var(--color-glacier-100);
   padding: 0 0.2rem;
   border-radius: 0.2rem;
 }
@@ -101,8 +1259,8 @@
   display: inline-block;
   width: 1rem;
   height: 1rem;
-  border: 2px solid var(--color-ice-200);
-  border-top-color: var(--color-navy-700);
+  border: 2px solid var(--color-line);
+  border-top-color: var(--color-accent-ink);
   border-radius: 9999px;
   animation: snowseer-spin 0.8s linear infinite;
   vertical-align: -0.15rem;
@@ -113,18 +1271,14 @@
   }
 }
 
-/* POWDER ALARM badge: a static sky glow plus a gentle pulse (off for reduced motion). */
-.powder-alarm {
-  box-shadow: 0 0 0 2px rgb(56 189 248 / 0.55), 0 0 12px 2px rgb(56 189 248 / 0.45);
-  animation: snowseer-powder-glow 2s ease-in-out infinite;
-}
+/* POWDER ALARM keyframes: the glow brightens and eases back (the pulse is off for reduced motion). */
 @keyframes snowseer-powder-glow {
   0%,
   100% {
-    box-shadow: 0 0 0 2px rgb(56 189 248 / 0.55), 0 0 12px 2px rgb(56 189 248 / 0.45);
+    box-shadow: 0 0 0 1px rgb(11 106 133 / 0.6), 0 0 12px 2px rgb(46 230 255 / 0.5);
   }
   50% {
-    box-shadow: 0 0 0 3px rgb(125 211 252 / 0.9), 0 0 20px 6px rgb(56 189 248 / 0.7);
+    box-shadow: 0 0 0 2px rgb(11 106 133 / 0.6), 0 0 22px 6px rgb(46 230 255 / 0.85);
   }
 }
 
@@ -139,7 +1293,16 @@
   }
   50% {
     transform: scale(1.02);
-    box-shadow: 0 0 0 4px rgb(56 189 248 / 0.45);
+    box-shadow: 0 0 0 4px rgb(46 230 255 / 0.45);
+  }
+}
+
+@keyframes snowfall {
+  from {
+    background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0;
+  }
+  to {
+    background-position: 24px 240px, -16px 240px, 12px 240px, -24px 320px, 20px 320px, 30px 360px;
   }
 }
 
@@ -155,5 +1318,13 @@
   }
   .notice-pulse {
     animation: none;
+  }
+  .snowfall {
+    animation: none;
+  }
+  .btn:active:not(:disabled),
+  .segmented button:active,
+  .resort-card:hover {
+    transform: none;
   }
 }

@@ -90,7 +90,7 @@ describe('renderResortCards', () => {
     renderResortCards(container, state(), handlers);
     const link = [...container.querySelectorAll('a')].find((a) => a.textContent === 'Mid Alp');
     expect(link.getAttribute('href')).toBe('#/resort/mid');
-    expect(link.className).toContain('font-semibold');
+    expect(link.classList.contains('resort-title')).toBe(true);
     expect([...container.querySelectorAll('button')].some((b) => b.textContent === 'Mid Alp')).toBe(false);
   });
 
@@ -113,6 +113,20 @@ describe('renderResortCards', () => {
     renderResortCards(container, state({ selectedResortId: 'mid' }), handlers);
     expect(container.querySelector('li[data-resort-id="mid"]').getAttribute('aria-current')).toBe('true');
     expect(container.querySelectorAll('[aria-current]')).toHaveLength(1);
+    // The selected look comes from the [aria-current] rule in style.css, not from a colour class.
+    for (const li of container.querySelectorAll('li')) expect(li.className).toBe('resort-card');
+  });
+
+  it('each card is a .resort-card with a ranked badge, a golden pill and a compare label.check', () => {
+    renderResortCards(container, state(), handlers);
+    const li = container.querySelector('li[data-resort-id="near"]');
+    expect(li.querySelector('.rank-badge').getAttribute('aria-label')).toBe('Rank 1');
+    expect(li.querySelector('.golden').textContent).toBe('Golden ski day Thu 17 Dec');
+    const label = li.querySelector('label.check');
+    expect(label.querySelector('input[type="checkbox"]').getAttribute('aria-label')).toBe('Compare Near Hill');
+    expect(label.textContent).toBe('Compare');
+    expect(li.querySelector('.status')).not.toBeNull();
+    expect(li.querySelector('.score-ring')).not.toBeNull();
   });
 
   it('loading / empty texts', () => {
@@ -168,7 +182,7 @@ describe('renderResortCards', () => {
     const original = link.parentElement.nextElementSibling;
     expect(original.tagName).toBe('P');
     expect(original.textContent).toBe('Уязы-Тау');
-    expect(original.className).toBe('text-xs text-slate-600');
+    expect(original.className).toBe('resort-meta');
     expect(original.nextElementSibling.textContent).toContain('km, straight line');
   });
 
@@ -260,6 +274,13 @@ describe('renderTable', () => {
     expect(ol.textContent).toContain('Golden ski day Thu 17 Dec');
   });
 
+  it('is a .data-table whose golden pill is a .golden', () => {
+    renderTable(container, state(), handlers);
+    expect(container.querySelector('table').classList.contains('data-table')).toBe(true);
+    expect(container.querySelector('tbody tr td:last-child .golden').textContent).toBe('Thu 17 Dec');
+    expect(container.querySelector('tbody tr').className).toBe('cursor-pointer');
+  });
+
   it('the selected row has aria-selected="true"', () => {
     renderTable(container, state({ selectedResortId: 'mid' }), handlers);
     const sel = [...container.querySelectorAll('tbody tr')].filter((tr) => tr.getAttribute('aria-selected') === 'true');
@@ -288,7 +309,7 @@ describe('renderTable', () => {
     const cellOf = (id) => container.querySelector(`a[href="#/resort/${id}"]`).closest('td');
     const original = cellOf('u').querySelector('span.block');
     expect(original.textContent).toBe('<b>Уязы-Тау</b>');
-    expect(original.className).toBe('block text-xs font-normal text-slate-600');
+    expect(original.className).toBe('block resort-meta');
     expect(original.previousElementSibling.querySelector('a').textContent).toBe('Uyazy-Tau');
     expect(container.querySelector('b')).toBeNull();
     expect(cellOf('n').querySelector('span.block')).toBeNull();
@@ -472,14 +493,14 @@ describe('whole row / tile opens the resort', () => {
     render(container, state({ rows: [withMap()] }), handlers);
   };
   const cases = [
-    ['tile', renderResortCards, 'ol', 'li', 'p.text-xs'],
-    ['row', renderTable, 'div', 'tbody tr', 'td:last-child'],
+    ['tile', renderResortCards, 'ol', 'li', 'p.resort-meta', 'resort-card'],
+    ['row', renderTable, 'div', 'tbody tr', 'td:last-child', 'cursor-pointer'],
   ];
 
-  it.each(cases)('clicking a non-interactive area of the %s navigates', (_n, render, tag, rowSel, areaSel) => {
+  it.each(cases)('clicking a non-interactive area of the %s navigates', (_n, render, tag, rowSel, areaSel, pointer) => {
     setup(render, tag);
     const row = container.querySelector(rowSel);
-    expect(row.classList.contains('cursor-pointer')).toBe(true);
+    expect(row.classList.contains(pointer)).toBe(true);
     container.querySelector(areaSel).click();
     expect(window.location.hash).toBe('#/resort/near');
   });

@@ -7,7 +7,7 @@ import { liftsRunsLabel } from '../lib/resortFacts.js';
 import { EMPTY_LIST_MESSAGE } from './emptyState.js';
 import { rowNavigate } from './rowNav.js';
 
-const TH = 'px-2 py-3 text-left text-xs font-semibold uppercase tracking-wide text-navy-800';
+const TH = 'px-2 py-3 text-left';
 const TD_WRAP = 'px-2 py-2.5 text-sm';
 const TD = `${TD_WRAP} whitespace-nowrap`;
 
@@ -19,7 +19,7 @@ export function renderTable(container, state, handlers) {
     container.replaceChildren(
       h(
         'p',
-        { className: 'p-6 text-sm text-slate-600' },
+        { className: 'p-6 t-sm muted' },
         h('span', { className: 'spinner mr-2', 'aria-hidden': 'true' }),
         'Finding ski resorts nearby…',
       ),
@@ -28,11 +28,7 @@ export function renderTable(container, state, handlers) {
   }
   if (rows.length === 0) {
     container.replaceChildren(
-      h(
-        'p',
-        { className: 'p-6 text-sm text-slate-600' },
-        state.location == null ? EMPTY_LIST_MESSAGE : 'No resorts loaded yet.',
-      ),
+      h('p', { className: 'p-6 t-sm muted' }, state.location == null ? EMPTY_LIST_MESSAGE : 'No resorts loaded yet.'),
     );
     return;
   }
@@ -46,17 +42,17 @@ export function renderTable(container, state, handlers) {
     return h(
       'tr',
       {
-        className: `cursor-pointer ${selected ? 'bg-ice-100 ring-2 ring-inset ring-navy-800' : 'hover:bg-ice-50'}`,
+        className: 'cursor-pointer',
         'aria-selected': selected ? 'true' : 'false',
         onClick: rowNavigate(handlers.resortHref(resort.id)),
       },
-      h('td', { className: `${TD} font-bold tabular-nums text-navy-900` }, String(i + 1)),
+      h('td', { className: `${TD} font-bold tabular-nums` }, String(i + 1)),
       h(
         'td',
         { className: TD },
         h('input', {
           type: 'checkbox',
-          className: 'h-4 w-4 accent-navy-800',
+          className: 'h-4 w-4',
           'aria-label': `Compare ${resort.name}`,
           checked,
           disabled: full && !checked,
@@ -73,19 +69,15 @@ export function renderTable(container, state, handlers) {
             'a',
             {
               href: handlers.resortHref(resort.id),
-              className: 'text-left font-semibold text-navy-900 wrap-anywhere hover:underline',
+              className: 'resort-title text-left wrap-anywhere',
             },
             resort.name,
           ),
           openSkiMapLink(resort),
           !loading.weather && powderAlarm ? powderBadge({ size: 'sm' }) : null,
         ),
-        resort.originalName
-          ? h('span', { className: 'block text-xs font-normal text-slate-600' }, resort.originalName)
-          : null,
-        size
-          ? h('span', { 'data-testid': 'resort-size', className: 'block text-xs font-normal text-slate-600' }, size)
-          : null,
+        resort.originalName ? h('span', { className: 'block resort-meta' }, resort.originalName) : null,
+        size ? h('span', { 'data-testid': 'resort-size', className: 'block resort-meta' }, size) : null,
       ),
       h('td', { className: `${TD} text-right tabular-nums` }, fmtValue(resort.distanceKm, 1)),
       h('td', { className: `${TD} text-right tabular-nums` }, loading.weather ? '…' : fmtValue(c?.temperatureC, 1)),
@@ -106,10 +98,7 @@ export function renderTable(container, state, handlers) {
         goldenDay
           ? h(
               'span',
-              {
-                className:
-                  'inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-800 ring-1 ring-indigo-200',
-              },
+              { className: 'golden' },
               icon('star', { className: 'h-3.5 w-3.5' }),
               formatDayLabel(goldenDay.date),
             )
@@ -120,10 +109,10 @@ export function renderTable(container, state, handlers) {
 
   const table = h(
     'table',
-    { className: 'min-w-full divide-y divide-ice-200 text-navy-900' },
+    { className: 'data-table min-w-full' },
     h(
       'thead',
-      { className: 'bg-ice-100' },
+      {},
       h(
         'tr',
         {},
@@ -145,7 +134,7 @@ export function renderTable(container, state, handlers) {
         h('th', { className: TH, scope: 'col' }, 'Golden ski day'),
       ),
     ),
-    h('tbody', { className: 'divide-y divide-ice-100' }, ...body),
+    h('tbody', {}, ...body),
   );
   container.replaceChildren(table);
 }

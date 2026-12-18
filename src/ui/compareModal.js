@@ -17,7 +17,7 @@ const hasScore = (r) => typeof r.score === 'number' && r.decision.status !== 'UN
 function miniCard(r) {
   return h(
     'div',
-    { 'data-testid': 'compare-card', className: 'overflow-hidden rounded-2xl bg-ice-50 ring-1 ring-ice-200' },
+    { 'data-testid': 'compare-card', className: 'mini-card overflow-hidden' },
     h('div', { className: 'h-16' }, mountainScene({ variant: 'banner', seed: r.resort.id })),
     h(
       'div',
@@ -25,7 +25,7 @@ function miniCard(r) {
       h(
         'div',
         { className: 'min-w-0 space-y-1' },
-        h('p', { className: 'truncate font-semibold text-navy-900' }, r.resort.name),
+        h('p', { className: 'truncate font-semibold' }, r.resort.name),
         statusBadge(r.decision.status),
       ),
       scoreRing(r.score, r.decision.status, { size: 'sm' }),
@@ -61,32 +61,28 @@ export function openCompareModal(root, rows, { date, returnFocusTo }) {
     ['Golden ski day', (r) => (r.goldenDay ? formatDayLabel(r.goldenDay.date) : '—')],
   ].filter(([, , has]) => !has || rows.some(has));
 
-  const closeBtn = h(
-    'button',
-    { type: 'button', className: 'rounded-full p-2 text-navy-900 hover:bg-ice-100', 'aria-label': 'Close comparison' },
-    icon('x'),
-  );
+  const closeBtn = h('button', { type: 'button', className: 'btn-icon', 'aria-label': 'Close comparison' }, icon('x'));
   const table = h(
     'table',
-    { className: 'w-full text-sm text-navy-900' },
+    { className: 'w-full t-sm' },
     h(
       'thead',
       {},
       h(
         'tr',
         {},
-        h('th', { className: 'w-1/3 py-2 text-left text-slate-600', scope: 'col' }, ''),
+        h('th', { className: 'w-1/3 py-2 text-left muted', scope: 'col' }, ''),
         ...rows.map((r) => h('th', { className: 'py-2 text-left font-semibold', scope: 'col' }, r.resort.name)),
       ),
     ),
     h(
       'tbody',
-      { className: 'divide-y divide-ice-100' },
+      { className: 'divide-y divide-line' },
       ...lines.map(([label, get]) =>
         h(
           'tr',
           {},
-          h('th', { className: 'py-1.5 text-left font-normal text-slate-600', scope: 'row' }, label),
+          h('th', { className: 'py-1.5 text-left font-normal muted', scope: 'row' }, label),
           ...rows.map((r) => h('td', { className: 'py-1.5 tabular-nums' }, get(r))),
         ),
       ),
@@ -99,7 +95,7 @@ export function openCompareModal(root, rows, { date, returnFocusTo }) {
       role: 'dialog',
       'aria-modal': 'true',
       'aria-labelledby': 'compare-title',
-      className: 'max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-5 shadow-xl',
+      className: 'card max-h-[90vh] w-full max-w-2xl overflow-y-auto p-5 sm:p-6',
       tabindex: '-1',
     },
     h(
@@ -107,7 +103,7 @@ export function openCompareModal(root, rows, { date, returnFocusTo }) {
       { className: 'mb-4 flex items-center justify-between gap-2' },
       h(
         'h2',
-        { id: 'compare-title', className: 'flex items-center gap-2 text-lg font-bold text-navy-900' },
+        { id: 'compare-title', className: 'card-title flex items-center gap-2' },
         icon('compare'),
         `Compare resorts – ${formatDayLabel(date)}`,
       ),
@@ -118,7 +114,7 @@ export function openCompareModal(root, rows, { date, returnFocusTo }) {
   );
   const backdrop = h(
     'div',
-    { className: 'fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-2 sm:p-4' },
+    { className: 'dialog-scrim fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4' },
     dialog,
   );
 

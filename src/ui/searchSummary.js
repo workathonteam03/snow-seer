@@ -17,7 +17,7 @@ export function renderSearchSummary(container, state, { changeHref }) {
   if (level) parts.push(level);
 
   container.replaceChildren(
-    h('span', { className: 'mr-2' }, parts.join(' · ')),
-    h('a', { href: changeHref, className: 'font-semibold text-navy-900 underline' }, 'Change search'),
+    h('span', { className: 't-sm muted mr-2' }, parts.join(' · ')),
+    h('a', { href: changeHref, className: 'link t-sm inline-flex min-h-11 items-center' }, 'Change search'),
   );
 }

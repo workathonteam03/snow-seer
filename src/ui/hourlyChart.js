@@ -11,16 +11,16 @@ import { SKIER_PROFILES } from '../lib/decision.js';
 import { CHART_HOURS } from '../config.js';
 
 export const CHART_COLORS = Object.freeze({
-  line: PALETTE['accent-ink'],
-  snow: PALETTE['ridge-shade'],
+  line: PALETTE['navy-700'],
+  snow: PALETTE['sky-mid'],
   caution: PALETTE.ring.CAUTION,
   noGo: PALETTE.ring['NO-GO'],
-  cautionText: PALETTE['maybe-ink'],
-  noGoText: PALETTE['nogo-ink'],
+  cautionText: PALETTE['amber-800'],
+  noGoText: PALETTE['red-800'],
   card: PALETTE.white,
-  band: PALETTE['glacier-100'],
-  grid: PALETTE.line,
-  axisText: PALETTE['ink-muted'],
+  band: PALETTE['ice-100'],
+  grid: PALETTE['ice-200'],
+  axisText: PALETTE['slate-600'],
 });
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -279,7 +279,7 @@ function panelGroup(panel, top, hours, p, hint) {
   const raw = hours.map((s) => s[FIELD[panel]]);
   const summary = panelSummary(panel, raw, p);
   const g = svgEl('g', { 'data-panel': panel });
-  const label = tspan({ 'data-role': 'panel-label', 'font-weight': 600, fill: PALETTE.ink }, summary.title);
+  const label = tspan({ 'data-role': 'panel-label', 'font-weight': 600, fill: PALETTE['navy-900'] }, summary.title);
 
   if (summary.collapsed) {
     g.setAttribute('data-collapsed', 'true');
@@ -303,7 +303,7 @@ function panelGroup(panel, top, hours, p, hint) {
           y: top + 19,
           'font-size': 13,
           'font-family': 'inherit',
-          fill: PALETTE.ink,
+          fill: PALETTE['navy-900'],
         },
         label,
       ),
@@ -349,7 +349,7 @@ function panelGroup(panel, top, hours, p, hint) {
         y: top + 16,
         'font-size': 13,
         'font-family': 'inherit',
-        fill: PALETTE.ink,
+        fill: PALETTE['navy-900'],
       },
       label,
       tspan({ 'data-role': 'panel-summary', dx: 6, 'font-size': 12, fill: CHART_COLORS.axisText }, summary.range),
@@ -488,7 +488,7 @@ function panelGroup(panel, top, hours, p, hint) {
             dx: right ? -4 : 4,
             'text-anchor': right ? 'end' : 'start',
             'font-weight': 700,
-            fill: PALETTE.ink,
+            fill: PALETTE['navy-900'],
           },
           hh(hint.hour),
         ),
@@ -512,14 +512,18 @@ function header(p) {
     h(
       'div',
       {},
-      h('h3', { className: 'text-base font-bold' }, 'Hour by hour'),
+      h('h3', { className: 'text-base font-bold text-navy-900' }, 'Hour by hour'),
       h(
         'p',
-        { className: 't-xs muted' },
+        { className: 'text-xs text-slate-600' },
         `${hh(CHART_HOURS.from)}–${hh(CHART_HOURS.to)} local time · limits for ${p.label}`,
       ),
     ),
-    h('span', { className: 'chip' }, p.label),
+    h(
+      'span',
+      { className: 'rounded-full bg-ice-50 px-2.5 py-0.5 text-xs font-semibold text-navy-900 ring-1 ring-ice-200' },
+      p.label,
+    ),
   );
 }
 
@@ -527,10 +531,9 @@ function table(hours, captionId, p) {
   return h(
     'details',
     { 'data-testid': 'hourly-table-details', className: 'text-sm' },
-    // 44 px tall through the line box, not `flex`: Chrome drops the native disclosure marker on a flex summary.
     h(
       'summary',
-      { className: 'cursor-pointer rounded-lg text-xs font-semibold leading-[2.75rem]' },
+      { className: 'cursor-pointer rounded-lg py-1 text-xs font-semibold text-navy-900' },
       'Show hourly table',
     ),
     // Only the table scrolls when its columns are wider than the card; focusable so the keyboard can scroll it.
@@ -545,10 +548,10 @@ function table(hours, captionId, p) {
       },
       h(
         'table',
-        { className: 'w-full text-left text-xs tabular-nums' },
+        { className: 'w-full text-left text-xs tabular-nums text-navy-900' },
         h(
           'caption',
-          { id: captionId, className: 'pb-1 t-xs text-left muted' },
+          { id: captionId, className: 'pb-1 text-left text-xs text-slate-600' },
           `Hourly forecast ${hh(CHART_HOURS.from)} to ${hh(CHART_HOURS.to)} (local time), limits for ${p.label}`,
         ),
         h(
@@ -568,7 +571,7 @@ function table(hours, captionId, p) {
           ...hours.map((s) =>
             h(
               'tr',
-              { className: 'border-t border-line' },
+              { className: 'border-t border-ice-200' },
               h('th', { scope: 'row', className: 'py-1 pr-2 font-medium' }, hh(s.hour)),
               h('td', { className: 'py-1 pr-2' }, fmtValue(s.temperatureC, 1)),
               h('td', { className: 'py-1 pr-2' }, fmtValue(s.snowfallCm, 1)),
@@ -590,13 +593,17 @@ export function hourlyChart(hours, { level, hint, activeHour = null, onActiveHou
   const p = profileFor(level);
   const figure = h(
     'figure',
-    { 'data-testid': 'hourly-chart', className: 'hourly-chart chart-panel space-y-3 p-3' },
+    { 'data-testid': 'hourly-chart', className: 'hourly-chart space-y-3 rounded-2xl bg-white p-3 ring-1 ring-ice-200' },
     header(p),
   );
 
   if (!Array.isArray(hours) || hours.length === 0) {
     figure.append(
-      h('p', { 'data-testid': 'hourly-empty', className: 't-sm muted' }, 'No hourly forecast for this date.'),
+      h(
+        'p',
+        { 'data-testid': 'hourly-empty', className: 'text-sm text-slate-600' },
+        'No hourly forecast for this date.',
+      ),
     );
     return figure;
   }
@@ -607,7 +614,8 @@ export function hourlyChart(hours, { level, hint, activeHour = null, onActiveHou
       'p',
       {
         'data-testid': 'hourly-hint',
-        className: 'chart-hint flex items-start gap-2 rounded-lg px-3 py-2 t-sm font-medium',
+        className:
+          'flex items-start gap-2 rounded-xl bg-ice-50 px-3 py-2 text-sm font-medium text-navy-900 ring-1 ring-ice-200',
       },
       icon('info', { className: 'mt-0.5 h-4 w-4 shrink-0' }),
       hintText,
@@ -665,7 +673,7 @@ export function hourlyChart(hours, { level, hint, activeHour = null, onActiveHou
     'data-testid': 'hourly-tooltip',
     'aria-hidden': 'true',
     hidden: true,
-    className: 'chart-tip rounded-lg px-2.5 py-1.5 text-xs font-medium tabular-nums shadow-md',
+    className: 'rounded-lg bg-navy-900 px-2.5 py-1.5 text-xs font-medium tabular-nums text-white shadow-md',
   });
   const readout = h('div', { 'data-testid': 'hourly-readout', className: 'min-h-[2.75rem] sm:min-h-[2rem]' }, tooltip);
   const live = h('p', { className: 'sr-only', role: 'status', 'aria-live': 'polite', 'data-testid': 'hourly-live' });
@@ -687,7 +695,7 @@ export function hourlyChart(hours, { level, hint, activeHour = null, onActiveHou
         x2: cx,
         y1: 0,
         y2: chartBottom,
-        stroke: PALETTE.ink,
+        stroke: PALETTE['navy-900'],
         'stroke-width': 1,
         opacity: 0.5,
       }),

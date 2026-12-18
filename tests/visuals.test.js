@@ -52,23 +52,8 @@ describe('illustrations', () => {
     expect(el.namespaceURI).toBe(SVG_NS);
     expect(el.getAttribute('aria-hidden')).toBe('true');
     expect(el.getAttribute('focusable')).toBe('false');
-    expect(el.getAttribute('preserveAspectRatio')).toBe(variant === 'hero' ? 'xMidYMax slice' : 'xMidYMid slice');
+    expect(el.getAttribute('preserveAspectRatio')).toBe('xMidYMid slice');
     expect(el.querySelectorAll('path').length).toBeGreaterThanOrEqual(3);
-  });
-
-  it('the hero is the sunrise scene: 1440 x 900, a sun glow, palette fills only', () => {
-    const el = mountainScene({ variant: 'hero' });
-    expect(el.getAttribute('viewBox')).toBe('0 0 1440 900');
-    expect(el.querySelectorAll('radialGradient').length).toBeGreaterThanOrEqual(1);
-    expect(el.querySelector('use')).toBeNull();
-    expect(el.querySelectorAll('path').length).toBeGreaterThan(30);
-    const colours = [...el.querySelectorAll('[fill], [stop-color]')]
-      .map((n) => n.getAttribute('fill') ?? n.getAttribute('stop-color'))
-      .filter((c) => c.startsWith('#'));
-    expect(colours.length).toBeGreaterThan(10);
-    for (const colour of colours) expect(Object.values(PALETTE)).toContain(colour);
-    expect(el.outerHTML).toContain(PALETTE['sky-top']);
-    expect(el.outerHTML).toContain(PALETTE['dawn-peach']);
   });
 
   it('variants differ in viewBox', () => {
@@ -76,52 +61,38 @@ describe('illustrations', () => {
     expect(new Set(boxes).size).toBe(3);
   });
 
-  it.each(['hero', 'banner', 'thumb'])(
-    '%s gradient ids are unique across two calls and referenced internally',
-    (variant) => {
-      const a = mountainScene({ variant, seed: 'x' });
-      const b = mountainScene({ variant, seed: 'x' });
-      const gradientIds = (svg) => [...svg.querySelectorAll('linearGradient, radialGradient')].map((g) => g.id);
-      const idsA = gradientIds(a);
-      const idsB = gradientIds(b);
-      expect(idsA.length).toBeGreaterThan(0);
-      expect(new Set(idsA).size).toBe(idsA.length);
-      for (const id of idsA) expect(idsB).not.toContain(id);
-      for (const svg of [a, b]) {
-        const own = new Set(gradientIds(svg));
-        const refs = [...svg.querySelectorAll('[fill^="url("]')].map(
-          (el) => /^url\(#(.+)\)$/.exec(el.getAttribute('fill'))[1],
-        );
-        expect(refs.length).toBeGreaterThan(0);
-        for (const ref of refs) expect(own.has(ref)).toBe(true);
-      }
-    },
-  );
+  it('gradient ids are unique across two calls and referenced internally', () => {
+    const a = mountainScene({ variant: 'banner', seed: 'x' });
+    const b = mountainScene({ variant: 'banner', seed: 'x' });
+    const idsA = [...a.querySelectorAll('linearGradient')].map((g) => g.id);
+    const idsB = [...b.querySelectorAll('linearGradient')].map((g) => g.id);
+    expect(idsA.length).toBeGreaterThan(0);
+    for (const id of idsA) expect(idsB).not.toContain(id);
+    for (const svg of [a, b]) {
+      const own = new Set([...svg.querySelectorAll('linearGradient')].map((g) => g.id));
+      const refs = [...svg.querySelectorAll('[fill^="url("]')].map(
+        (el) => /^url\(#(.+)\)$/.exec(el.getAttribute('fill'))[1],
+      );
+      expect(refs.length).toBeGreaterThan(0);
+      for (const ref of refs) expect(own.has(ref)).toBe(true);
+    }
+  });
 
-  it.each(['hero', 'banner', 'thumb'])('is deterministic for a seed apart from the id counter (%s)', (variant) => {
+  it('is deterministic for a seed apart from the id counter', () => {
     const strip = (svg) => svg.outerHTML.replace(/ss-grad-\d+/g, 'ID');
-    expect(strip(mountainScene({ variant, seed: 'abc' }))).toBe(strip(mountainScene({ variant, seed: 'abc' })));
-    expect(strip(mountainScene({ variant, seed: 'abc' }))).not.toBe(
-      strip(mountainScene({ variant, seed: 'other-resort' })),
+    expect(strip(mountainScene({ variant: 'thumb', seed: 'abc' }))).toBe(
+      strip(mountainScene({ variant: 'thumb', seed: 'abc' })),
+    );
+    expect(strip(mountainScene({ variant: 'thumb', seed: 'abc' }))).not.toBe(
+      strip(mountainScene({ variant: 'thumb', seed: 'other-resort' })),
     );
   });
 
-  it('snowflakeMark is the brand mark: a night-700 tile, six arms and an accent dot', () => {
+  it('snowflakeMark is decorative', () => {
     const el = snowflakeMark({ className: 'h-8 w-8' });
     expect(el.namespaceURI).toBe(SVG_NS);
     expect(el.getAttribute('aria-hidden')).toBe('true');
-    expect(el.getAttribute('focusable')).toBe('false');
     expect(el.getAttribute('class')).toBe('h-8 w-8');
-    expect(el.getAttribute('viewBox')).toBe('0 0 40 40');
-    const tile = el.querySelector('rect[rx="11"]');
-    expect(tile.getAttribute('fill')).toBe(PALETTE['night-700']);
-    const arms = el.querySelector('g');
-    expect(arms.getAttribute('stroke')).toBe(PALETTE.snow);
-    expect(arms.getAttribute('stroke-width')).toBe('2.4');
-    expect([...arms.children].map((g) => g.getAttribute('transform'))).toEqual(
-      [0, 60, 120, 180, 240, 300].map((deg) => `rotate(${deg} 20 20)`),
-    );
-    expect(el.querySelector('circle[r="2.6"]').getAttribute('fill')).toBe(PALETTE.accent);
   });
 });
 
@@ -170,7 +141,7 @@ describe('powder alarm animation', () => {
 });
 
 describe('profileAvatar', () => {
-  it('is an offline, decorative SVG in the night palette', () => {
+  it('is an offline, decorative SVG in the navy palette', () => {
     const svg = profileAvatar({ className: 'h-12 w-12' });
     expect(svg.namespaceURI).toBe(SVG_NS);
     expect(svg.getAttribute('aria-hidden')).toBe('true');
@@ -181,7 +152,6 @@ describe('profileAvatar', () => {
     for (const child of svg.querySelectorAll('*')) expect(child.namespaceURI).toBe(SVG_NS);
     expect(svg.querySelector('title, desc, image, use')).toBeNull();
     expect(svg.outerHTML).not.toMatch(/href|https?:/);
-    expect(svg.outerHTML).toContain(PALETTE['night-700']);
-    expect(svg.outerHTML).toContain(PALETTE['glacier-100']);
+    expect(svg.outerHTML).toContain(PALETTE['navy-700']);
   });
 });

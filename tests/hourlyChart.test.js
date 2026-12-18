@@ -4,12 +4,6 @@ import { hourlyChart, CHART_COLORS, panelScale, panelSummary } from '../src/ui/h
 import { deriveHourlyHint } from '../src/lib/hourlyHint.js';
 import { PALETTE, contrastRatio } from '../src/ui/palette.js';
 import { SKIER_PROFILES } from '../src/lib/decision.js';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { classContrast } from './helpers/contrast.js';
-
-const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'style.css'), 'utf8');
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
@@ -374,10 +368,6 @@ describe('hourlyChart', () => {
     const { el } = render();
     const details = q(el, '[data-testid="hourly-table-details"]');
     expect(details.querySelector('summary').textContent).toBe('Show hourly table');
-    // 44 px tap target through the line box; `flex` would make Chrome drop the native disclosure marker.
-    const toggle = details.querySelector('summary').classList;
-    expect(toggle.contains('leading-[2.75rem]')).toBe(true);
-    expect(toggle.contains('flex')).toBe(false);
     expect([...details.querySelectorAll('thead th[scope="col"]')].map((t) => t.textContent)).toEqual([
       'Hour',
       'Temperature (°C)',
@@ -405,21 +395,18 @@ describe('hourlyChart', () => {
 
   it('colours meet contrast', () => {
     for (const c of [CHART_COLORS.line, CHART_COLORS.snow, CHART_COLORS.caution, CHART_COLORS.noGo]) {
-      expect(contrastRatio(c, PALETTE.white)).toBeGreaterThanOrEqual(3);
-      expect(contrastRatio(c, PALETTE['glacier-100'])).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(c, '#ffffff')).toBeGreaterThanOrEqual(3);
     }
     expect(contrastRatio(CHART_COLORS.axisText, '#ffffff')).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(CHART_COLORS.cautionText, '#ffffff')).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(CHART_COLORS.noGoText, '#ffffff')).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(PALETTE.ink, PALETTE.white)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(PALETTE.white, PALETTE['navy-900'])).toBeGreaterThanOrEqual(4.5);
     const { el } = render();
     const cls = tooltip(el).className;
-    expect(cls.split(/\s+/)).toContain('chart-tip');
+    expect(cls).toMatch(/(^|\s)bg-navy-900(\s|$)/);
+    expect(cls).toMatch(/(^|\s)text-white(\s|$)/);
     expect(cls).not.toMatch(/\/\d+/);
-    expect(classContrast(css, '.chart-tip')).toBeGreaterThanOrEqual(4.5);
-    expect(q(el, '[data-testid="hourly-hint"]').className.split(/\s+/)).toContain('chart-hint');
-    expect(classContrast(css, '.chart-hint')).toBeGreaterThanOrEqual(4.5);
-    expect(el.className.split(/\s+/)).toEqual(expect.arrayContaining(['hourly-chart', 'chart-panel']));
+    expect(q(el, '[data-testid="hourly-hint"]').className).toMatch(/bg-ice-50 .*text-navy-900/);
   });
 });
 

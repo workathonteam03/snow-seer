@@ -81,11 +81,11 @@ function placeButton(place, handlers, extraClass = '') {
     'button',
     {
       type: 'button',
-      className: `place-option mt-2 flex w-full max-w-full items-center gap-2 font-medium${extraClass}`,
+      className: `on-light flex w-full items-center gap-2 rounded-xl bg-white px-3 py-1.5 text-left font-medium text-navy-900 hover:bg-ice-100${extraClass}`,
       title: 'Load resorts near this place',
       onClick: () => handlers.onPreviewCommit(place),
     },
-    icon('arrowRight', { className: 'h-4 w-4 shrink-0 text-accent-ink' }),
+    icon('arrowRight', { className: 'h-4 w-4 shrink-0 text-navy-700' }),
     place.label,
   );
 }
@@ -96,12 +96,12 @@ function placeMatches({ query, places }, handlers) {
   return [
     h(
       'p',
-      { className: 'mt-2 max-w-full wrap-anywhere t-sm muted' },
+      { className: 'max-w-full wrap-anywhere text-white/90' },
       `${places.length} places match "${query}". Pick one:`,
     ),
     h(
       'ul',
-      { className: 'space-y-1', 'aria-label': 'Matching places' },
+      { className: 'mt-1 space-y-1', 'aria-label': 'Matching places' },
       places.map((place) => h('li', {}, placeButton(place, handlers, ' wrap-anywhere'))),
     ),
   ];
@@ -148,7 +148,7 @@ export function renderSidebar(_container, state, handlers) {
     status.replaceChildren(
       h(
         'span',
-        { className: 'mt-2 block t-sm muted' },
+        { className: 'text-white/90' },
         h('span', { className: 'spinner mr-1', 'aria-hidden': 'true' }),
         'Searching…',
       ),
@@ -158,7 +158,7 @@ export function renderSidebar(_container, state, handlers) {
       h(
         'span',
         {
-          className: 'notice notice--error mt-2 max-w-full wrap-anywhere',
+          className: 'inline-block max-w-full wrap-anywhere rounded-xl bg-red-50 px-3 py-1.5 text-red-800',
           role: 'status',
         },
         state.geocodeError,

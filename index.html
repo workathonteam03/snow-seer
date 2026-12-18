@@ -6,29 +6,29 @@
     <meta name="description" content="Snow Seer – find nearby ski resorts and decide whether to go skiing." />
     <title>Snow Seer</title>
   </head>
-  <body class="flex min-h-screen flex-col antialiased">
-    <header class="site-header">
+  <body class="flex min-h-screen flex-col bg-ice-50 font-sans text-navy-900 antialiased">
+    <header class="border-b border-ice-200 bg-white/90">
       <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <a id="home-link" href="#/" class="flex min-h-11 items-center gap-3 rounded-lg">
+        <a id="home-link" href="#/" class="flex items-center gap-3 rounded-xl">
           <span id="brand-mark" class="flex h-10 w-10 shrink-0" aria-hidden="true"></span>
           <div>
-            <h1 class="text-xl font-extrabold tracking-tight">Snow Seer</h1>
-            <p class="t-sm muted">Less forecasting. More skiing.</p>
+            <h1 class="text-xl font-extrabold tracking-tight text-navy-900">Snow Seer</h1>
+            <p class="text-sm text-slate-600">Less forecasting. More skiing.</p>
           </div>
         </a>
-        <span id="profile-avatar" role="img" aria-label="Profile (coming soon)" class="avatar flex h-10 w-10 shrink-0 overflow-hidden rounded-full ring-2 ring-line"></span>
+        <span id="profile-avatar" role="img" aria-label="Profile (coming soon)" class="flex h-10 w-10 shrink-0 overflow-hidden rounded-full bg-ice-100 ring-2 ring-ice-200"></span>
       </div>
     </header>
 
     <div id="step-bar" hidden>
       <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 pt-4">
-        <nav id="step-nav" class="stepbar" aria-label="Steps">
-          <ol>
-            <li><a href="#/">Search</a></li>
-            <li><a href="#/resorts">Resorts</a></li>
+        <nav id="step-nav" aria-label="Steps">
+          <ol class="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-600">
+            <li><a href="#/" class="rounded-full px-3 py-1 hover:bg-ice-100 aria-[current=step]:bg-navy-900 aria-[current=step]:text-white">Search</a></li>
+            <li><a href="#/resorts" class="rounded-full px-3 py-1 hover:bg-ice-100 aria-[current=step]:bg-navy-900 aria-[current=step]:text-white">Resorts</a></li>
           </ol>
         </nav>
-        <div id="search-summary" class="min-w-0"></div>
+        <div id="search-summary" class="min-w-0 text-sm text-slate-600"></div>
       </div>
     </div>
 
@@ -36,122 +36,102 @@
     <p id="step-status" class="sr-only" role="status" aria-live="polite"></p>
 
     <main id="main" class="min-w-0 flex-1">
-      <section id="step-search" data-step="search" class="w-full" aria-labelledby="hero-title">
-        <section id="hero" class="site-hero" aria-labelledby="hero-title">
-          <div id="hero-art" class="absolute inset-0 -z-10" aria-hidden="true"></div>
-          <div class="snowfall -z-10" aria-hidden="true"></div>
+      <section id="step-search" data-step="search" class="mx-auto max-w-2xl p-4" aria-labelledby="hero-title">
+        <section
+          id="hero"
+          class="on-dark relative isolate overflow-hidden rounded-3xl bg-navy-900 text-white shadow-lg"
+          aria-labelledby="hero-title"
+        >
+          <div id="hero-art" class="absolute inset-0 -z-10"></div>
+          <div class="absolute inset-0 -z-10 bg-gradient-to-b from-navy-950/80 via-navy-900/40 to-transparent"></div>
 
-          <div class="mx-auto grid w-full max-w-7xl grid-cols-1 gap-8 px-4 pt-8 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-center lg:gap-16 lg:px-8 lg:pt-12">
-            <div id="hero-copy" class="min-w-0">
-              <h2 id="hero-title" tabindex="-1" class="hero-title">Is today a ski day?</h2>
-              <p class="hero-lead">Get clear, simple recommendations based on real conditions.</p>
-              <ul id="hero-verdicts" class="mt-4 flex flex-wrap gap-2" aria-label="The three answers">
-                <li>
-                  <span class="status status--go">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                      <circle cx="12" cy="12" r="10" />
-                      <path d="M7.5 12.5l3 3 6-6.5" />
-                    </svg>
-                    GO
-                  </span>
-                </li>
-                <li>
-                  <span class="status status--maybe">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                      <path d="M12 3l10 18H2z" />
-                      <line x1="12" y1="10" x2="12" y2="14" />
-                      <circle cx="12" cy="17.5" r="0.5" />
-                    </svg>
-                    MAYBE
-                  </span>
-                </li>
-                <li>
-                  <span class="status status--nogo">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                      <circle cx="12" cy="12" r="10" />
-                      <line x1="8.5" y1="8.5" x2="15.5" y2="15.5" />
-                      <line x1="15.5" y1="8.5" x2="8.5" y2="15.5" />
-                    </svg>
-                    NO-GO
-                  </span>
-                </li>
-              </ul>
+          <div class="space-y-4 p-5 sm:p-6">
+            <div>
+              <h2 id="hero-title" tabindex="-1" class="text-3xl font-extrabold tracking-tight text-white">Is today a ski day?</h2>
+              <p class="mt-1 text-base text-white/90">Get clear, simple recommendations based on real conditions.</p>
             </div>
 
-            <div id="search-card" class="card search-card min-w-0">
-              <form id="location-form" class="grid gap-4" autocomplete="off" novalidate>
-                <div>
-                  <label for="location-input" class="sr-only">Location</label>
-                  <div class="field">
-                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                      <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
-                      <circle cx="12" cy="9.5" r="2.5" />
-                    </svg>
-                    <input
-                      id="location-input"
-                      type="text"
-                      placeholder="City, e.g. Munich"
-                      class="w-full"
-                      aria-describedby="location-status"
-                    />
-                  </div>
-                  <div id="location-status" class="text-sm" aria-live="polite"></div>
-                </div>
+            <form id="location-form" class="space-y-3" autocomplete="off" novalidate>
+              <label for="location-input" class="sr-only">Location</label>
+              <div class="location-pill on-light flex items-center gap-2 rounded-full bg-white px-4 py-2 text-navy-900 shadow-sm">
+                <svg class="h-5 w-5 shrink-0 text-navy-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
+                  <circle cx="12" cy="9.5" r="2.5" />
+                </svg>
+                <input
+                  id="location-input"
+                  type="text"
+                  placeholder="City, e.g. Munich"
+                  class="w-full min-w-0 bg-transparent py-1 text-base text-navy-900 placeholder:text-slate-500"
+                  aria-describedby="location-status"
+                />
+              </div>
+              <div id="location-status" class="rounded-xl text-sm" aria-live="polite"></div>
 
-                <button id="geolocate-button" type="button" class="btn btn--ghost w-fit max-w-full">
-                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                    <circle cx="12" cy="12" r="7" />
-                    <circle cx="12" cy="12" r="2.5" />
-                    <line x1="12" y1="1.5" x2="12" y2="5" />
-                    <line x1="12" y1="19" x2="12" y2="22.5" />
-                    <line x1="1.5" y1="12" x2="5" y2="12" />
-                    <line x1="19" y1="12" x2="22.5" y2="12" />
-                  </svg>
-                  Use my location
-                </button>
-                <p id="geolocate-hint" role="status" class="hint empty:hidden"></p>
+              <button
+                id="geolocate-button"
+                type="button"
+                class="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/40 hover:bg-white/25 disabled:opacity-60"
+              >
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <circle cx="12" cy="12" r="7" />
+                  <circle cx="12" cy="12" r="2.5" />
+                  <line x1="12" y1="1.5" x2="12" y2="5" />
+                  <line x1="12" y1="19" x2="12" y2="22.5" />
+                  <line x1="1.5" y1="12" x2="5" y2="12" />
+                  <line x1="19" y1="12" x2="22.5" y2="12" />
+                </svg>
+                Use my location
+              </button>
+              <p id="geolocate-hint" role="status" class="rounded-xl bg-navy-950/75 px-3 py-1.5 text-sm text-white/90 empty:hidden"></p>
 
-                <div role="group" aria-label="Day" class="segmented">
-                  <button id="day-today" type="button" aria-pressed="true">Today</button>
-                  <button id="day-tomorrow" type="button" aria-pressed="false">Tomorrow</button>
+              <div class="on-light space-y-3 rounded-2xl bg-white p-4 text-navy-900 shadow-sm">
+                <div role="group" aria-label="Day" class="grid grid-cols-2 gap-1 rounded-full bg-ice-100 p-1">
+                  <button
+                    id="day-today"
+                    type="button"
+                    aria-pressed="true"
+                    class="rounded-full px-3 py-1.5 text-sm font-semibold text-navy-800 aria-pressed:bg-navy-900 aria-pressed:text-white"
+                  >
+                    Today
+                  </button>
+                  <button
+                    id="day-tomorrow"
+                    type="button"
+                    aria-pressed="false"
+                    class="rounded-full px-3 py-1.5 text-sm font-semibold text-navy-800 aria-pressed:bg-navy-900 aria-pressed:text-white"
+                  >
+                    Tomorrow
+                  </button>
                 </div>
 
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div class="min-w-0">
-                    <label for="date-input" class="label">Other date</label>
-                    <div class="field">
-                      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                        <rect x="3" y="5" width="18" height="16" rx="2" />
-                        <line x1="3" y1="10" x2="21" y2="10" />
-                        <line x1="8" y1="3" x2="8" y2="7" />
-                        <line x1="16" y1="3" x2="16" y2="7" />
-                      </svg>
-                      <input id="date-input" type="date" class="w-full" />
-                    </div>
+                  <div class="space-y-1">
+                    <label for="date-input" class="block text-xs font-semibold text-slate-600">Other date</label>
+                    <input id="date-input" type="date" class="w-full rounded-xl border border-ice-200 bg-ice-50 px-2 py-2 text-sm text-navy-900" />
                   </div>
-                  <div class="min-w-0">
-                    <label for="level-select" class="label">Skier level</label>
-                    <div class="field field--select">
-                      <select id="level-select" class="w-full"></select>
-                      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                        <path d="M6 9l6 6 6-6" />
-                      </svg>
-                    </div>
+                  <div class="space-y-1">
+                    <label for="level-select" class="block text-xs font-semibold text-slate-600">Skier level</label>
+                    <select id="level-select" class="w-full rounded-xl border border-ice-200 bg-ice-50 px-2 py-2 text-sm text-navy-900"></select>
                   </div>
                 </div>
-                <p class="hint">Today up to 6 days ahead.</p>
+                <p class="text-xs text-slate-600">Today up to 6 days ahead.</p>
 
-                <button id="search-button" type="submit" class="btn btn--primary btn--lg">
+                <button
+                  id="search-button"
+                  type="submit"
+                  class="flex w-full items-center justify-center gap-2 rounded-full bg-navy-900 px-5 py-3 text-base font-semibold text-white hover:bg-navy-800 disabled:opacity-60"
+                >
                   Check conditions
-                  <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                     <line x1="4" y1="12" x2="20" y2="12" />
                     <path d="M14 6l6 6-6 6" />
                   </svg>
                 </button>
+              </div>
 
-                <p id="current-location" class="chip w-fit max-w-full whitespace-normal wrap-anywhere empty:hidden"></p>
-              </form>
-            </div>
+              <p id="current-location" class="w-fit max-w-full rounded-full bg-navy-900 px-3 py-1 text-xs text-white empty:hidden"></p>
+            </form>
           </div>
         </section>
       </section>
@@ -162,18 +142,25 @@
         <section id="resorts" class="space-y-3" aria-labelledby="resorts-title">
           <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 id="resorts-title" tabindex="-1" class="t-xl">Resorts</h2>
-              <p class="t-sm muted">Tick two resorts to compare them.</p>
+              <h2 id="resorts-title" tabindex="-1" class="text-xl font-bold text-navy-900">Resorts</h2>
+              <p class="text-sm text-slate-600">Tick two resorts to compare them.</p>
             </div>
-            <button id="compare-button" type="button" disabled class="btn btn--dark">Compare (0/2)</button>
+            <button
+              id="compare-button"
+              type="button"
+              disabled
+              class="rounded-full bg-navy-900 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Compare (0/2)
+            </button>
           </div>
           <ol id="resort-cards" class="space-y-3 lg:hidden"></ol>
-          <div id="table-container" class="card hidden overflow-x-auto p-0 lg:block"></div>
+          <div id="table-container" class="hidden overflow-x-auto rounded-3xl bg-white shadow-sm ring-1 ring-ice-200 lg:block"></div>
         </section>
       </section>
 
       <section id="step-resort" data-step="resort" class="mx-auto max-w-7xl space-y-4 p-4" aria-labelledby="decision-title" hidden>
-        <a id="back-to-resorts" href="#/resorts" class="btn btn--ghost">
+        <a id="back-to-resorts" href="#/resorts" class="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold text-navy-800 hover:bg-ice-100">
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
             <line x1="20" y1="12" x2="4" y2="12" />
             <path d="M10 6l-6 6 6 6" />
@@ -196,43 +183,43 @@
       </section>
 
       <section id="step-legal" data-step="legal" class="mx-auto max-w-3xl space-y-4 p-4" aria-labelledby="legal-title" hidden>
-        <a id="legal-back" href="#/" class="btn btn--ghost">
+        <a id="legal-back" href="#/" class="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold text-navy-800 hover:bg-ice-100">
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
             <line x1="20" y1="12" x2="4" y2="12" />
             <path d="M10 6l-6 6 6 6" />
           </svg>
           Back
         </a>
-        <h2 id="legal-title" tabindex="-1" class="t-xl">Legal notice</h2>
-        <div id="legal-content" class="card space-y-4"></div>
+        <h2 id="legal-title" tabindex="-1" class="text-2xl font-bold text-navy-900">Legal notice</h2>
+        <div id="legal-content" class="space-y-4 rounded-2xl bg-white p-6 text-navy-900 shadow-sm"></div>
       </section>
 
       <section id="step-privacy" data-step="privacy" class="mx-auto max-w-3xl space-y-4 p-4" aria-labelledby="privacy-title" hidden>
-        <a id="privacy-back" href="#/" class="btn btn--ghost">
+        <a id="privacy-back" href="#/" class="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold text-navy-800 hover:bg-ice-100">
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
             <line x1="20" y1="12" x2="4" y2="12" />
             <path d="M10 6l-6 6 6 6" />
           </svg>
           Back
         </a>
-        <h2 id="privacy-title" tabindex="-1" class="t-xl">Privacy</h2>
-        <div id="privacy-content" class="card space-y-4"></div>
+        <h2 id="privacy-title" tabindex="-1" class="text-2xl font-bold text-navy-900">Privacy</h2>
+        <div id="privacy-content" class="space-y-4 rounded-2xl bg-white p-6 text-navy-900 shadow-sm"></div>
       </section>
 
       <section id="step-changelog" data-step="changelog" class="mx-auto max-w-3xl space-y-4 p-4" aria-labelledby="changelog-title" hidden>
-        <a id="changelog-back" href="#/" class="btn btn--ghost">
+        <a id="changelog-back" href="#/" class="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold text-navy-800 hover:bg-ice-100">
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
             <line x1="20" y1="12" x2="4" y2="12" />
             <path d="M10 6l-6 6 6 6" />
           </svg>
           Back
         </a>
-        <h2 id="changelog-title" tabindex="-1" class="t-xl">What's new</h2>
-        <div id="changelog-content" class="card space-y-4"></div>
+        <h2 id="changelog-title" tabindex="-1" class="text-2xl font-bold text-navy-900">What's new</h2>
+        <div id="changelog-content" class="space-y-4 rounded-2xl bg-white p-6 text-navy-900 shadow-sm"></div>
       </section>
     </main>
 
-    <footer id="data-licence" class="site-footer mt-10 shrink-0"><p class="mx-auto max-w-7xl px-4">&copy; OpenStreetMap contributors, ODbL, via OpenSkiMap</p></footer>
+    <footer id="data-licence" class="on-dark mt-10 shrink-0 bg-navy-950 text-ice-100 text-sm"><p class="mx-auto max-w-7xl px-4 py-6">&copy; OpenStreetMap contributors, ODbL, via OpenSkiMap</p></footer>
 
     <div id="toasts" class="pointer-events-none fixed bottom-4 right-4 z-40 flex w-[22rem] max-w-[calc(100vw-2rem)] flex-col gap-2" role="region" aria-label="Messages"></div>
     <div id="modal-root"></div>

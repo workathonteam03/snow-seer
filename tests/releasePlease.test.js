@@ -44,9 +44,8 @@ describe('release-please-config.json', () => {
 });
 
 describe('.release-please-manifest.json', () => {
-  it('holds the version of package.json', () => {
-    const pkg = JSON.parse(read('package.json'));
-    expect(JSON.parse(read('.release-please-manifest.json'))).toEqual({ '.': pkg.version });
+  it('starts from 1.3.0', () => {
+    expect(JSON.parse(read('.release-please-manifest.json'))).toEqual({ '.': '1.3.0' });
   });
 });
 

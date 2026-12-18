@@ -8,7 +8,10 @@ function factList(facts) {
   return h(
     'dl',
     { className: 'mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm' },
-    facts.flatMap(({ label, value }) => [h('dt', { className: 'font-semibold muted' }, label), h('dd', {}, value)]),
+    facts.flatMap(({ label, value }) => [
+      h('dt', { className: 'font-semibold text-slate-600' }, label),
+      h('dd', { className: 'text-navy-900' }, value),
+    ]),
   );
 }
 
@@ -26,17 +29,17 @@ export function renderResortProfile(container, state) {
   const body = [];
   if (profile.status === 'ready') {
     const { sentences, facts } = describeResort(resort, profile.data);
-    body.push(...sentences.map((s) => h('p', { className: 'text-sm' }, s)), factList(facts));
+    body.push(...sentences.map((s) => h('p', { className: 'text-sm text-navy-900' }, s)), factList(facts));
   } else if (profile.status === 'error') {
     body.push(
-      h('p', { className: 't-sm muted' }, 'Could not load the resort profile.'),
+      h('p', { className: 'text-sm text-slate-600' }, 'Could not load the resort profile.'),
       factList(describeResort(resort, null).facts),
     );
   } else {
     body.push(
       h(
         'p',
-        { className: 't-sm muted' },
+        { className: 'text-sm text-slate-600' },
         h('span', { className: 'spinner mr-2', 'aria-hidden': 'true' }),
         'Loading resort profile…',
       ),
@@ -47,10 +50,10 @@ export function renderResortProfile(container, state) {
   container.replaceChildren(
     h(
       'div',
-      { className: 'card' },
-      h('h2', { id: 'profile-title', className: 'card-title mb-2' }, `About ${resort.name}`),
+      { className: 'rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200' },
+      h('h2', { id: 'profile-title', className: 'mb-2 text-lg font-bold text-navy-900' }, `About ${resort.name}`),
       body,
-      h('p', { className: 'mt-3 t-xs muted' }, ATTRIBUTION),
+      h('p', { className: 'mt-3 text-xs text-slate-500' }, ATTRIBUTION),
     ),
   );
 }

@@ -2,24 +2,25 @@ import { h } from './dom.js';
 import { icon } from './icons.js';
 import { noticePlacement, noticeRole } from '../lib/notices.js';
 
-// Inline banners (persistent notices): the .notice box, tinted per kind.
+// Inline banners (persistent notices): tinted surfaces.
 const KIND = {
-  warning: { classes: 'notice notice--warning', icon: 'alertTriangle' },
-  info: { classes: 'notice notice--info', icon: 'info' },
-  success: { classes: 'notice notice--success', icon: 'checkCircle' },
-  error: { classes: 'notice notice--error', icon: 'alertOctagon' },
+  warning: { classes: 'bg-amber-50 text-amber-900 ring-amber-200', icon: 'alertTriangle' },
+  info: { classes: 'bg-sky-50 text-sky-900 ring-sky-200', icon: 'info' },
+  success: { classes: 'bg-emerald-50 text-emerald-900 ring-emerald-200', icon: 'checkCircle' },
+  error: { classes: 'bg-red-50 text-red-900 ring-red-200', icon: 'alertOctagon' },
 };
 
-// Toasts: white cards with a coloured left edge and icon.
+// Toasts: white cards with a coloured ring and icon.
 const TOAST_KIND = {
-  warning: { edge: 'toast--warning', tone: 'text-maybe-ink' },
-  info: { edge: 'toast--info', tone: 'text-accent-ink' },
-  success: { edge: 'toast--success', tone: 'text-go-ink' },
-  error: { edge: 'toast--error', tone: 'text-nogo-ink' },
+  warning: { ring: 'ring-amber-300', tone: 'text-amber-700' },
+  info: { ring: 'ring-sky-300', tone: 'text-sky-700' },
+  success: { ring: 'ring-emerald-300', tone: 'text-emerald-700' },
+  error: { ring: 'ring-red-300', tone: 'text-red-700' },
 };
 
-const BANNER = 'justify-between';
-const TOAST = 'toast pointer-events-auto flex items-start justify-between gap-3 px-4 py-3 text-sm';
+const BANNER = 'flex items-start justify-between gap-3 rounded-2xl px-4 py-3 text-sm ring-1';
+const TOAST =
+  'on-light pointer-events-auto flex items-start justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-sm text-navy-900 shadow-lg ring-1';
 
 const kindOf = (n) => (KIND[n.kind] ? n.kind : 'info');
 
@@ -48,7 +49,7 @@ function noticeNode(n, getHandlers, { classesFor, toneFor }) {
       'button',
       {
         type: 'button',
-        className: 'btn-icon shrink-0',
+        className: 'shrink-0 rounded-full p-1 hover:bg-black/5',
         'aria-label': 'Dismiss notice',
         onClick: () => getHandlers().onDismiss(n.id),
       },
@@ -114,7 +115,8 @@ export function renderNotices(container, state, handlers) {
           'button',
           {
             type: 'button',
-            className: 'btn btn--danger shrink-0 text-sm',
+            className:
+              'shrink-0 rounded-full bg-red-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-50',
             'data-retry': '',
             onClick: () => getHandlers().onRetry(),
           },
@@ -150,7 +152,7 @@ export function renderToasts(container, notices, handlers) {
       let node = existing.get(n.id);
       if (!node) {
         node = noticeNode(n, getHandlers, {
-          classesFor: (k) => `${TOAST} ${TOAST_KIND[k].edge}`,
+          classesFor: (k) => `${TOAST} ${TOAST_KIND[k].ring}`,
           toneFor: (k) => TOAST_KIND[k].tone,
         });
         node.dataset.pulse = String(n.pulse);

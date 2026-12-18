@@ -70,9 +70,9 @@ describe('renderAlerts', () => {
     expect(items).toHaveLength(2);
     expect(items[0].textContent).toContain('Danger');
     expect(items[0].textContent).toContain('Nordkette');
-    expect(items[0].className).toContain('alert--danger');
+    expect(items[0].className).toContain('bg-red-50');
     expect(items[1].textContent).toContain('Warning');
-    expect(items[1].className).toContain('alert--warning');
+    expect(items[1].className).toContain('bg-amber-50');
     for (const li of items) expect(li.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
   });
 });
@@ -107,9 +107,7 @@ describe('renderRoadAlerts', () => {
     expect(banners[0].textContent).toContain('HIGH RISK OF BLACK ICE');
     expect(banners[0].textContent).toContain('Danger');
     expect(banners[0].className).toContain(ALERT_LEVEL_STYLES.danger.banner);
-    expect(banners[0].className).toContain('alert');
-    expect(banners[0].querySelector('.alert__body > .alert__title .alert__level').textContent).toBe('Danger');
-    expect(banners[0].querySelector('.alert__text').textContent).toContain('check road reports for your route');
+    expect(banners[0].className).toContain('ring-2');
     expect(banners[1].textContent).toContain('SNOW CHAINS RECOMMENDED');
     expect(banners[1].textContent).toContain('Warning');
     for (const b of banners) {
@@ -130,8 +128,5 @@ describe('renderRoadAlerts', () => {
   it('exports the shared level styles', () => {
     expect(Object.keys(ALERT_LEVEL_STYLES)).toEqual(['danger', 'warning']);
     expect(ALERT_LEVEL_STYLES.danger.word).toBe('Danger');
-    expect(ALERT_LEVEL_STYLES.danger.banner).toBe('alert alert--danger');
-    expect(ALERT_LEVEL_STYLES.warning.banner).toBe('alert alert--warning');
-    expect(ALERT_LEVEL_STYLES.warning.pill).toBe('alert__level');
   });
 });

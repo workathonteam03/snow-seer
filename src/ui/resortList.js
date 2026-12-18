@@ -11,15 +11,19 @@ import { rowNavigate } from './rowNav.js';
 function stat(iconName, label, value) {
   return h(
     'span',
-    { className: 'resort-stat' },
-    h('span', { className: 'text-ink-muted' }, icon(iconName, { className: 'h-4 w-4' })),
+    { className: 'inline-flex items-center gap-1' },
+    h('span', { className: 'text-navy-700' }, icon(iconName, { className: 'h-4 w-4' })),
     h('span', { className: 'sr-only' }, `${label}: `),
-    h('span', {}, value),
+    h('span', { className: 'tabular-nums' }, value),
   );
 }
 
 function message(...children) {
-  return h('li', { className: 'card t-sm muted' }, ...children);
+  return h(
+    'li',
+    { className: 'rounded-3xl bg-white p-6 text-sm text-slate-600 shadow-sm ring-1 ring-ice-200' },
+    ...children,
+  );
 }
 
 /**
@@ -54,18 +58,22 @@ export function renderResortCards(container, state, handlers) {
           dataset: { resortId: resort.id },
           'aria-current': selected ? 'true' : null,
           onClick: rowNavigate(handlers.resortHref(resort.id)),
-          className: 'resort-card',
+          className: `cursor-pointer rounded-3xl bg-white p-3 shadow-sm ring-1 ${selected ? 'ring-2 ring-navy-800' : 'ring-ice-200'}`,
         },
         h(
           'div',
           { className: 'flex items-start gap-3' },
           h(
             'div',
-            { className: 'relative h-20 w-20 shrink-0 overflow-hidden rounded-lg' },
+            { className: 'relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl' },
             mountainScene({ variant: 'thumb', seed: resort.id }),
             h(
               'span',
-              { 'aria-label': `Rank ${i + 1}`, className: 'rank-badge absolute left-1.5 top-1.5' },
+              {
+                'aria-label': `Rank ${i + 1}`,
+                className:
+                  'absolute left-1.5 top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-white px-1.5 text-xs font-bold text-navy-900 shadow',
+              },
               String(i + 1),
             ),
           ),
@@ -85,15 +93,15 @@ export function renderResortCards(container, state, handlers) {
                     'a',
                     {
                       href: handlers.resortHref(resort.id),
-                      className: 'resort-title inline-flex min-h-11 items-center text-left wrap-anywhere',
+                      className: 'text-left text-base font-semibold text-navy-900 hover:underline',
                     },
                     resort.name,
                   ),
                   openSkiMapLink(resort),
                   !loading.weather && powderAlarm ? powderBadge({ size: 'sm' }) : null,
                 ),
-                resort.originalName ? h('p', { className: 'resort-meta' }, resort.originalName) : null,
-                h('p', { className: 'resort-meta' }, fmtDistance(resort.distanceKm)),
+                resort.originalName ? h('p', { className: 'text-xs text-slate-600' }, resort.originalName) : null,
+                h('p', { className: 'text-xs text-slate-600' }, fmtDistance(resort.distanceKm)),
               ),
               loading.weather
                 ? h('span', { className: 'spinner', 'aria-label': 'Loading weather' })
@@ -101,7 +109,7 @@ export function renderResortCards(container, state, handlers) {
             ),
             h(
               'div',
-              { className: 'mt-2 flex flex-wrap items-center gap-x-3 gap-y-1' },
+              { className: 'mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-navy-900' },
               loading.weather ? null : statusBadge(decision.status),
               stat('snow', 'Fresh snow', wait(fmtValue(c?.snowfallCm, 1, 'cm'))),
               stat('depth', 'Snow depth', wait(fmtValue(c?.snowDepthCm, 0, 'cm'))),
@@ -115,20 +123,27 @@ export function renderResortCards(container, state, handlers) {
         ),
         h(
           'div',
-          { className: 'mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2' },
+          { className: 'mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-ice-100 pt-2' },
           goldenDay
             ? h(
                 'span',
-                { className: 'golden max-w-full whitespace-normal' },
+                {
+                  className:
+                    'inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-800 ring-1 ring-indigo-200',
+                },
                 icon('star', { className: 'h-3.5 w-3.5' }),
                 `Golden ski day ${formatDayLabel(goldenDay.date)}`,
               )
-            : h('span', { className: 'resort-meta' }, 'Golden ski day: —'),
+            : h('span', { className: 'text-xs text-slate-600' }, 'Golden ski day: —'),
           h(
             'label',
-            { className: 'check' },
+            {
+              className:
+                'inline-flex cursor-pointer items-center gap-2 rounded-full px-2 py-1 text-xs font-medium text-navy-900 hover:bg-ice-50',
+            },
             h('input', {
               type: 'checkbox',
+              className: 'h-4 w-4 accent-navy-800',
               'aria-label': `Compare ${resort.name}`,
               checked,
               disabled: full && !checked,

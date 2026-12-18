@@ -56,8 +56,8 @@ describe('renderNotices (inline, persistent only)', () => {
     );
     const alert = container.querySelector('[role="alert"]');
     expect(alert.textContent).toContain('Could not load ski resorts.');
-    expect(alert.classList.contains('notice')).toBe(true);
-    expect(alert.classList.contains('notice--error')).toBe(true);
+    expect(alert.className).toContain('bg-red-50');
+    expect(alert.className).toContain('text-red-900');
     // The octagon icon (path "M8 2h8…"), not the info icon.
     expect(alert.querySelector('svg').innerHTML).toContain('M8 2h8l6 6v8l-6 6H8l-6-6V8z');
     expect(container.querySelector('[role="status"]')).toBeNull();
@@ -211,12 +211,9 @@ describe('renderToasts', () => {
     expect([...container.querySelectorAll('[data-notice-id]')].map((el) => el.dataset.noticeId)).toEqual(['y']);
   });
 
-  it('a success toast uses the go tone and its green edge', () => {
+  it('a success toast uses the emerald tone', () => {
     const container = document.createElement('div');
     renderToasts(container, [notice({ id: 's', kind: 'success', message: 'Done' })], handlers());
-    const node = container.querySelector('[data-notice-id="s"]');
-    expect(node.classList.contains('toast')).toBe(true);
-    expect(node.classList.contains('toast--success')).toBe(true);
-    expect(node.innerHTML).toContain('text-go-ink');
+    expect(container.querySelector('[data-notice-id="s"]').innerHTML).toContain('emerald');
   });
 });

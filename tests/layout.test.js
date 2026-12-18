@@ -591,6 +591,66 @@ describe('controls', () => {
     expect(document.getElementById('date-input').value).toBe('2027-01-03');
   });
 
+  describe('Other date outside the forecast window', () => {
+    // Clock is 2026-12-31, so the window is 2026-12-31 … 2027-01-06.
+    const dateInput = () => document.getElementById('date-input');
+    const show = (date) => renderSidebar(null, state({ date }), {});
+    const change = (value) => {
+      dateInput().value = value;
+      dateInput().dispatchEvent(new Event('change'));
+    };
+    beforeEach(() => show('2027-01-02'));
+
+    it('an out-of-window date typed into Other date reverts to the selected date when the field is left (issue #16)', () => {
+      dateInput().focus();
+      change('2027-01-15');
+      expect(dateInput().value).toBe('2027-01-15');
+      dateInput().blur();
+      expect(dateInput().value).toBe('2027-01-02');
+      expect(handlers.onDate).not.toHaveBeenCalled();
+    });
+
+    it('a cleared Other date reverts to the selected date when the field is left', () => {
+      dateInput().focus();
+      change('');
+      dateInput().blur();
+      expect(dateInput().value).toBe('2027-01-02');
+      expect(handlers.onDate).not.toHaveBeenCalled();
+    });
+
+    it('a date before today or one day past the window reverts (boundaries)', () => {
+      for (const value of ['2026-12-30', '2027-01-07']) {
+        change(value);
+        expect(dateInput().value).toBe('2027-01-02');
+      }
+      expect(handlers.onDate).not.toHaveBeenCalled();
+    });
+
+    it('an out-of-window change without focus (picker / clear button) reverts at once', () => {
+      change('2027-01-15');
+      expect(dateInput().value).toBe('2027-01-02');
+      expect(handlers.onDate).not.toHaveBeenCalled();
+    });
+
+    it('an in-window Other date still commits and is not reverted on leave', () => {
+      dateInput().focus();
+      change('2027-01-06');
+      expect(handlers.onDate).toHaveBeenCalledWith('2027-01-06');
+      show('2027-01-06');
+      dateInput().blur();
+      expect(dateInput().value).toBe('2027-01-06');
+      expect(handlers.onDate).toHaveBeenCalledTimes(1);
+    });
+
+    it('the revert follows the latest rendered date', () => {
+      show('2027-01-04');
+      dateInput().focus();
+      change('2027-01-15');
+      dateInput().blur();
+      expect(dateInput().value).toBe('2027-01-04');
+    });
+  });
+
   it('hero title follows date', () => {
     for (const date of ['2026-12-31', '2027-01-01', '2027-01-04']) {
       renderSidebar(null, state({ date }), {});

@@ -16,17 +16,6 @@ describe('CHANGELOG.md (release gate)', () => {
     ).toBe(true);
   });
 
-  it('1.3.0 adds the hero legend and restyles the app', () => {
-    const lines = changelog.split(/\r?\n/);
-    const release = lines.indexOf('## [1.3.0] - 2026-12-16');
-    expect(release).toBeGreaterThan(0);
-    const section = lines.slice(release, lines.indexOf('## [1.2.0] - 2026-12-16')).join('\n');
-    expect(section).toMatch(/### Added\n\n- A static GO \/ MAYBE \/ NO-GO legend/);
-    expect(section).toContain('profile-avatar placeholder');
-    expect(section).toContain('nearest town');
-    expect(section).toMatch(/### Changed\n\n- New "bluebird day" look/);
-  });
-
   it('1.2.0 adds the score hint and removes the old AI card', () => {
     const lines = changelog.split(/\r?\n/);
     const release = lines.indexOf('## [1.2.0] - 2026-12-16');

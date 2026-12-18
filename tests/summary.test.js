@@ -25,6 +25,16 @@ describe('summarizeDecision', () => {
     );
   });
 
+  it('BASE_BARE → "No snow on the ground."', () => {
+    expect(summarizeDecision({ status: 'NO-GO', reasons: [{ code: 'BASE_BARE' }] })).toBe('No snow on the ground.');
+  });
+
+  it('a bare-ground day is summarized as no snow, not as a thin base', () => {
+    const text = summarizeDecision(evaluateConditions(day({ snowDepthCm: 0 })));
+    expect(text).toContain('No snow on the ground');
+    expect(text).not.toContain('thin snow base');
+  });
+
   it('NOT_IDEAL snow', () => {
     expect(summarizeDecision(evaluateConditions(day({ snowfallCm: 0 })))).toBe('Little fresh snow.');
   });

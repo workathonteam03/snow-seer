@@ -76,7 +76,11 @@ export function renderPrivacy(el, { company }) {
         'Overpass (OpenStreetMap mirrors): the search coordinates, only as a fallback when the bundled resort list cannot be loaded.',
         'Nominatim (OpenStreetMap): your device\'s coordinates, only when you use "Use my location" (or on startup when you already granted the location permission), to name the nearest town.',
       ),
-      h('p', {}, 'OpenSkiMap is only a link; nothing is fetched from it.'),
+      h(
+        'p',
+        {},
+        "OpenSkiMap, the Google Maps directions and the resort websites are only links; nothing is fetched from them. The directions link sends Google only the resort's position, never your location or your search. A resort website link opens that resort's own site.",
+      ),
     ),
     ...section(
       'The address bar',

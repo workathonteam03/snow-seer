@@ -8,6 +8,7 @@ import { summarizeDecision } from '../lib/summary.js';
 import { deriveHourlyHint } from '../lib/hourlyHint.js';
 import { hourlyChart } from './hourlyChart.js';
 import { openSkiMapLink } from './openSkiMapLink.js';
+import { directionsUrl, websiteUrl } from '../lib/resortLinks.js';
 import { resortFacts, countLabel } from '../lib/resortFacts.js';
 import { emptyLocationPanel } from './emptyState.js';
 
@@ -59,6 +60,48 @@ function factsLine(resort) {
       className: 'mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 t-sm muted',
     },
     ...items,
+  );
+}
+
+const PILL = 'btn btn--ghost';
+
+function pill(testId, href, label, iconName, text) {
+  return h(
+    'a',
+    {
+      'data-testid': testId,
+      href,
+      target: '_blank',
+      rel: 'noopener noreferrer',
+      'aria-label': label,
+      className: PILL,
+    },
+    icon(iconName, { className: 'h-4 w-4' }),
+    text,
+  );
+}
+
+/** Directions and website links of the resort, or null when neither has a URL. */
+function linksRow(resort) {
+  const directions = directionsUrl(resort);
+  // Checked again here so a bad bundled value never becomes an href.
+  const website = websiteUrl(resort.website);
+  if (!directions && !website) return null;
+  return h(
+    'div',
+    { 'data-testid': 'resort-links', className: 'flex flex-wrap items-center justify-center gap-2' },
+    directions
+      ? pill(
+          'directions-link',
+          directions,
+          `Directions to ${resort.name} on Google Maps (opens in a new tab)`,
+          'pin',
+          'Directions',
+        )
+      : null,
+    website
+      ? pill('website-link', website, `Website of ${resort.name} (opens in a new tab)`, 'externalLink', 'Website')
+      : null,
   );
 }
 
@@ -239,10 +282,11 @@ export function renderDecisionCard(container, state, handlers = {}) {
       ),
       h(
         'div',
-        { 'data-testid': 'stat-tiles', className: 'grid grid-cols-3 gap-2' },
+        { 'data-testid': 'stat-tiles', className: 'grid grid-cols-2 gap-2 sm:grid-cols-4' },
         tile('thermometer', 'Temperature', fmtValue(c?.temperatureC, 1, '°C')),
         tile('wind', 'Wind', fmtValue(c?.windKmh, 0, 'km/h')),
         tile('snow', 'Fresh snow', fmtValue(c?.snowfallCm, 1, 'cm')),
+        tile('depth', 'Snow depth', fmtValue(c?.snowDepthCm, 0, 'cm')),
       ),
       elevationText
         ? h('p', { 'data-testid': 'forecast-elevation', className: 'text-center t-xs muted' }, elevationText)
@@ -257,6 +301,7 @@ export function renderDecisionCard(container, state, handlers = {}) {
         summarizeDecision(decision),
       ),
       chart,
+      linksRow(resort),
       h(
         'a',
         {

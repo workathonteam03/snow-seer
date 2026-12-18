@@ -104,6 +104,7 @@ export function renderResortCards(container, state, handlers) {
               { className: 'mt-2 flex flex-wrap items-center gap-x-3 gap-y-1' },
               loading.weather ? null : statusBadge(decision.status),
               stat('snow', 'Fresh snow', wait(fmtValue(c?.snowfallCm, 1, 'cm'))),
+              stat('depth', 'Snow depth', wait(fmtValue(c?.snowDepthCm, 0, 'cm'))),
               stat('wind', 'Wind', wait(fmtValue(c?.windKmh, 0, 'km/h'))),
               stat('ruler', 'Distance', fmtValue(resort.distanceKm, 1, 'km')),
               facts.lifts !== undefined ? stat('lift', 'Lifts', countLabel(facts.lifts, 'lift', 'lifts')) : null,

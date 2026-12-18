@@ -14,9 +14,11 @@ import {
   nearestSkiAreas,
   toSkiAreaProfile,
   transformSkiAreaProfiles,
+  mergeWebsites,
 } from '../src/lib/skiAreas.js';
 import { SEARCH_RADII_M, SEARCH_RADIUS_M } from '../src/config.js';
 import { haversineKm } from '../src/lib/geo.js';
+import { websiteUrl } from '../src/lib/resortLinks.js';
 import { isLatinText } from '../src/lib/englishName.js';
 import dataset from '../src/data/skiAreas.json';
 
@@ -161,6 +163,7 @@ describe('toSkiArea', () => {
       lifts: 3,
       runs: 5,
       elevationM: 1620,
+      website: 'https://www.b-point.example/',
     });
   });
 
@@ -205,6 +208,15 @@ describe('toSkiArea', () => {
     expect(toSkiArea(null)).toBeNull();
   });
 
+  it.each([undefined, [], ['skimu.cz', 'javascript:alert(1)'], 'https://a.cz/'])(
+    'has no website key for websites %j',
+    (websites) => {
+      const base = byId('a-polygon');
+      const area = toSkiArea({ ...base, properties: { ...base.properties, websites } });
+      expect(area).not.toHaveProperty('website');
+    },
+  );
+
   it('trims the name', () => {
     const base = byId('a-polygon');
     expect(toSkiArea({ ...base, properties: { ...base.properties, name: '  Trim Me ' } }).name).toBe('Trim Me');
@@ -226,8 +238,10 @@ describe('toSkiArea', () => {
       lifts: 3,
       runs: 5,
       elevationM: 1620,
+      website: 'https://www.b-point.example/',
       originalName: 'Пик',
     });
+    expect(Object.keys(b).at(-2)).toBe('website');
     expect(Object.keys(b).at(-1)).toBe('originalName');
     expect(toSkiArea(byId('a-polygon'), { nameOf })).not.toHaveProperty('originalName');
     expect(calls).toEqual([
@@ -517,6 +531,12 @@ describe('bundled dataset src/data/skiAreas.json', () => {
     expect(bad).toEqual([]);
   });
 
+  it('every website is a normalised http(s) URL', () => {
+    const withWebsite = dataset.filter((a) => 'website' in a);
+    expect(withWebsite.length).toBeGreaterThan(0);
+    expect(withWebsite.filter((a) => websiteUrl(a.website) !== a.website)).toEqual([]);
+  });
+
   it('keeps the region out of the overview chunk', () => {
     expect(dataset.some((a) => 'region' in a)).toBe(false);
   });
@@ -589,7 +609,141 @@ describe('bundled profiles src/data/skiAreaProfiles.json', () => {
   });
 });
 
+const stripWebsites = (geojson) => ({
+  ...geojson,
+  features: geojson.features.map((f) => {
+    const { websites, ...properties } = f.properties;
+    return { ...f, properties };
+  }),
+});
+
+const deepFreeze = (value) => {
+  if (value && typeof value === 'object') Object.values(value).forEach(deepFreeze);
+  return Object.freeze(value);
+};
+
+describe('mergeWebsites', () => {
+  const stripped = () => transformSkiAreas(stripWebsites(fixture));
+  const feature = (properties) => ({
+    type: 'Feature',
+    properties: { activities: ['downhill'], name: 'X', ...properties },
+    geometry: { type: 'Point', coordinates: [11, 47] },
+  });
+
+  it('agrees with a full transform, keys in the same order', () => {
+    const nameOf = (name) => ({ display: name, original: 'Пик' });
+    for (const options of [{}, { nameOf }]) {
+      const base = transformSkiAreas(stripWebsites(fixture), options);
+      const full = transformSkiAreas(fixture, options);
+      const merged = mergeWebsites(base, fixture);
+      expect(JSON.stringify(merged.areas)).toBe(JSON.stringify(full));
+      expect(merged.withWebsite).toBe(full.filter((a) => a.website).length);
+      expect(merged.unmatched).toBe(0);
+    }
+  });
+
+  it('changes only website, keeps the order and does not mutate its input', () => {
+    const base = deepFreeze(stripped().reverse());
+    const { areas } = mergeWebsites(base, deepFreeze(structuredClone(fixture)));
+    expect(areas.map(({ website, ...rest }) => rest)).toEqual(base);
+    expect(areas).not.toBe(base);
+    expect(areas.every((a, i) => a !== base[i])).toBe(true);
+  });
+
+  it('returns an id missing upstream without a website and counts it, dropping a stale one', () => {
+    const base = [
+      { id: 'gone', name: 'Gone', lat: 1, lon: 2, website: 'https://stale.example/' },
+      { id: 'a-polygon', name: 'Polygon Pistes', lat: 47, lon: 11, website: 'https://stale.example/' },
+    ];
+    expect(mergeWebsites(base, fixture)).toEqual({
+      areas: [
+        { id: 'gone', name: 'Gone', lat: 1, lon: 2 },
+        { id: 'a-polygon', name: 'Polygon Pistes', lat: 47, lon: 11 },
+      ],
+      withWebsite: 0,
+      unmatched: 1,
+    });
+  });
+
+  it('is idempotent', () => {
+    const once = mergeWebsites(stripped(), fixture);
+    expect(mergeWebsites(once.areas, fixture)).toEqual(once);
+  });
+
+  it('takes the website from the first usable feature only', () => {
+    const geojson = {
+      features: [feature({ id: 'x', status: 'abandoned', websites: ['https://old.example/'] }), feature({ id: 'x' })],
+    };
+    const { areas } = mergeWebsites([{ id: 'x', name: 'X', lat: 47, lon: 11 }], geojson);
+    expect(areas[0]).not.toHaveProperty('website');
+    expect(transformSkiAreas(geojson)[0]).not.toHaveProperty('website');
+  });
+
+  it('rejects a non-array', () => {
+    expect(() => mergeWebsites({}, fixture)).toThrow(new TypeError('mergeWebsites: areas must be an array'));
+  });
+});
+
 describe('scripts/update-resorts.mjs', () => {
+  const runWebsitesOnly = (tmp, input) =>
+    spawnSync(
+      process.execPath,
+      [
+        SCRIPT_PATH,
+        '--input',
+        input,
+        '--websites-only',
+        '--output',
+        join(tmp, 'out.json'),
+        '--profiles-output',
+        join(tmp, 'profiles.json'),
+        '--no-wikidata',
+        '--wikidata-cache',
+        join(tmp, 'labels.json'),
+      ],
+      { encoding: 'utf8' },
+    );
+
+  it('--websites-only adds the websites to the existing file and leaves the profiles alone', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'ski-areas-'));
+    try {
+      const out = join(tmp, 'out.json');
+      const profilesOut = join(tmp, 'profiles.json');
+      writeFileSync(out, `${JSON.stringify(transformSkiAreas(stripWebsites(fixture)))}\n`);
+      writeFileSync(profilesOut, 'sentinel');
+      const before = statSync(profilesOut).mtimeMs;
+      const result = runWebsitesOnly(tmp, FIXTURE_PATH);
+      expect(result.status, result.stderr).toBe(0);
+      expect(readFileSync(out, 'utf8')).toBe(`${JSON.stringify(transformSkiAreas(fixture))}\n`);
+      expect(readFileSync(profilesOut, 'utf8')).toBe('sentinel');
+      expect(statSync(profilesOut).mtimeMs).toBe(before);
+      expect(existsSync(join(tmp, 'labels.json'))).toBe(false);
+      expect(result.stdout).toMatch(/Added websites to 2 of 4 ski areas \(0 not found upstream\)/);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['not an array', '{"a":1}\n'],
+    ['not JSON', 'nonsense'],
+  ])('--websites-only refuses a base file that is %s, before reading the input', (_label, base) => {
+    const tmp = mkdtempSync(join(tmpdir(), 'ski-areas-'));
+    try {
+      const out = join(tmp, 'out.json');
+      if (base !== undefined) writeFileSync(out, base);
+      const result = runWebsitesOnly(tmp, join(tmp, 'no-such-input.geojson'));
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain(`--websites-only needs an existing ski areas file at ${out}`);
+      if (base === undefined) expect(existsSync(out)).toBe(false);
+      else expect(readFileSync(out, 'utf8')).toBe(base);
+      expect(existsSync(join(tmp, 'profiles.json'))).toBe(false);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it('writes the transformed fixture with --input/--output', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'ski-areas-'));
     try {

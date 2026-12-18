@@ -13,10 +13,11 @@ placeholder at the right), then one of three steps:
   **Use my location**, date, skier level, **Check conditions**), beside the headline from the `lg` breakpoint.
 - **Resorts** (`#/resorts`): a step bar (Search · Resorts · Resort) with a one-line search summary and **Change
   search**, the weather alerts, and the **ranked resorts** with GO / MAYBE / NO-GO. The ranked list shows as cards on
-  small screens and as a table from the `lg` breakpoint (1024 px).
-- **Resort** (`#/resort/<id>`): **All resorts**, the road-safety banners, the **decision card** (score ring, three stat
-  tiles, a one-line summary, the hourly chart and an expandable **Details** section), the **7-day outlook**, the
-  **resort profile** and the "Why this score?" hint.
+  small screens and as a table from the `lg` breakpoint (1024 px). Both show the forecast snow depth (table column, card
+  value).
+- **Resort** (`#/resort/<id>`): **All resorts**, the road-safety banners, the **decision card** (score ring, four stat
+  tiles (temperature, wind, fresh snow, snow depth), a one-line summary, the hourly chart and an expandable **Details**
+  section), the **7-day outlook**, the **resort profile** and the "Why this score?" hint.
 
 The look is a light "bluebird day" palette: snow-white grounds, white cards, navy text and one cyan accent. Status is
 always a word plus its icon and colour, never colour alone.
@@ -94,7 +95,7 @@ notice, and the step bar is hidden there.
 3. **Resorts.** Two real sources, tried in order; the app never shows
    sample or demo resorts:
    - **OpenSkiMap dataset (primary).** `src/data/skiAreas.json` bundles about 5,100 named OpenSkiMap ski areas
-     (`{id, name, lat, lon, country?, lifts?, runs?, elevationM?}`, `elevationM` = the mid-mountain height `(min+max)/2` from the
+     (`{id, name, lat, lon, country?, lifts?, runs?, elevationM?, website?}`, `elevationM` = the mid-mountain height `(min+max)/2` from the
      OpenSkiMap elevation statistics, used for the forecast; `runs` = downhill runs: the centroid of each area's geometry, coordinates rounded to 5
      decimals; abandoned/disused and nordic-only areas are dropped). It is loaded lazily as a separate chunk, not in
      the main bundle. It is searched in widening rings of 50 → 100 → 200 → 400 km (`SEARCH_RADII_M`), stopping at the
@@ -112,10 +113,11 @@ notice, and the step bar is hidden there.
    Links and facts: cards, table rows and the decision card link to the resort on openskimap.org (`?obj=<id>`);
    Overpass-fallback resorts link to the map position instead (`#zoom/lat/lon`). On the Resorts overview, lifts, runs
    (downhill runs) and country from the bundled dataset are shown on the cards and in the compare view. The table shows
-   lifts and runs as a small second line under the resort name; it gets no extra columns. On the resort detail step the
-   decision card's facts line shows country, lifts, runs and the link, and the resort profile below repeats the counts
-   with more detail. Unknown values are omitted, and a recorded 0 is shown as 0. These are plain links, with no
-   network calls.
+   lifts and runs as a small second line under the resort name; it gets no extra columns for them. On the resort detail
+   step the decision card's facts line shows country, lifts, runs and the link, and the resort profile below repeats the counts
+   with more detail. Unknown values are omitted, and a recorded 0 is shown as 0. The decision card also has a
+   **Directions** link (Google Maps, with only the resort's position as the destination) and, when the dataset has one,
+   a **Website** link to the resort's own site. These are all plain links, with no network calls.
 
    To refresh the data run `npm run update-resorts`: it re-downloads the OpenSkiMap ski areas and writes two files
    from the same export, `src/data/skiAreas.json` (override with `--output`) and `src/data/skiAreaProfiles.json`
@@ -123,6 +125,8 @@ notice, and the step bar is hidden there.
    the script fails and writes neither file. Behind a corporate proxy Node's `fetch` needs
    `NODE_USE_ENV_PROXY=1 npm run update-resorts`; offline, convert a downloaded file with
    `node scripts/update-resorts.mjs --input <file.geojson>`.
+   To add only the website addresses to the bundled areas, leaving every other value and the profiles as they are, run
+   `node scripts/update-resorts.mjs --websites-only` (`--input` works here too).
 4. **Weather.** Two batched Open-Meteo requests per load, made together: **mid-mountain** (the resorts with
    `elevationM`, with `elevation=` per resort) for the conditions, verdict, score, hourly chart and outlook, and
    **resort location** (all resorts, no `elevation`) for the road warnings and as the ski forecast of resorts without
@@ -196,12 +200,13 @@ Units: °C, cm of fresh snow per 24 h, km/h of wind, metres of visibility, mm/h 
 | NO-GO wind (strictly above, veto) | 35 | 50 | 65 | **55** |
 | NO-GO cold (strictly below, veto) | −15 | −20 | −28 | −28 |
 | Heavy rain NO-GO (from, mm/h, veto) | 4.0 | 4.0 | 4.0 | 4.0 |
+| Bare ground NO-GO (snow depth below, cm, veto) | 5 | 5 | 5 | 5 |
 | Light rain MAYBE (from, mm/h, cap) | 0.1 | 0.1 | 0.1 | 0.1 |
 | Low visibility MAYBE (below, m, cap) | 1000 | 1000 | 1000 | 1000 |
 | Gust MAYBE from (km/h, cap) | 45 | 60 | 70 | 70 |
 | Gust NO-GO (strictly above, km/h, veto) | 60 | 80 | 95 | 90 |
 | Comfort wind (score plateau up to, km/h) | 15 | 20 | 25 | 25 |
-| Thin base MAYBE (snow depth below, cm, cap) | 20 | 20 | 20 | 20 |
+| Thin base MAYBE (snow depth 5 … below 20, cm, cap) | 20 | 20 | 20 | 20 |
 
 Expert is the former "Advanced" level. Powder Chaser has Expert's safety limits except a lower storm-wind limit
 (55 km/h), so a 60 km/h day with 30 cm of fresh snow is still NO-GO for a Powder Chaser. Its gust limit is 90 km/h (Expert 95).
@@ -217,14 +222,13 @@ The status is shown as "Maybe"; the internal code remains `CAUTION`.
 **Rule order (hybrid status):**
 
 1. No forecast for the date → **UNKNOWN** (grey), no score.
-2. Any NO-GO safety trigger (wind, gusts, cold, heavy rain) → **NO-GO** (red). A veto always wins: no score, bonus or level
-   lifts it.
+2. Any NO-GO safety trigger (wind, gusts, cold, heavy rain), or a known forecast snow depth below 5 cm (bare ground; not a
+   safety alert) → **NO-GO** (red). A veto always wins: no score, bonus or level lifts it.
 3. Otherwise, if temperature, fresh snow or wind is unknown → **MAYBE** (amber) with "incomplete data".
 4. Otherwise the **Match Score** decides: **GO** from 75, **MAYBE** 45–74, **NO-GO** below 45 ("not worth the trip";
    this NO-GO raises no safety alert).
-5. Any MAYBE trigger (wind or gusts between their MAYBE and NO-GO limits, light rain, low visibility, a known snow base below
-   20 cm) caps a GO at
-   **MAYBE**. A cap never lifts a NO-GO-by-score.
+5. Any MAYBE trigger (wind or gusts between their MAYBE and NO-GO limits, light rain, low visibility, a known snow base of 5 to
+   below 20 cm) caps a GO at **MAYBE**. A cap never lifts a NO-GO-by-score.
 
 The status is always shown as a word next to its colour (pill, ring, summary).
 
@@ -298,7 +302,8 @@ nearer resort, then the name. The rank number (#) is the same in both views.
 | Heavy fresh snow – avalanche risk | warning | fresh snow ≥ 30 cm in the 24 h to 16:00 |
 
 Alerts follow the selected skier level, so every NO-GO caused by a safety veto shows at least one danger alert. A NO-GO
-only because the Match Score is below 45 ("not worth the trip") is not a safety alert.
+only because the Match Score is below 45 ("not worth the trip") is not a safety alert. The bare-ground NO-GO (snow depth
+below 5 cm) likewise raises no severe-weather alert.
 
 ### Powder alarm
 

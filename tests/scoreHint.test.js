@@ -193,6 +193,8 @@ describe('buildScoreHint factors', () => {
     ['temp', only({ temperatureC: p.noGoCold }), null, 'COLD_EXTREME'],
     ['snow', only({ snowDepthCm: p.thinBaseCm - 1 }), 'BASE_THIN', null],
     ['snow', only({ snowDepthCm: p.thinBaseCm }), 'BASE_THIN', null],
+    ['snow', only({ snowDepthCm: p.bareBaseCm - 0.1 }), 'BASE_THIN', 'BASE_BARE'],
+    ['snow', only({ snowDepthCm: p.bareBaseCm }), 'BASE_THIN', 'BASE_BARE'],
     ['snow', only({ snowfallCm: p.goMinSnow }), 'BASE_THIN', null],
     ['snow', only({ snowfallCm: p.goMinSnow + 0.1 }), 'BASE_THIN', null],
   ];
@@ -221,6 +223,16 @@ describe('buildScoreHint factors', () => {
 });
 
 describe('buildScoreHint hold-back', () => {
+  it('lists the bare-ground veto with "rules out the day"', () => {
+    // No fresh snow, so the snow factor is among the ones shown.
+    const { hint: h } = hint(day({ snowDepthCm: 0, snowfallCm: 0 }));
+    expect(h.holdBack.map((x) => x.text)).toContain(
+      'Snow depth 0 cm is below 5 cm – bare ground, not skiable – rules out the day (NO-GO)',
+    );
+    expect(factorText(h, 'snow')).toContain('bare ground rules out the day (below 5 cm)');
+    expect(factorText(h, 'snow')).not.toContain('limits the score to MAYBE');
+  });
+
   it('lists a cap reason with its score effect', () => {
     const { hint: h } = hint(day({ windKmh: 45 }));
     expect(h.holdBack.map((x) => x.text)).toContain(

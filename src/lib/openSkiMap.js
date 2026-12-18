@@ -1,11 +1,11 @@
 export const OPENSKIMAP_ORIGIN = 'https://openskimap.org';
 export const OPENSKIMAP_ZOOM = 13;
 
-const fmt = (x) => {
+export const fmt = (x) => {
   const n = Number(x.toFixed(5));
   return String(n === 0 ? 0 : n);
 };
-const isCoord = (v, max) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
+export const isCoord = (v, max) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
 
 /** openskimap.org URL for a resort: `?obj=<id>` for OpenSkiMap areas, a `#zoom/lat/lon` position otherwise, else null. */
 export function openSkiMapUrl(resort) {

@@ -1,4 +1,5 @@
 import { haversineKm } from './geo.js';
+import { firstWebsite } from './resortLinks.js';
 import { SEARCH_RADII_M, SEARCH_RADIUS_M } from '../config.js';
 
 const DEAD_STATUSES = new Set(['abandoned', 'disused']);
@@ -107,7 +108,7 @@ export function midElevationM(minM, maxM) {
 }
 
 /**
- * One OpenSkiMap ski-area feature → `{id, name, lat, lon, country?, lifts?, runs?, elevationM?, originalName?}`,
+ * One OpenSkiMap ski-area feature → `{id, name, lat, lon, country?, lifts?, runs?, elevationM?, website?, originalName?}`,
  * or `null` when it has no name/id/usable geometry, is abandoned/disused, or is nordic-only.
  * `nameOf(name, country, properties) → {display, original}` picks the display name (the default keeps
  * the source name); `originalName` is set only when `original` is a non-empty string. The rejection
@@ -137,6 +138,8 @@ export function toSkiArea(feature, { nameOf = sourceName } = {}) {
       ? midElevationM(...elevationRange(props.statistics))
       : undefined;
   if (elevationM !== undefined) area.elevationM = elevationM;
+  const website = firstWebsite(props.websites);
+  if (website !== undefined) area.website = website;
   if (typeof original === 'string' && original) area.originalName = original;
   return area;
 }
@@ -153,6 +156,33 @@ export function transformSkiAreas(geojson, options = {}) {
     if (area && !byId.has(area.id)) byId.set(area.id, area);
   }
   return [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/** A copy of `area` without `website`, then with `website` (when set) just before `originalName`, else last. */
+function withWebsiteField(area, website) {
+  const { website: _previous, originalName, ...rest } = area;
+  if (website !== undefined) rest.website = website;
+  if ('originalName' in area) rest.originalName = originalName;
+  return rest;
+}
+
+/**
+ * Sets only the `website` field of existing records from a GeoJSON export; order and all other values stay.
+ * The match follows `transformSkiAreas`: the first usable feature of an id wins. `unmatched` counts the
+ * records without one.
+ */
+export function mergeWebsites(areas, geojson) {
+  if (!Array.isArray(areas)) throw new TypeError('mergeWebsites: areas must be an array');
+  const websites = new Map(transformSkiAreas(geojson).map((a) => [a.id, a.website]));
+  let withWebsite = 0;
+  let unmatched = 0;
+  const merged = areas.map((area) => {
+    const website = websites.get(area.id);
+    if (!websites.has(area.id)) unmatched += 1;
+    if (website !== undefined) withWebsite += 1;
+    return withWebsiteField(area, website);
+  });
+  return { areas: merged, withWebsite, unmatched };
 }
 
 const round1 = (n) => Math.round(n * 10) / 10;

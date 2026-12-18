@@ -6,17 +6,32 @@ All notable changes to Snow Seer are documented in this file. Since 1.2.0, new e
 
 ### Added
 
-- A static GO / MAYBE / NO-GO legend under the Search headline: three status pills, each with its icon and word. They are not buttons or links.
-- A round profile-avatar placeholder at the right of the header (an offline inline SVG, not interactive).
-- "Use my location" names the nearest town: after a successful position one OpenStreetMap (Nominatim) reverse lookup labels the location, for example "Sofia (42.6701, 23.3713)"; without a name, or on any failure, the label stays "My location (…)".
+- Directions and Website links on the decision card: Directions opens Google Maps with only the resort's position as the destination, and Website links to the resort's own site when the resort data has one (#40).
+- A round placeholder avatar at the right of the header, in place of the data source label, and "Use my location" names the nearest town, e.g. "Sofia (42.6701, 23.3713)"; without a name it stays "My location (…)".
+- The Resort step tab shows only on the Resort step; going back to Resorts clears the selected resort.
 
 ### Changed
 
-- New "bluebird day" look: snow-white and pale-ice grounds, white cards, navy text and one cyan accent. The Search hero is a sunrise mountain scene with gentle snowfall (it stops with reduced motion), and its search card sits beside the headline from the `lg` breakpoint. Status pills, score rings, alerts, notices, the step bar, the resort cards and table, the decision card, the hourly chart, the 7-day outlook and the footer use the same shared pieces. Status is still always a word plus its icon and colour.
+- Lint and format scripts: `npm run lint` and `npm run format` (#76).
+- Releases are automated with release-please: the version and this changelog come from the pull request titles.
+
+### Fixed
+
+- City search lists every place with the searched name (ski destinations first) instead of loading the first geocoder hit; "St Moritz" and "St. Anton" now find the ski towns (#2).
+- Forecasts, verdicts and the hourly chart now use the ski area's mid-mountain elevation instead of the valley-side height at its centre; road warnings stay at valley level, and the decision card shows the forecast elevation (#4).
+- The decision banner grows with a resort name that wraps over several lines, so the location and date are no longer cut off (#53).
+- A forecast 1 hour old or older, or from an earlier day, is fetched again on the next search, date or step change, or when you return to the tab, and a day before today no longer stays selected (#43).
+- The hourly chart fits narrow screens, its readout stays inside the card, and the hourly table scrolls sideways in its own box (#5).
+- A forecast snow depth below 5 cm (bare ground) is rated NO-GO instead of MAYBE, and the snow depth is shown in the stat tiles, the resort list and the table (#3).
+- The 7-day trend line's points sit above their day cards (#6).
+- "Check conditions" for the place that is already loaded opens the Resorts step (#44).
+- An empty "Other date", or one outside the 7-day forecast window, goes back to the selected date when you leave the field (#16).
+- The footer and the Legal notice no longer show placeholders for company details that are not known yet.
+- The footer stays at the bottom of the window on short pages.
 
 ### Removed
 
-- The data-source pill in the header (the footer keeps the OpenStreetMap / OpenSkiMap attribution).
+- The "Hover or tap an hour, or focus the chart and use the arrow keys." line under the hourly chart.
 
 ## [1.2.0] - 2026-12-16
 
@@ -26,12 +41,11 @@ All notable changes to Snow Seer are documented in this file. Since 1.2.0, new e
 
 ### Changed
 
-- The ranked resort table fits its columns on desktop screens (#72).
+- The hourly chart shows each metric in its own panel, with the day's range in the panel header and the skier level's limits as a small legend; limit lines are drawn only near the data, a dry day shows "No snowfall expected", and the chart fits the card without scrolling sideways.
 
 ### Fixed
 
-- City search lists every place with the searched name (ski destinations first) instead of loading the first geocoder hit; "St Moritz" and "St. Anton" now find the ski towns (#2).
-- Forecasts, verdicts and the hourly chart now use the ski area's mid-mountain elevation instead of the valley-side height at its centre; road warnings stay at valley level, and the decision card shows the forecast elevation (#4).
+- Location field: the focus ring follows the rounded field, and the gap above "Use my location" is even (#33).
 
 ### Removed
 
@@ -54,10 +68,7 @@ All notable changes to Snow Seer are documented in this file. Since 1.2.0, new e
 - A forecast request that comes back empty is reported as a failure.
 - Singular form for a resort count of one.
 - Fixed the date and skier level display.
-
-### Fixed
-
-- Location field: the focus ring follows the rounded field, and the gap above "Use my location" is even (#33).
+- The ranked resort table fits its columns on desktop screens (#72).
 
 ## [1.0.0] - 2026-12-16
 

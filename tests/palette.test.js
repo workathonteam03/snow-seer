@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PALETTE, contrastRatio } from '../src/ui/palette.js';
-import { blend, classContrast, ruleBody, ruleColors, tokenHex } from './helpers/contrast.js';
+import { classContrast, ruleBody, ruleColors, tokenHex } from './helpers/contrast.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const css = readFileSync(join(root, 'src', 'style.css'), 'utf8');
@@ -269,6 +269,8 @@ describe('palette', () => {
       'tile__value',
       'tile__label',
       'decision-card',
+      'decision-verdict',
+      'decision-stats',
       'link',
       'btn',
       'btn--primary',
@@ -290,7 +292,12 @@ describe('palette', () => {
       'score-ring__track',
       'score-ring__arc',
       'score-ring__value',
-      'score-ring__value--word',
+      'score-ring__unit',
+      'verdict',
+      'verdict--go',
+      'verdict--maybe',
+      'verdict--nogo',
+      'verdict--unknown',
       'score-ring--lg',
       'is-go',
       'is-maybe',
@@ -301,6 +308,7 @@ describe('palette', () => {
       'hint',
       'segmented',
       'check',
+      'cell-check',
       'stepbar',
       'alert',
       'alert--warning',
@@ -330,7 +338,6 @@ describe('palette', () => {
       'hero-title',
       'hero-lead',
       'snowfall',
-      'scene-plate',
       'rank-badge',
       'resort-card',
       'resort-title',
@@ -339,8 +346,12 @@ describe('palette', () => {
       'data-table',
       'icon-link',
       'place-option',
+      'resort-profile',
+      'hint-card',
+      'week',
       'week-day',
       'week-day--golden',
+      'week-day__ribbon',
       'chart-panel',
       'chart-hint',
       'chart-tip',
@@ -377,14 +388,13 @@ describe('palette', () => {
   });
 
   // T-PAL-8
-  it('the scene plate keeps ink, ink-muted and accent-ink readable over the darkest scene colour', () => {
-    const body = ruleBody(css, '.scene-plate');
-    const alpha = Number(/rgb\(255 255 255 \/ ([\d.]+)\)/.exec(body)?.[1]);
-    expect(alpha).toBeGreaterThan(0);
-    const plate = blend(PALETTE.white, PALETTE.pine, alpha);
-    for (const fg of ['ink', 'ink-muted', 'accent-ink']) {
-      expect(contrastRatio(PALETTE[fg], plate), fg).toBeGreaterThanOrEqual(4.5);
+  it('the verdict word reaches 7:1 in its status ink over the white card', () => {
+    for (const mod of ['go', 'maybe', 'nogo']) {
+      const { color } = ruleColors(css, `.verdict--${mod}`);
+      expect(color, `.verdict--${mod}`).toBe(`${mod}-ink`);
+      expect(classContrast(css, `.verdict--${mod}`, { over: 'white' }), mod).toBeGreaterThanOrEqual(7);
     }
-    expect(ruleColors(css, '.scene-plate').color).toBe('ink');
+    expect(classContrast(css, '.verdict--unknown', { over: 'white' })).toBeGreaterThanOrEqual(4.5);
+    expect(classContrast(css, '.score-ring__unit', { over: 'white' })).toBeGreaterThanOrEqual(4.5);
   });
 });

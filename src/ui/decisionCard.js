@@ -1,8 +1,8 @@
 import { h, fmtValue, fmtDistance, fmtForecastElevation } from './dom.js';
 import { scoreRing, powderBadge } from './badges.js';
 import { icon } from './icons.js';
-import { mountainScene } from './illustrations.js';
 import { formatDayLabel } from '../lib/dates.js';
+import { statusLabel } from '../lib/statusLabel.js';
 import { SKIER_PROFILES } from '../lib/decision.js';
 import { summarizeDecision } from '../lib/summary.js';
 import { deriveHourlyHint } from '../lib/hourlyHint.js';
@@ -28,7 +28,12 @@ const SUMMARY_TINT = {
   UNKNOWN: ['summary--unknown', 'info'],
 };
 
-const CARD = 'card decision-card overflow-hidden p-0';
+// The verdict word's modifier per status; any other status reads "No data". Complete literal class names.
+const VERDICT_CLASS = { GO: 'verdict--go', CAUTION: 'verdict--maybe', 'NO-GO': 'verdict--nogo' };
+
+const levelLabel = (level) => SKIER_PROFILES[level]?.label ?? level;
+
+const CARD = 'card decision-card';
 
 function tile(iconName, label, value) {
   return h(
@@ -41,7 +46,7 @@ function tile(iconName, label, value) {
 }
 
 /**
- * Banner line: country, lifts, runs (each when known) and the OpenSkiMap link; null when all are absent.
+ * Facts line of the name block: country, lifts, runs (each when known) and the OpenSkiMap link; null when all are absent.
  */
 function factsLine(resort) {
   const f = resortFacts(resort);
@@ -57,7 +62,7 @@ function factsLine(resort) {
     'p',
     {
       'data-testid': 'resort-facts',
-      className: 'mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 t-sm muted',
+      className: 'decision-verdict__source t-sm muted',
     },
     ...items,
   );
@@ -89,7 +94,7 @@ function linksRow(resort) {
   if (!directions && !website) return null;
   return h(
     'div',
-    { 'data-testid': 'resort-links', className: 'flex flex-wrap items-center justify-center gap-2' },
+    { 'data-testid': 'resort-links', className: 'flex flex-wrap items-center justify-start gap-2' },
     directions
       ? pill(
           'directions-link',
@@ -109,7 +114,7 @@ function details(row, state) {
   const { resort, conditions: c, decision, goldenDay } = row;
   return h(
     'details',
-    { id: 'decision-details', className: 'group border-t border-line px-5 py-3 sm:px-6' },
+    { id: 'decision-details', className: 'group border-t border-line' },
     h(
       'summary',
       {
@@ -152,7 +157,7 @@ function details(row, state) {
       h(
         'p',
         { className: 't-xs muted' },
-        `${fmtDistance(resort.distanceKm)} · level ${SKIER_PROFILES[decision.level]?.label ?? decision.level} · ${formatDayLabel(state.date)}`,
+        `${fmtDistance(resort.distanceKm)} · level ${levelLabel(decision.level)} · ${formatDayLabel(state.date)}`,
       ),
       goldenDay
         ? h(
@@ -167,8 +172,9 @@ function details(row, state) {
 }
 
 /**
- * Decision card for the selected resort (the resort-detail step). `handlers.resortsHref` is the
- * "All resorts" link back to the ranked list. Both the card and the no-row placeholder render
+ * Decision card for the selected resort (the resort-detail step): the name block with the resort's links, the
+ * verdict (ring and word), the stats, the hourly chart and Details. The way back to the ranked list is the page's
+ * own "All resorts" button, not part of the card. Both the card and the no-row placeholder render
  * `h2#decision-title[tabindex=-1]`, the focus target of the step.
  */
 export function renderDecisionCard(container, state, handlers = {}) {
@@ -235,62 +241,69 @@ export function renderDecisionCard(container, state, handlers = {}) {
     ? `${fmtDistance(resort.distanceKm)} from ${state.location.label}`
     : fmtDistance(resort.distanceKm);
 
-  const banner = h(
+  const level = levelLabel(decision.level ?? state.level);
+
+  // Name block: the resort's identity and links. It wraps long unbroken names (wrap-anywhere) and must never
+  // clip them: no truncation, line clamp or fixed height anywhere between the title and the card.
+  const nameBlock = h(
     'div',
-    { className: 'relative min-h-40 overflow-hidden sm:min-h-44' },
-    h('div', { className: 'absolute inset-0' }, mountainScene({ variant: 'banner', seed: resort.id })),
+    { className: 'decision-verdict__name wrap-anywhere' },
+    h('h2', { id: 'decision-title', tabindex: '-1', className: 't-xl' }, resort.name),
+    resort.originalName
+      ? h('p', { 'data-testid': 'original-name', className: 't-sm muted' }, resort.originalName)
+      : null,
+    powderAlarm ? h('p', { className: 'decision-verdict__alarm' }, powderBadge()) : null,
+    h(
+      'p',
+      { className: 'flex items-start gap-1.5 t-sm muted' },
+      icon('pin', { className: 'mt-0.5 h-4 w-4 shrink-0' }),
+      `${where} · ${formatDayLabel(state.date)}`,
+    ),
+    factsLine(resort),
+    linksRow(resort),
+  );
+
+  // Verdict block: the ring and the big word. The word is text, so the status never relies on colour alone.
+  const verdictBlock = h(
+    'div',
+    { className: 'decision-verdict__verdict' },
+    scoreRing(score, status, { size: 'lg' }),
     h(
       'div',
-      { className: 'relative p-4' },
-      // Own light plate: snow caps can reach the text (AA over the scene needs the plate, .scene-plate).
-      // It also wraps long unbroken names instead of letting the banner clip them.
+      { className: 'decision-verdict__word' },
       h(
-        'div',
-        { className: 'scene-plate w-fit max-w-full wrap-anywhere px-3 py-2' },
-        h('h2', { id: 'decision-title', tabindex: '-1', className: 't-xl' }, resort.name),
-        resort.originalName
-          ? h('p', { 'data-testid': 'original-name', className: 't-sm muted' }, resort.originalName)
-          : null,
-        powderAlarm ? powderBadge() : null,
-        h(
-          'p',
-          { className: 'mt-1 flex items-center gap-1.5 t-sm muted' },
-          icon('pin', { className: 'h-4 w-4 shrink-0' }),
-          `${where} · ${formatDayLabel(state.date)}`,
-        ),
-        factsLine(resort),
+        'p',
+        {
+          'data-testid': 'verdict-word',
+          className: `verdict ${VERDICT_CLASS[status] ?? 'verdict--unknown'}`,
+        },
+        VERDICT_CLASS[status] ? statusLabel(status) : 'No data',
+      ),
+      h(
+        'p',
+        { 'data-testid': 'score-line', className: 't-sm muted' },
+        `${hasScore ? '' : 'No data · '}Match Score for ${level}`,
       ),
     ),
   );
 
-  const card = h(
-    'div',
-    { className: CARD },
-    banner,
+  const stats = h(
+    'section',
+    { className: 'decision-stats' },
     h(
       'div',
-      { className: 'space-y-4 p-5 sm:p-6' },
-      h(
-        'div',
-        { className: 'flex flex-col items-center gap-1' },
-        scoreRing(score, status, { size: 'lg' }),
-        h(
-          'p',
-          { 'data-testid': 'score-line', className: 't-sm font-semibold num muted' },
-          hasScore ? `${score} / 100` : '– · No data',
-        ),
-      ),
-      h(
-        'div',
-        { 'data-testid': 'stat-tiles', className: 'grid grid-cols-2 gap-2 sm:grid-cols-4' },
-        tile('thermometer', 'Temperature', fmtValue(c?.temperatureC, 1, '°C')),
-        tile('wind', 'Wind', fmtValue(c?.windKmh, 0, 'km/h')),
-        tile('snow', 'Fresh snow', fmtValue(c?.snowfallCm, 1, 'cm')),
-        tile('depth', 'Snow depth', fmtValue(c?.snowDepthCm, 0, 'cm')),
-      ),
-      elevationText
-        ? h('p', { 'data-testid': 'forecast-elevation', className: 'text-center t-xs muted' }, elevationText)
-        : null,
+      { 'data-testid': 'stat-tiles', className: 'grid grid-cols-2 gap-2 sm:grid-cols-4' },
+      tile('thermometer', 'Temperature', fmtValue(c?.temperatureC, 1, '°C')),
+      tile('wind', 'Wind', fmtValue(c?.windKmh, 0, 'km/h')),
+      tile('snow', 'Fresh snow', fmtValue(c?.snowfallCm, 1, 'cm')),
+      tile('depth', 'Snow depth', fmtValue(c?.snowDepthCm, 0, 'cm')),
+    ),
+    elevationText
+      ? h('p', { 'data-testid': 'forecast-elevation', className: 'text-center t-xs muted' }, elevationText)
+      : null,
+    h(
+      'div',
+      { className: 'decision-stats__foot' },
       h(
         'p',
         {
@@ -300,25 +313,21 @@ export function renderDecisionCard(container, state, handlers = {}) {
         icon(tintIcon, { className: 'mt-0.5 h-4 w-4 shrink-0' }),
         summarizeDecision(decision),
       ),
-      chart,
-      linksRow(resort),
-      h(
-        'a',
-        {
-          href: handlers.resortsHref,
-          className: 'btn btn--ghost w-full',
-        },
-        // arrowRight turned around: the icon set has no arrowLeft.
-        icon('arrowRight', { className: 'h-4 w-4 rotate-180' }),
-        'All resorts',
-      ),
       h(
         'p',
-        { className: 'flex items-center justify-center gap-1.5 t-xs muted' },
-        icon('info', { className: 'h-4 w-4' }),
+        { className: 'flex items-start gap-2 t-xs muted' },
+        icon('info', { className: 'h-4 w-4 shrink-0' }),
         'Check official lift status before leaving.',
       ),
     ),
+  );
+
+  const card = h(
+    'div',
+    { className: CARD },
+    h('section', { className: 'decision-verdict' }, nameBlock, verdictBlock),
+    stats,
+    chart,
     details(row, state),
   );
 

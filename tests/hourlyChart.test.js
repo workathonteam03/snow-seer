@@ -115,6 +115,34 @@ describe('hourlyChart', () => {
     expect(svg.querySelectorAll('rect[data-col]')).toHaveLength(10);
   });
 
+  it('is a flush section of the decision card: no padding box and a large "Hour by hour" title', () => {
+    const { el } = render();
+    expect(el.classList.contains('p-3')).toBe(false);
+    expect([...el.classList]).toEqual(expect.arrayContaining(['hourly-chart', 'chart-panel']));
+    const head = el.querySelector('figcaption');
+    expect([...head.classList]).toEqual(
+      expect.arrayContaining(['flex', 'flex-wrap', 'items-baseline', 'justify-between']),
+    );
+    const title = head.querySelector('h3');
+    expect(title.textContent).toBe('Hour by hour');
+    expect(title.classList.contains('t-lg')).toBe(true);
+    expect(head.querySelector('.chip').textContent).toBe('Intermediate');
+  });
+
+  it('the four panel cards have 8 px corners, collapsed or not', () => {
+    const { svg } = render();
+    const radii = [...svg.querySelectorAll('rect[data-role="card"]')].map((r) => r.getAttribute('rx'));
+    expect(radii).toEqual(['8', '8', '8', '8']);
+    const quiet = render(hours({ snow: () => 0 })).svg;
+    expect(quiet.querySelector('g[data-panel="snow"]').dataset.collapsed).toBe('true');
+    expect([...quiet.querySelectorAll('rect[data-role="card"]')].map((r) => r.getAttribute('rx'))).toEqual([
+      '8',
+      '8',
+      '8',
+      '8',
+    ]);
+  });
+
   it('snow bars: one per finite hour, none for a null hour', () => {
     const { svg } = render(hours({ snow: withNull('snow', 12) }));
     const bars = svg.querySelectorAll('g[data-panel="snow"] rect[data-hour]');
@@ -412,6 +440,14 @@ describe('hourlyChart', () => {
     expect(contrastRatio(CHART_COLORS.cautionText, '#ffffff')).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(CHART_COLORS.noGoText, '#ffffff')).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(PALETTE.ink, PALETTE.white)).toBeGreaterThanOrEqual(4.5);
+    // The panels are glacier-50 grounds on the white card, so they read as panels; their text and marks must still read.
+    expect(CHART_COLORS.card).toBe(PALETTE['glacier-50']);
+    for (const c of [CHART_COLORS.line, CHART_COLORS.snow, CHART_COLORS.caution, CHART_COLORS.noGo]) {
+      expect(contrastRatio(c, CHART_COLORS.card)).toBeGreaterThanOrEqual(3);
+    }
+    for (const c of [CHART_COLORS.axisText, CHART_COLORS.cautionText, CHART_COLORS.noGoText, PALETTE.ink]) {
+      expect(contrastRatio(c, CHART_COLORS.card)).toBeGreaterThanOrEqual(4.5);
+    }
     const { el } = render();
     const cls = tooltip(el).className;
     expect(cls.split(/\s+/)).toContain('chart-tip');

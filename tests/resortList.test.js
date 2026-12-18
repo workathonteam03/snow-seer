@@ -295,6 +295,38 @@ describe('renderTable', () => {
     expect(handlers.onToggleCompare).toHaveBeenCalledWith('far');
   });
 
+  it('the compare checkbox sits in a 44 px label.cell-check: a tap toggles compare and does not open the resort', () => {
+    window.location.hash = '';
+    renderTable(container, state(), handlers);
+    const input = container.querySelector('input[aria-label="Compare Near Hill"]');
+    const label = input.closest('label.cell-check');
+    expect(label).not.toBeNull();
+    expect(label.parentElement.tagName).toBe('TD');
+    expect(input.classList.contains('h-4') && input.classList.contains('w-4')).toBe(true);
+    expect(input.parentElement).toBe(label);
+    label.click();
+    expect(handlers.onToggleCompare).toHaveBeenCalledTimes(1);
+    expect(handlers.onToggleCompare).toHaveBeenCalledWith('near');
+    expect(window.location.hash).toBe('');
+  });
+
+  it('keeps the disabled checkbox state inside its label', () => {
+    renderTable(container, state({ compareIds: ['near', 'far'] }), handlers);
+    const mid = container.querySelector('input[aria-label="Compare Mid Alp"]');
+    expect(mid.disabled).toBe(true);
+    expect(mid.closest('label.cell-check')).not.toBeNull();
+    expect(container.querySelector('input[aria-label="Compare Near Hill"]').checked).toBe(true);
+  });
+
+  it('the name link is a 44 px target and the row keeps its plain class', () => {
+    renderTable(container, state(), handlers);
+    const link = [...container.querySelectorAll('tbody a')].find((a) => a.textContent === 'Near Hill');
+    for (const name of ['min-h-11', 'min-w-11', 'inline-flex', 'items-center'])
+      expect(link.classList.contains(name), name).toBe(true);
+    expect(link.classList.contains('resort-title')).toBe(true);
+    expect(link.closest('tr').className).toBe('cursor-pointer');
+  });
+
   it('resort name is a link to resortHref(id)', () => {
     renderTable(container, state(), handlers);
     const link = [...container.querySelectorAll('tbody a')].find((a) => a.textContent === 'Near Hill');

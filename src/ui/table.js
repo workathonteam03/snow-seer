@@ -50,14 +50,19 @@ export function renderTable(container, state, handlers) {
       h(
         'td',
         { className: TD },
-        h('input', {
-          type: 'checkbox',
-          className: 'h-4 w-4',
-          'aria-label': `Compare ${resort.name}`,
-          checked,
-          disabled: full && !checked,
-          onChange: () => handlers.onToggleCompare(resort.id),
-        }),
+        // The label is the 44 px target; rowNavigate ignores clicks inside a label, so a tap only toggles compare.
+        h(
+          'label',
+          { className: 'cell-check' },
+          h('input', {
+            type: 'checkbox',
+            className: 'h-4 w-4',
+            'aria-label': `Compare ${resort.name}`,
+            checked,
+            disabled: full && !checked,
+            onChange: () => handlers.onToggleCompare(resort.id),
+          }),
+        ),
       ),
       h(
         'td',
@@ -69,7 +74,7 @@ export function renderTable(container, state, handlers) {
             'a',
             {
               href: handlers.resortHref(resort.id),
-              className: 'resort-title text-left wrap-anywhere',
+              className: 'resort-title inline-flex min-h-11 min-w-11 items-center text-left wrap-anywhere',
             },
             resort.name,
           ),

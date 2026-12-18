@@ -1,18 +1,30 @@
 import { h } from './dom.js';
+import { icon } from './icons.js';
 import { buildScoreHint, HINT_TITLE } from '../lib/scoreHint.js';
 
 const WAITING = 'The hint appears once the forecast has loaded.';
 
-function section(testid, title, items) {
+// The icon and ink tone of each section's points. Complete literal class names.
+const POINT_ICON = {
+  safety: ['alertTriangle', 'text-maybe-ink'],
+  factors: ['checkCircle', 'text-go-ink'],
+  holdback: ['info', 'text-ink-muted'],
+  context: ['mountain', 'text-ink-muted'],
+};
+
+function section(kind, title, items) {
   if (items.length === 0) return null;
+  const [name, tone] = POINT_ICON[kind];
   return h(
     'div',
-    { 'data-testid': testid, className: 'mt-3' },
-    h('h3', { className: 'text-sm font-semibold' }, title),
+    { 'data-testid': `hint-${kind}` },
+    h('h3', { className: 't-sm font-semibold' }, title),
     h(
       'ul',
-      { className: 'mt-1 list-disc space-y-1 pl-5 text-sm' },
-      items.map((text) => h('li', {}, text)),
+      { className: 'hint-card__points' },
+      items.map((text) =>
+        h('li', {}, icon(name, { className: `mt-0.5 h-4 w-4 shrink-0 ${tone}` }), h('span', {}, text)),
+      ),
     ),
   );
 }
@@ -26,13 +38,14 @@ export function renderScoreHint(container, state) {
     return;
   }
   const { resort } = row;
+  let hint = null;
   const body = [];
   if (state.loading?.weather) {
-    body.push(h('p', { className: 't-sm muted' }, WAITING));
+    body.push(h('p', { className: 'muted' }, WAITING));
   } else {
     const profile =
       state.profile?.resortId === resort.id && state.profile.status === 'ready' ? state.profile.data : null;
-    const hint = buildScoreHint({
+    hint = buildScoreHint({
       resort,
       profile,
       conditions: row.conditions,
@@ -41,25 +54,24 @@ export function renderScoreHint(container, state) {
       road: row.road,
     });
     body.push(
-      h('p', { 'data-testid': 'hint-verdict', className: 'font-semibold' }, hint.verdict.text),
+      h('p', { 'data-testid': 'hint-verdict', className: 'hint-card__lead' }, hint.verdict.text),
       section(
-        'hint-safety',
+        'safety',
         'Safety first',
         hint.safety.map((a) => a.text),
       ),
       section(
-        'hint-factors',
+        'factors',
         'What moved the score',
         hint.factors.map((f) => f.text),
       ),
       section(
-        'hint-holdback',
+        'holdback',
         'What holds it back',
         hint.holdBack.map((x) => x.text),
       ),
-      section('hint-context', 'About the resort', hint.context),
-      h('p', { 'data-testid': 'hint-closing', className: 'mt-3 text-sm' }, hint.closing),
-      h('p', { 'data-testid': 'hint-note', className: 'mt-2 t-xs muted' }, hint.note),
+      section('context', 'About the resort', hint.context),
+      h('p', { 'data-testid': 'hint-closing' }, hint.closing),
     );
   }
 
@@ -67,10 +79,25 @@ export function renderScoreHint(container, state) {
   container.replaceChildren(
     h(
       'div',
-      { className: 'card' },
-      h('h2', { id: 'score-hint-title', className: 'card-title mb-2' }, HINT_TITLE),
-      h('p', { 'data-testid': 'hint-resort', className: 'mb-2 t-sm muted' }, resort.name),
-      body,
+      { className: 'card hint-card' },
+      h(
+        'div',
+        { className: 'hint-card__head' },
+        h(
+          'div',
+          { className: 'hint-card__bar' },
+          h(
+            'h2',
+            { id: 'score-hint-title', className: 'card-title hint-card__title' },
+            icon('sparkles', { className: 'h-5 w-5 shrink-0 text-accent-ink' }),
+            HINT_TITLE,
+          ),
+          h('span', { className: 'chip' }, 'Rule-based'),
+        ),
+        h('p', { 'data-testid': 'hint-resort', className: 't-xs muted' }, resort.name),
+        hint ? h('p', { 'data-testid': 'hint-note', className: 't-xs muted' }, hint.note) : null,
+      ),
+      h('div', { className: 'hint-card__body t-sm' }, body),
     ),
   );
 }

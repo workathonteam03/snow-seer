@@ -334,14 +334,30 @@ describe('layout shell', () => {
     expect(list.textContent).toContain('Tick two resorts to compare them.');
   });
 
-  it('drops the old sidebar grid; the resort step grid is one column on mobile, two from lg', () => {
+  it('drops the old sidebar grid; the resort step grid is one column, then the main column and a 400 px aside from 1100 px', () => {
     expect(html).not.toContain('lg:grid-cols-[26rem_1fr]');
     expect(html).not.toContain('lg:sticky');
     const grid = $('decision-card').parentElement.parentElement;
     expect($('step-resort').contains(grid)).toBe(true);
     expect(grid.classList.contains('grid')).toBe(true);
     expect(grid.classList.contains('grid-cols-1')).toBe(true);
-    expect(grid.classList.contains('lg:grid-cols-[minmax(0,1fr)_22rem]')).toBe(true);
+    expect(grid.classList.contains('min-[1100px]:grid-cols-[minmax(0,1fr)_400px]')).toBe(true);
+    expect(grid.classList.contains('gap-6')).toBe(true);
+    expect([...grid.classList].some((name) => name.startsWith('lg:grid-cols'))).toBe(false);
+    expect(html).not.toContain('_22rem]');
+    // The page is a 24 px stack: the back button, then the grid.
+    expect($('step-resort').classList.contains('space-y-6')).toBe(true);
+    expect($('step-resort').classList.contains('space-y-4')).toBe(false);
+    expect($('back-to-resorts').nextElementSibling).toBe(grid);
+  });
+
+  it('the step bar row wraps, spreads the steps and the search summary and keeps a 16 px gap (resort-nav)', () => {
+    const row = $('step-nav').parentElement;
+    expect(row.parentElement).toBe($('step-bar'));
+    expect([...row.classList]).toEqual(
+      expect.arrayContaining(['flex', 'flex-wrap', 'items-center', 'justify-between', 'gap-4']),
+    );
+    expect(row.contains($('search-summary'))).toBe(true);
   });
 
   it('every search control sits in the white #search-card, styled by the shared pieces', () => {
@@ -502,6 +518,8 @@ describe('layout shell', () => {
       '.stepbar a',
       '.place-option',
       '.icon-link',
+      '.cell-check',
+      '.week-day',
       '.site-footer li .link',
     ]) {
       expect(ruleBody(css, selector), selector).toContain('min-height: var(--tap)');
@@ -513,6 +531,49 @@ describe('layout shell', () => {
       .filter((el) => !el.closest('#step-nav') && !el.closest('.segmented'))
       .filter((el) => !shared.some((name) => el.classList.contains(name)));
     expect(loose.map((el) => el.id || el.outerHTML.slice(0, 60))).toEqual([]);
+  });
+
+  it("the What's new prose has a heading hierarchy: release h3s with dividers, caps h4s, a marked current release", () => {
+    const h3 = ruleBody(css, '.prose-lite h3');
+    expect(h3).toContain('font-size: var(--fs-lg)');
+    expect(h3).toContain('color: var(--color-ink)');
+    expect(ruleBody(css, '.prose-lite h3:not(:first-of-type)')).toMatch(
+      /border-top: 1px solid var\(--color-line\).*padding-top: 24px/,
+    );
+    const h4 = ruleBody(css, '.prose-lite h4');
+    expect(h4).toContain('font-size: var(--fs-xs)');
+    expect(h4).toContain('text-transform: uppercase');
+    expect(ruleBody(css, '.prose-lite h3[aria-current]')).toMatch(
+      /border-left: 4px solid var\(--color-accent-ink\).*padding-left: 12px/,
+    );
+    expect(ruleBody(css, '.prose-lite li::marker')).toContain('color: var(--color-ink-muted)');
+    expect(ruleBody(css, '.prose-lite code')).toContain('border-radius: var(--r-sm)');
+    expect(ruleBody(css, '.prose-lite blockquote')).toContain('border-left: 4px solid var(--color-line-strong)');
+    for (const selector of ['.prose-lite h3', '.prose-lite h4', '.prose-lite blockquote']) {
+      expect(classContrast(css, selector), selector).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('the week strip scroller clips its sr-only labels and its trend lines up with the day columns (T-LAY-13)', () => {
+    // An absolutely positioned .sr-only label inside a day cell escapes a scroller that is not its containing
+    // block and widens the whole page (real-browser finding at 390 px), so the scroller must be positioned.
+    expect(ruleBody(css, '.week__scroll')).toContain('position: relative');
+    // The columns are separated by an 8 px gap, so the svg is one gap wider than the track, half a gap each side:
+    // every 100-unit slice of its viewBox then runs from the middle of one gap to the middle of the next.
+    const trend = ruleBody(css, '.week__trend');
+    expect(trend).toContain('width: calc(100% + 8px)');
+    expect(trend).toContain('margin-inline: -4px');
+  });
+
+  it('the UNKNOWN pill (about 111 px with its icon) fits a 104 px week column: its icon is hidden there, the word stays (T-LAY-14)', () => {
+    expect(ruleBody(css, '.week')).toContain('--week-col: 104px');
+    expect(ruleBody(css, '.week-day .status--unknown svg')).toContain('display: none');
+    // The columns are 104 px so that 7 of them and 6 gaps (776 px) fit the card at 1366 px without scrolling.
+    expect(7 * 104 + 6 * 8).toBe(776);
+  });
+
+  it('the compare dialog card is lifted with the shadow-2 elevation', () => {
+    expect(ruleBody(css, '.dialog-scrim .card')).toContain('box-shadow: var(--shadow-2)');
   });
 
   it('no external resources', () => {

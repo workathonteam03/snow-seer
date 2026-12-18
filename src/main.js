@@ -433,7 +433,7 @@ function render(state) {
   renderAlerts(els.alerts, state.loading.weather ? [] : collectAlerts(state.rows));
   renderNotices(els.notices, state, handlers);
   renderToasts(els.toasts, state.notices, handlers);
-  renderDecisionCard(els.decision, state, { ...handlers, resortsHref: routeHref(state, 'resorts') });
+  renderDecisionCard(els.decision, state, handlers);
   renderWeekTimeline(els.timeline, state, handlers);
   renderScoreHint(els.scoreHint, state);
   renderResortCards(els.cards, state, handlers);

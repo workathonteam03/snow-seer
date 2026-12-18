@@ -1,6 +1,6 @@
 import { h } from './dom.js';
 
-const H3 = 'text-lg font-semibold';
+const H3 = 't-lg';
 const LINK = 'link';
 
 const mail = (company) => h('a', { href: `mailto:${company.email}`, className: LINK }, company.email);

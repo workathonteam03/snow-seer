@@ -25,9 +25,9 @@ const RING_RADIUS = 52;
 const RING_LENGTH = 326.73;
 
 /**
- * Score ring: a track and a progress arc (length ∝ score, colour by status through CSS) with visible text inside –
- * the status word (lg) or the score (sm); "–" when there is no score. The ring is one image with an
- * aria-label like "GO, score 89 out of 100" or "No data".
+ * Score ring: a track and a progress arc (length ∝ score, colour by status through CSS) with the score inside
+ * (lg adds a "/ 100" unit; the big verdict word sits beside it, in the decision card); "–" when there is no score.
+ * The ring is one image with an aria-label like "GO, score 89 out of 100" or "No data".
  */
 export function scoreRing(score, status, { size = 'lg' } = {}) {
   const s = known(status);
@@ -49,7 +49,7 @@ export function scoreRing(score, status, { size = 'lg' } = {}) {
       'stroke-dashoffset': offset,
     }),
   );
-  const label = large ? (s === 'UNKNOWN' ? '–' : statusLabel(s)) : hasScore ? String(value) : '–';
+  const label = hasScore ? String(value) : '–';
   const modifier = s === 'UNKNOWN' ? '' : ` is-${STATUS_MOD[s]}`;
   return h(
     'div',
@@ -59,7 +59,12 @@ export function scoreRing(score, status, { size = 'lg' } = {}) {
       className: `score-ring${large ? ' score-ring--lg' : ''}${modifier}`,
     },
     svg,
-    h('span', { className: `score-ring__value${large ? ' score-ring__value--word' : ''}` }, label),
+    h(
+      'span',
+      { className: 'score-ring__value' },
+      label,
+      large && hasScore ? h('span', { className: 'score-ring__unit' }, '/ 100') : null,
+    ),
   );
 }
 

@@ -17,7 +17,7 @@ export const CHART_COLORS = Object.freeze({
   noGo: PALETTE.ring['NO-GO'],
   cautionText: PALETTE['maybe-ink'],
   noGoText: PALETTE['nogo-ink'],
-  card: PALETTE.white,
+  card: PALETTE['glacier-50'], // a panel ground that reads on the white decision card
   band: PALETTE['glacier-100'],
   grid: PALETTE.line,
   axisText: PALETTE['ink-muted'],
@@ -291,7 +291,7 @@ function panelGroup(panel, top, hours, p, hint) {
         y: top,
         width: '100%',
         height: cardH,
-        rx: 10,
+        rx: 8,
         fill: CHART_COLORS.card,
         stroke: CHART_COLORS.grid,
       }),
@@ -337,7 +337,7 @@ function panelGroup(panel, top, hours, p, hint) {
       y: top,
       width: '100%',
       height,
-      rx: 10,
+      rx: 8,
       fill: CHART_COLORS.card,
       stroke: CHART_COLORS.grid,
     }),
@@ -512,7 +512,7 @@ function header(p) {
     h(
       'div',
       {},
-      h('h3', { className: 'text-base font-bold' }, 'Hour by hour'),
+      h('h3', { className: 't-lg' }, 'Hour by hour'),
       h(
         'p',
         { className: 't-xs muted' },
@@ -590,7 +590,7 @@ export function hourlyChart(hours, { level, hint, activeHour = null, onActiveHou
   const p = profileFor(level);
   const figure = h(
     'figure',
-    { 'data-testid': 'hourly-chart', className: 'hourly-chart chart-panel space-y-3 p-3' },
+    { 'data-testid': 'hourly-chart', className: 'hourly-chart chart-panel space-y-3' },
     header(p),
   );
 

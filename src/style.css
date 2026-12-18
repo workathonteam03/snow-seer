@@ -85,6 +85,8 @@
   --lh-2xl: 48px;
   --fs-display: clamp(44px, 5.4vw, 76px);
   --lh-display: 1.02;
+  --fs-verdict: clamp(88px, 10vw, 144px);
+  --lh-verdict: 0.88;
 
   --fw-regular: 400;
   --fw-semibold: 600;
@@ -92,6 +94,7 @@
   --fw-black: 900;
   --tracking-tight: -0.02em;
   --tracking-caps: 0.06em;
+  --tracking-verdict: -0.045em;
 
   --r-sm: 8px;
   --r-md: 16px;
@@ -228,9 +231,134 @@
     box-shadow: var(--shadow-1);
   }
 
-  /* The decision card is a white card lifted above the others; its dividers are divide-y utilities. */
+  /* The decision card is a white card lifted above the others: a grid of sections, each after the first
+     under a 24 px rule. It is the size container of the verdict layout (container queries below). */
   .decision-card {
+    display: grid;
+    gap: 24px;
+    container-type: inline-size;
     box-shadow: var(--shadow-2);
+  }
+
+  .decision-card > * + * {
+    padding-top: 24px;
+    border-top: 1px solid var(--color-line);
+  }
+
+  /* Verdict section. Narrow card: the name block, then the verdict block centred (the word above the ring). */
+  .decision-verdict {
+    display: grid;
+    gap: 24px;
+    min-width: 0;
+  }
+
+  .decision-verdict__name {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .decision-verdict__name p {
+    text-wrap: balance;
+  }
+
+  /* The facts line keeps the 44 px tap height of its link without opening up the lines around it: the slack
+     below the link is trimmed; above it only a little, so a wrapped first row does not touch the line above. */
+  .decision-verdict__source {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 12px;
+    margin-block: -4px -12px;
+  }
+
+  .decision-verdict__verdict {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+    text-align: center;
+  }
+
+  .decision-verdict__word {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  /* The word is capped by the card, not the viewport: NO-GO at the full 88 px would be wider than a 280 px card. */
+  .decision-verdict__word .verdict {
+    font-size: min(var(--fs-verdict), 24cqi);
+  }
+
+  .decision-verdict__word .verdict--unknown {
+    font-size: var(--fs-2xl);
+  }
+
+  /* The name stays on one line where the column is too narrow for a hyphenated pair. */
+  @container (max-width: 339px) {
+    .decision-verdict h2 {
+      font-size: var(--fs-lg);
+      line-height: var(--lh-lg);
+    }
+  }
+
+  /* Wide card: the name block on the left, the ring then the word on the right. */
+  @container (min-width: 640px) {
+    .decision-verdict {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: 24px;
+    }
+
+    .decision-verdict__verdict {
+      flex-direction: row;
+      gap: 16px;
+      text-align: left;
+    }
+
+    /* As wide as the word; the caption wraps under it instead of widening the block. */
+    .decision-verdict__word {
+      justify-items: start;
+      gap: 4px;
+      width: min-content;
+    }
+
+    .decision-verdict__word .verdict {
+      font-size: min(var(--fs-verdict), 11cqi);
+    }
+
+    .decision-verdict__word .verdict--unknown {
+      font-size: var(--fs-2xl);
+    }
+
+    .decision-verdict__word .muted {
+      text-wrap: balance;
+    }
+  }
+
+  @container (min-width: 640px) and (max-width: 729px) {
+    .decision-verdict h2 {
+      font-size: var(--fs-lg);
+      line-height: var(--lh-lg);
+    }
+  }
+
+  /* Stats section: tiles, the summary box and the lift note. */
+  .decision-stats {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .decision-stats__foot {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
   }
 
   /* Stat tile, nested in a card (radius 32 - padding 24 = 8). */
@@ -535,11 +663,42 @@
     font-weight: var(--fw-black);
   }
 
-  /* The big ring carries the status word (GO, MAYBE, NO-GO) instead of a number. */
-  .score-ring--lg .score-ring__value--word {
-    font-size: var(--fs-xl);
-    line-height: var(--lh-xl);
+  /* The big ring shows the number with a small "/ 100" under it; the verdict word sits beside the ring. */
+  .score-ring__unit {
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+    font-weight: var(--fw-semibold);
+    color: var(--color-ink-muted);
+  }
+
+  /* The verdict word: oversized and chunky, always beside its colour (ink on white, 7:1 or better). */
+  .verdict {
+    display: block;
+    font-size: var(--fs-verdict);
+    line-height: var(--lh-verdict);
     font-weight: var(--fw-black);
+    letter-spacing: var(--tracking-verdict);
+    white-space: nowrap;
+  }
+
+  .verdict--go {
+    color: var(--color-go-ink);
+  }
+
+  .verdict--maybe {
+    color: var(--color-maybe-ink);
+  }
+
+  .verdict--nogo {
+    color: var(--color-nogo-ink);
+  }
+
+  /* No forecast: a calm two-word state, not the huge size. */
+  .verdict--unknown {
+    font-size: var(--fs-2xl);
+    line-height: var(--lh-2xl);
+    letter-spacing: var(--tracking-tight);
+    color: var(--color-ink-muted);
   }
 
   .score-ring.is-go {
@@ -690,6 +849,15 @@
     transition:
       background-color var(--dur-fast) var(--ease-out),
       border-color var(--dur-fast) var(--ease-out);
+  }
+
+  /* The compare checkbox of a table row: the whole label is the 44 px target. */
+  .cell-check {
+    display: inline-grid;
+    place-items: center;
+    min-width: var(--tap);
+    min-height: var(--tap);
+    cursor: pointer;
   }
 
   .check input {
@@ -977,13 +1145,6 @@
     animation: snowfall var(--snowfall-dur) linear infinite;
   }
 
-  /* A light plate behind text that sits on a scene (the decision banner): ink on 92% white. */
-  .scene-plate {
-    border-radius: var(--r-md);
-    background: rgb(255 255 255 / 0.92);
-    color: var(--color-ink);
-  }
-
   .site-footer {
     background: linear-gradient(180deg, var(--color-frost-100), var(--color-sky-horizon));
     padding-block: 48px;
@@ -1093,12 +1254,275 @@
     accent-color: var(--color-accent-ink);
   }
 
+  /* ---------- Aside: resort profile and the "Why this score?" hint ---------- */
+  .resort-profile {
+    display: grid;
+    gap: 24px;
+    align-content: start;
+    min-width: 0;
+  }
+
+  .resort-profile__intro {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .resort-profile__intro p {
+    max-width: 65ch;
+  }
+
+  /* Elevation sketch: 96 px tall, full width; the labels are HTML so they stay 12 px. */
+  .resort-profile__sketch {
+    position: relative;
+    width: 100%;
+    height: 96px;
+  }
+
+  .resort-profile__svg {
+    display: block;
+    width: 100%;
+    height: 96px;
+    overflow: visible;
+  }
+
+  .resort-profile__fill {
+    fill: var(--color-glacier-100);
+    stroke: none;
+  }
+
+  .resort-profile__edge {
+    fill: none;
+    stroke: var(--color-accent-ink);
+    stroke-width: 2px;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .resort-profile__base {
+    stroke: var(--color-line-strong);
+    stroke-width: 1px;
+    stroke-dasharray: 4px 4px;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .resort-profile__label {
+    position: absolute;
+    color: var(--color-ink-muted);
+    font-weight: var(--fw-semibold);
+    white-space: nowrap;
+  }
+
+  /* The summit sits at 40 % of the width (x 128 of 320), 20 units from the top. */
+  .resort-profile__label--summit {
+    top: 0;
+    left: 40%;
+    transform: translateX(-50%);
+  }
+
+  .resort-profile__label--base {
+    bottom: 0;
+    left: 0;
+  }
+
+  /* Two columns: label, then value. */
+  .resort-profile__facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 24px;
+    row-gap: 8px;
+  }
+
+  .resort-profile__facts dt,
+  .resort-profile__facts dd {
+    min-width: 0;
+  }
+
+  .resort-profile__facts dd {
+    font-weight: var(--fw-semibold);
+  }
+
+  .hint-card {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .hint-card__head {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .hint-card__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+  }
+
+  .hint-card__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .hint-card__body {
+    display: grid;
+    gap: 12px;
+    max-width: 65ch;
+    min-width: 0;
+  }
+
+  .hint-card__lead {
+    font-weight: var(--fw-semibold);
+  }
+
+  .hint-card__points {
+    display: grid;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .hint-card__points li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .hint-card__points li > span {
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
   /* ---------- Week outlook, hourly chart, compare ---------- */
+  /* The 7-day outlook card: a trend line over a grid strip of days. --week-days is set on the track. The columns
+     are equal (1fr with one minimum), so the trend's points sit over the column centres at any card width. */
+  .week {
+    --week-col: 104px;
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .week__head {
+    display: grid;
+    gap: 4px;
+  }
+
+  /* The strip scrolls sideways inside the card; the padding keeps focus rings and the pressed ring unclipped. */
+  .week__scroll {
+    position: relative;
+    margin: -8px;
+    padding: 8px;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 8px;
+    overscroll-behavior-x: contain;
+  }
+
+  .week__track {
+    display: grid;
+    gap: 8px;
+    min-width: calc(var(--week-days) * var(--week-col) + (var(--week-days) - 1) * 8px);
+  }
+
+  .week__trend {
+    display: block;
+    width: calc(100% + 8px);
+    margin-inline: -4px;
+    height: 56px;
+    overflow: visible;
+  }
+
+  .week__days {
+    display: grid;
+    grid-template-columns: repeat(var(--week-days), minmax(var(--week-col), 1fr));
+    gap: 8px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .week__days > li {
+    display: flex;
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+
+  /* Day tile: border and padding add up to the same box, pressed (2 px border) or not. */
   .week-day {
+    --bw: 1px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+    min-height: var(--tap);
+    padding: calc(12px - var(--bw)) calc(6px - var(--bw));
     border: 1px solid var(--color-line);
     border-radius: var(--r-sm);
     background: var(--color-glacier-50);
     color: var(--color-ink);
+    text-align: center;
+    cursor: pointer;
+    transition:
+      transform var(--dur-press) var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out);
+  }
+
+  .week-day:active {
+    transform: scale(0.97);
+  }
+
+  .week-day[aria-pressed="true"],
+  .week-day--golden {
+    --bw: 2px;
+  }
+
+  .week-day .status {
+    max-width: none;
+    padding-inline: 8px;
+  }
+
+  /* UNKNOWN is the longest word (about 111 px with its icon): without the icon it fits the 104 px column and
+     the status is still the word, never colour alone. */
+  .week-day .status--unknown svg {
+    display: none;
+  }
+
+  .week-day__when {
+    display: grid;
+    gap: 0;
+  }
+
+  .week-day__when .muted {
+    white-space: nowrap;
+  }
+
+  .week-day__snow {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  /* Ribbon: full width across the top of the golden tile; the text may wrap to two lines. The tile's own gold
+     border frames the top and the sides, so only the lower edge of the ribbon is drawn. */
+  .week-day__ribbon {
+    align-self: stretch;
+    justify-content: center;
+    margin: calc(-1 * (12px - var(--bw))) calc(-1 * (6px - var(--bw))) 4px;
+    padding: 4px 8px;
+    border-width: 0 0 1px;
+    border-radius: calc(var(--r-sm) - var(--bw)) calc(var(--r-sm) - var(--bw)) 0 0;
+    white-space: normal;
+    text-align: center;
   }
 
   .week-day[aria-pressed="true"] {
@@ -1123,6 +1547,13 @@
     color: var(--color-ink);
   }
 
+  /* Inside the decision card the chart is a section of the card, not a box in it: only the rule above it stays. */
+  .decision-card > .chart-panel {
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
   .chart-hint {
     background: var(--color-glacier-100);
     color: var(--color-ink);
@@ -1143,6 +1574,11 @@
 
   .dialog-scrim {
     background: rgb(5 10 24 / 0.55);
+  }
+
+  /* The dialog is a card lifted above the page, like the decision card. */
+  .dialog-scrim .card {
+    box-shadow: var(--shadow-2);
   }
 }
 
@@ -1214,12 +1650,47 @@
 
 /* Minimal styles for rendered (sanitized) markdown on the What's new page. */
 .prose-lite h1,
-.prose-lite h2,
-.prose-lite h3,
-.prose-lite h4 {
+.prose-lite h2 {
   font-weight: 600;
   font-size: 1.05rem;
   margin: 0.25rem 0 0.5rem;
+}
+/* A release: a large heading, set off from the one above by a rule. */
+.prose-lite h3 {
+  margin: 0.25rem 0 0.5rem;
+  color: var(--color-ink);
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+  font-weight: var(--fw-bold);
+}
+.prose-lite h3:not(:first-of-type) {
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--color-line);
+  padding-top: 24px;
+}
+/* The release you are running: an accent bar at the left edge. */
+.prose-lite h3[aria-current] {
+  border-left: 4px solid var(--color-accent-ink);
+  padding-left: 12px;
+}
+/* A change group (Added, Fixed ...): a small caps label. */
+.prose-lite h4 {
+  margin: 1rem 0 0.25rem;
+  color: var(--color-ink-muted);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+.prose-lite blockquote {
+  margin: 0.5rem 0;
+  border-left: 4px solid var(--color-line-strong);
+  padding-left: 12px;
+  color: var(--color-ink-muted);
+}
+.prose-lite li::marker {
+  color: var(--color-ink-muted);
 }
 .prose-lite p {
   margin: 0.4rem 0;
@@ -1252,7 +1723,7 @@
   font-size: 0.85em;
   background: var(--color-glacier-100);
   padding: 0 0.2rem;
-  border-radius: 0.2rem;
+  border-radius: var(--r-sm);
 }
 
 .spinner {

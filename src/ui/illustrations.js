@@ -283,8 +283,8 @@ export function mountainScene({ variant = 'banner', seed = '' } = {}) {
   );
   svg.append(svgEl('defs', {}, sky, near), svgEl('rect', { x: 0, y: 0, width: w, height: h, fill: `url(#${id})` }));
 
-  // Three layers from far to near. Snow caps can reach text laid over the scene, so that text
-  // carries its own light plate (the decision banner's .scene-plate) instead of relying on the art.
+  // Three layers from far to near. Snow caps can reach text laid over the scene, so any text over a scene
+  // must sit on its own light plate instead of relying on the art.
   const bands = [
     [v.top + 0.05, 0.78],
     [v.top + 0.15, 0.86],

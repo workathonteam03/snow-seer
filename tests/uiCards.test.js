@@ -15,12 +15,8 @@ import { hasPowderAlarm } from '../src/lib/matchScore.js';
 import { powderBadge } from '../src/ui/badges.js';
 import { classContrast } from './helpers/contrast.js';
 import { PALETTE, contrastRatio } from '../src/ui/palette.js';
-import { blend } from './helpers/contrast.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-// Worst case under the banner's .scene-plate: 92% white over the darkest scene colour (the pines).
-const PLATE = blend(PALETTE.white, PALETTE.pine, 0.92);
-const onPlate = (token) => contrastRatio(PALETTE[token], PLATE);
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'style.css'), 'utf8');
 const day = (over = {}) => ({
   date: '2026-12-15',
@@ -107,11 +103,13 @@ describe('powderBadge', () => {
 });
 
 describe('scoreRing', () => {
-  it('GO lg ring: aria-label and the status word inside', () => {
+  it('GO lg ring: aria-label, the number and the "/ 100" unit inside (the word lives beside the ring)', () => {
     const ring = scoreRing(89, 'GO', { size: 'lg' });
     expect(ring.getAttribute('role')).toBe('img');
     expect(ring.getAttribute('aria-label')).toBe('GO, score 89 out of 100');
-    expect(ring.textContent).toContain('GO');
+    expect(ring.textContent).toBe('89/ 100');
+    expect(ring.textContent).not.toContain('GO');
+    expect(ring.querySelector('.score-ring__value > .score-ring__unit').textContent).toBe('/ 100');
     const circles = ring.querySelectorAll('circle');
     expect(circles).toHaveLength(2);
     const arc = circles[1];
@@ -121,17 +119,18 @@ describe('scoreRing', () => {
     expect([...circles].map((c) => c.getAttribute('class'))).toEqual(['score-ring__track', 'score-ring__arc']);
     expect([...ring.classList]).toEqual(['score-ring', 'score-ring--lg', 'is-go']);
     expect(ring.querySelector('svg').getAttribute('viewBox')).toBe('0 0 120 120');
-    expect(ring.querySelector('.score-ring__value').classList.contains('score-ring__value--word')).toBe(true);
+    expect(ring.querySelector('.score-ring__value').classList.contains('score-ring__value--word')).toBe(false);
   });
 
   it.each([
     ['CAUTION', ['score-ring', 'is-maybe']],
     ['NO-GO', ['score-ring', 'is-nogo']],
     ['UNKNOWN', ['score-ring']],
-  ])('%s sm ring has the classes %j and no word modifier', (status, classes) => {
+  ])('%s sm ring has the classes %j, no unit and no word modifier', (status, classes) => {
     const ring = scoreRing(status === 'UNKNOWN' ? null : 50, status, { size: 'sm' });
     expect([...ring.classList]).toEqual(classes);
     expect(ring.querySelector('.score-ring__value').classList.contains('score-ring__value--word')).toBe(false);
+    expect(ring.querySelector('.score-ring__unit')).toBeNull();
   });
 
   it('sm ring shows the score number', () => {
@@ -140,9 +139,9 @@ describe('scoreRing', () => {
     expect(ring.getAttribute('aria-label')).toBe('MAYBE, score 42 out of 100');
   });
 
-  it('CAUTION lg ring shows MAYBE inside', () => {
+  it('CAUTION lg ring shows the number inside, not the word', () => {
     const ring = scoreRing(42, 'CAUTION', { size: 'lg' });
-    expect(ring.textContent).toBe('MAYBE');
+    expect(ring.textContent).toBe('42/ 100');
     expect(ring.getAttribute('aria-label')).toBe('MAYBE, score 42 out of 100');
   });
 
@@ -152,7 +151,8 @@ describe('scoreRing', () => {
     expect(sm.textContent).toBe('–');
     const lg = scoreRing(null, 'UNKNOWN');
     expect(lg.getAttribute('aria-label')).toBe('No data');
-    expect(lg.textContent).toContain('–');
+    expect(lg.textContent).toBe('–');
+    expect(lg.querySelector('.score-ring__unit')).toBeNull();
     const arc = lg.querySelectorAll('circle')[1];
     expect(Number(arc.getAttribute('stroke-dashoffset'))).toBeCloseTo(Number(arc.getAttribute('stroke-dasharray')), 5);
   });
@@ -213,19 +213,67 @@ describe('renderDecisionCard', () => {
     expect(document.activeElement).toBe(other);
   });
 
-  it('banner title and location line sit on their own backing that reaches 4.5:1 over snow', () => {
-    renderDecisionCard(container, state({ rows: [makeRow('a', 'Nordkette', day())], selectedResortId: 'a' }), handlers);
-    const title = container.querySelector('#decision-title');
-    const backing = title.parentElement;
-    const line = title.nextElementSibling;
-    expect(line.parentElement).toBe(backing);
-    expect(backing.classList.contains('scene-plate')).toBe(true);
-    expect(title.className).not.toMatch(/text-white/);
-    expect(onPlate('ink')).toBeGreaterThanOrEqual(4.5);
-    expect(onPlate('ink-muted')).toBeGreaterThanOrEqual(4.5);
+  it('the name block holds title, original name, alarm, location line, facts and links, in that order', () => {
+    const row = makeRow('a', 'Nordkette', day({ snowfallCm: 20 }));
+    Object.assign(row.resort, {
+      originalName: 'Nordkette Innsbruck',
+      source: 'openskimap',
+      id: 'a',
+      country: 'AT',
+      lifts: 3,
+      runs: 5,
+      lat: 47.29295,
+      lon: 11.39104,
+      website: 'https://www.nordkette.com/',
+    });
+    renderDecisionCard(container, state({ rows: [row], selectedResortId: 'a' }), handlers);
+    const title = container.querySelector('h2#decision-title');
+    const name = title.closest('.decision-verdict__name');
+    expect(name).not.toBeNull();
+    expect(name.classList.contains('wrap-anywhere')).toBe(true);
+    expect(title.classList.contains('t-xl')).toBe(true);
+    const kids = [...name.children];
+    expect(kids[0]).toBe(title);
+    expect(kids[1].dataset.testid).toBe('original-name');
+    expect(kids[2].classList.contains('decision-verdict__alarm')).toBe(true);
+    expect(kids[2].querySelector('[data-testid="powder-alarm"]')).not.toBeNull();
+    expect(kids[3].textContent).toContain('12.3 km, straight line from Innsbruck · Tue 15 Dec');
+    expect(kids[3].querySelector('svg')).not.toBeNull();
+    expect(kids[4].dataset.testid).toBe('resort-facts');
+    expect(kids[4].classList.contains('decision-verdict__source')).toBe(true);
+    expect(kids[5].dataset.testid).toBe('resort-links');
+    expect(kids).toHaveLength(6);
+    expect(name.closest('.decision-verdict').parentElement.classList.contains('decision-card')).toBe(true);
   });
 
-  it('shows ring, score, four tiles, summary, hint and the "All resorts" link', () => {
+  it('has no mountain scene: the card carries no scene svg and no scene plate', () => {
+    renderDecisionCard(container, state({ rows: [makeRow('a', 'Nordkette', day())], selectedResortId: 'a' }), handlers);
+    expect(container.querySelector('svg[preserveAspectRatio="xMidYMid slice"]')).toBeNull();
+    expect(container.querySelector('svg[preserveAspectRatio="xMidYMax slice"]')).toBeNull();
+    expect(container.querySelector('.scene-plate')).toBeNull();
+    expect(container.firstElementChild.className).toContain('decision-card');
+    expect(container.firstElementChild.className).not.toContain('overflow-hidden');
+  });
+
+  it.each([
+    ['GO', 'GO', 'verdict--go', day()],
+    ['MAYBE', 'MAYBE', 'verdict--maybe', day({ windKmh: 40 })],
+    ['NO-GO', 'NO-GO', 'verdict--nogo', day({ windKmh: 70 })],
+    ['UNKNOWN', 'No data', 'verdict--unknown', null],
+  ])('a %s resort shows the verdict word %j with class %s', (_label, word, modifier, conditions) => {
+    const row = makeRow('v', 'Verdict', conditions, { goldenDay: null });
+    renderDecisionCard(container, state({ rows: [row], selectedResortId: 'v' }), handlers);
+    const el = container.querySelector('[data-testid="verdict-word"]');
+    expect(el.textContent).toBe(word);
+    expect([...el.classList]).toEqual(['verdict', modifier]);
+    expect(el.closest('.decision-verdict__word')).not.toBeNull();
+    // The word and the ring sit together in the verdict block, the ring first.
+    const block = el.closest('.decision-verdict__verdict');
+    expect(block.firstElementChild.classList.contains('score-ring--lg')).toBe(true);
+    expect(block.firstElementChild.nextElementSibling.classList.contains('decision-verdict__word')).toBe(true);
+  });
+
+  it('shows ring, verdict word, caption, four tiles, summary and the lift note', () => {
     const row = makeRow('a', 'Nordkette', day());
     renderDecisionCard(container, state({ rows: [row], selectedResortId: 'a' }), handlers);
 
@@ -233,12 +281,12 @@ describe('renderDecisionCard', () => {
     expect(title.textContent).toBe('Nordkette');
     expect(title.getAttribute('tabindex')).toBe('-1');
     expect(container.textContent).toContain('12.3 km, straight line from Innsbruck · Tue 15 Dec');
-    expect(container.querySelector('svg[preserveAspectRatio]')).not.toBeNull();
 
     const ring = container.querySelector('[role="img"]');
     expect(ring.getAttribute('aria-label')).toBe(`GO, score ${row.score} out of 100`);
-    expect(ring.textContent).toContain('GO');
-    expect(container.querySelector('[data-testid="score-line"]').textContent).toBe(`${row.score} / 100`);
+    expect(ring.textContent).toBe(`${row.score}/ 100`);
+    expect(container.querySelector('[data-testid="verdict-word"]').textContent).toBe('GO');
+    expect(container.querySelector('[data-testid="score-line"]').textContent).toBe('Match Score for Intermediate');
 
     const tiles = container.querySelector('[data-testid="stat-tiles"]');
     expect(tiles.children).toHaveLength(4);
@@ -260,12 +308,28 @@ describe('renderDecisionCard', () => {
     expect(tiles.querySelectorAll('.tile .tile__label')).toHaveLength(4);
     expect(ring.classList.contains('score-ring--lg')).toBe(true);
     expect(container.textContent).toContain('Check official lift status before leaving.');
-
-    const link = [...container.querySelectorAll('a')].find((a) => a.textContent.includes('All resorts'));
-    expect(link.getAttribute('href')).toBe('#/resorts?lat=47&lon=11');
-    expect(link.classList.contains('btn')).toBe(true);
-    expect(link.classList.contains('btn--ghost')).toBe(true);
     expect(container.textContent).not.toContain('Compare resorts');
+  });
+
+  it('the summary box and the lift note sit together in the stats foot', () => {
+    renderDecisionCard(container, state({ rows: [makeRow('a', 'Nordkette', day())], selectedResortId: 'a' }), handlers);
+    const stats = container.querySelector('.decision-stats');
+    const foot = stats.querySelector('.decision-stats__foot');
+    const summary = container.querySelector('[data-testid="decision-summary"]');
+    expect(summary.parentElement).toBe(foot);
+    const note = summary.nextElementSibling;
+    expect(note.textContent).toBe('Check official lift status before leaving.');
+    expect(note.querySelector('svg')).not.toBeNull();
+    expect(stats.firstElementChild.dataset.testid).toBe('stat-tiles');
+    expect(stats.lastElementChild).toBe(foot);
+  });
+
+  it('has no "All resorts" link of its own: the page header owns it', () => {
+    const row = makeRow('a', 'Nordkette', day());
+    row.resort = { ...row.resort, lat: 47.29, lon: 11.39, website: 'https://www.nordkette.com/' };
+    renderDecisionCard(container, state({ rows: [row], selectedResortId: 'a' }), handlers);
+    expect([...container.querySelectorAll('a')].some((a) => a.textContent.includes('All resorts'))).toBe(false);
+    expect([...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))).not.toContain(handlers.resortsHref);
     expect([...container.querySelectorAll('button')].some((b) => b.textContent.includes('resorts'))).toBe(false);
   });
 
@@ -279,7 +343,7 @@ describe('renderDecisionCard', () => {
   it.each([
     [{ m: 1568, basis: 'mid-mountain' }, 'Forecast for 1,568 m (mid-mountain)'],
     [{ m: 1097, basis: 'location' }, 'Forecast for 1,097 m (resort location)'],
-  ])('shows the forecast elevation caption %j after the stat tiles', (forecastElevation, text) => {
+  ])('shows the forecast elevation caption %j right after the stat tiles', (forecastElevation, text) => {
     const row = makeRow('a', 'Nordkette', day(), { forecastElevation });
     renderDecisionCard(container, state({ rows: [row], selectedResortId: 'a' }), handlers);
     const caption = container.querySelector('[data-testid="stat-tiles"]').nextElementSibling;
@@ -348,11 +412,16 @@ describe('renderDecisionCard', () => {
     expect(container.dataset.resortId).toBe('b');
   });
 
-  it('UNKNOWN card shows "–" and "No data"', () => {
+  it('UNKNOWN card shows "–" in the ring and "No data" as the word and in the caption', () => {
     const row = makeRow('u', 'Unknown Peak', null, { goldenDay: null });
     renderDecisionCard(container, state({ rows: [row], selectedResortId: 'u' }), handlers);
-    expect(container.querySelector('[role="img"]').getAttribute('aria-label')).toBe('No data');
-    expect(container.querySelector('[data-testid="score-line"]').textContent).toBe('– · No data');
+    const ring = container.querySelector('[role="img"]');
+    expect(ring.getAttribute('aria-label')).toBe('No data');
+    expect(ring.textContent).toBe('–');
+    expect(container.querySelector('[data-testid="verdict-word"]').textContent).toBe('No data');
+    expect(container.querySelector('[data-testid="score-line"]').textContent).toBe(
+      'No data · Match Score for Intermediate',
+    );
     expect(container.querySelector('[data-testid="stat-tiles"]').textContent).toContain('—');
     expect(container.querySelector('[data-testid="decision-summary"]').textContent).toBe(
       'No forecast data for this date.',
@@ -368,7 +437,8 @@ describe('renderDecisionCard', () => {
     );
     const badge = container.querySelector('[data-testid="powder-alarm"]');
     expect(badge.textContent).toContain('POWDER ALARM');
-    expect(badge.previousElementSibling.id).toBe('decision-title');
+    expect(badge.parentElement.classList.contains('decision-verdict__alarm')).toBe(true);
+    expect(badge.parentElement.previousElementSibling.id).toBe('decision-title');
     renderDecisionCard(
       container,
       state({ rows: [makeRow('q', 'Fifteen', day({ snowfallCm: 15 }))], selectedResortId: 'q' }),
@@ -409,7 +479,7 @@ describe('renderDecisionCard', () => {
     expect(original.textContent).toBe('Уязы-Тау');
     expect(original.className).toContain('t-sm');
     expect(title.nextElementSibling).toBe(original);
-    expect(original.parentElement.classList.contains('scene-plate')).toBe(true);
+    expect(original.parentElement.classList.contains('decision-verdict__name')).toBe(true);
     expect(original.classList.contains('muted')).toBe(true);
   });
 
@@ -441,10 +511,13 @@ describe('renderDecisionCard hourly chart', () => {
   const cell08 = (col) =>
     container.querySelector('[data-testid="hourly-table-details"] tbody tr').querySelectorAll('td')[col].textContent;
 
-  it('chart renders directly after decision-summary', () => {
+  it('the chart is its own section: after the stats section and before the details', () => {
     renderDecisionCard(container, state({ rows: [makeRow('a', 'A', day())], selectedResortId: 'a' }));
-    const summary = container.querySelector('[data-testid="decision-summary"]');
-    expect(summary.nextElementSibling.dataset.testid).toBe('hourly-chart');
+    const stats = container.querySelector('.decision-stats');
+    expect(stats.nextElementSibling.dataset.testid).toBe('hourly-chart');
+    expect(stats.nextElementSibling.nextElementSibling.id).toBe('decision-details');
+    expect(stats.previousElementSibling.classList.contains('decision-verdict')).toBe(true);
+    expect(container.querySelector('[data-testid="decision-summary"]').closest('.decision-stats')).toBe(stats);
     expect(container.querySelector('[data-testid="hourly-hint"]').textContent).toBe(
       'Steady conditions from 08:00 to 17:00.',
     );
@@ -562,6 +635,63 @@ describe('renderScoreHint', () => {
     }
   });
 
+  it('has the design head: a sparkles title, a "Rule-based" chip, the resort and the no-AI note', () => {
+    const c = hintOf(selected(makeRow('g', 'Golden', day())));
+    const card = c.firstElementChild;
+    expect([...card.classList]).toEqual(expect.arrayContaining(['card', 'hint-card']));
+    const title = c.querySelector('h2#score-hint-title');
+    expect(title.textContent).toBe('Why this score?');
+    expect(title.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(title.classList.contains('card-title')).toBe(true);
+    const head = c.querySelector('.hint-card__head');
+    expect(title.closest('.hint-card__bar').parentElement).toBe(head);
+    const chip = head.querySelector('.hint-card__bar .chip');
+    expect(chip.textContent).toBe('Rule-based');
+    expect(head.querySelector('[data-testid="hint-resort"]').textContent).toBe('Golden');
+    expect(head.querySelector('[data-testid="hint-note"]').textContent).toBe(HINT_NOTE);
+    expect(head.nextElementSibling.classList.contains('hint-card__body')).toBe(true);
+    // Not the design's AI card (docs.test.js bans the product name itself): no "Ask" title, no AI that can be wrong.
+    expect(c.textContent).not.toMatch(/\bAI can be wrong\b|\bAsk\b/i);
+  });
+
+  it('lists each section as icon points: an aria-hidden icon and the text in a span', () => {
+    const c = hintOf(selected(makeRow('n', 'Nope', day({ windKmh: 70, snowfallCm: 35 }))));
+    const lead = c.querySelector('[data-testid="hint-verdict"]');
+    expect(lead.classList.contains('hint-card__lead')).toBe(true);
+    const icons = { 'hint-safety': 'text-maybe-ink', 'hint-factors': 'text-go-ink', 'hint-holdback': 'text-ink-muted' };
+    for (const [id, tone] of Object.entries(icons)) {
+      const section = c.querySelector(`[data-testid="${id}"]`);
+      expect(section, id).not.toBeNull();
+      const points = section.querySelector('ul.hint-card__points');
+      expect(points.className).not.toContain('list-disc');
+      const items = [...points.querySelectorAll('li')];
+      expect(items.length, id).toBeGreaterThan(0);
+      for (const li of items) {
+        expect(li.querySelector(':scope > svg[aria-hidden="true"]'), id).not.toBeNull();
+        expect(li.querySelector(':scope > svg').getAttribute('class'), id).toContain(tone);
+        expect(li.querySelector(':scope > span').textContent.length, id).toBeGreaterThan(0);
+        expect(li.children).toHaveLength(2);
+      }
+    }
+  });
+
+  it('gives the resort context points the mountain icon', () => {
+    const row = makeRow('g', 'Golden', day());
+    const profile = { resortId: 'g', status: 'ready', data: { minElevationM: 1200, maxElevationM: 2400 } };
+    const c = hintOf(selected(row, { profile }));
+    const li = c.querySelector('[data-testid="hint-context"] li');
+    expect(li.querySelector('svg').getAttribute('class')).toContain('text-ink-muted');
+    expect(li.querySelector('span').textContent).toContain('Elevation 1,200–2,400 m');
+  });
+
+  it('shows no note while it waits for the forecast', () => {
+    const row = makeRow('g', 'Golden', day());
+    const c = hintOf(selected(row, { loading: { ...state().loading, weather: true } }));
+    expect(c.querySelector('[data-testid="hint-note"]')).toBeNull();
+    expect(c.querySelector('.chip').textContent).toBe('Rule-based');
+    expect(c.querySelector('.hint-card__body').textContent).toBe('The hint appears once the forecast has loaded.');
+  });
+
   it('renders the safety list before the factors', () => {
     const row = makeRow('n', 'Nope', day({ windKmh: 70, snowfallCm: 35 }));
     const c = hintOf(selected(row));
@@ -656,9 +786,10 @@ describe('renderDecisionCard OpenSkiMap facts', () => {
     expect(link.getAttribute('href')).toBe(`https://openskimap.org/?obj=${ID}`);
     expect(title.textContent).toBe('Nordkette');
     expect(title.querySelector('a')).toBeNull();
-    expect(facts.parentElement.classList.contains('scene-plate')).toBe(true);
+    expect(facts.parentElement.classList.contains('decision-verdict__name')).toBe(true);
     expect(link.classList.contains('link')).toBe(true);
-    expect(onPlate('accent-ink')).toBeGreaterThanOrEqual(4.5);
+    // The link sits on the white card: accent-ink must read there.
+    expect(contrastRatio(PALETTE['accent-ink'], PALETTE.white)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('decision card keeps zero and singular counts', () => {
@@ -696,16 +827,17 @@ describe('renderDecisionCard OpenSkiMap facts', () => {
     return container;
   };
   const pathToBanner = (title) => {
-    const banner = title.closest('.relative.overflow-hidden');
+    const card = title.closest('.decision-card');
     const path = [title];
-    while (path.at(-1) !== banner) path.push(path.at(-1).parentElement);
+    while (path.at(-1) !== card) path.push(path.at(-1).parentElement);
     return path;
   };
 
-  it('decision banner text wraps long unbroken names instead of clipping them', () => {
+  it('the name block wraps long unbroken names instead of clipping them', () => {
     const c = renderLongNames();
     const title = c.querySelector('#decision-title');
-    const backing = title.parentElement;
+    const backing = title.closest('.decision-verdict__name');
+    expect(backing).toBe(title.parentElement);
     expect([...backing.classList]).toContain('wrap-anywhere');
     const original = c.querySelector('[data-testid="original-name"]');
     const facts = c.querySelector('[data-testid="resort-facts"]');
@@ -718,18 +850,21 @@ describe('renderDecisionCard OpenSkiMap facts', () => {
     expect(where.textContent).toContain(`from ${LONG_PLACE} · ${formatDayLabel(state().date)}`);
   });
 
-  it('decision banner has no fixed or max height on the path to the title', () => {
+  it('the name block has no fixed or max height and no clipping on the path to the title', () => {
     const c = renderLongNames(day({ snowfallCm: 35 }));
     expect(c.querySelector('[data-testid="powder-alarm"]')).not.toBeNull();
     const title = c.querySelector('#decision-title');
     const path = pathToBanner(title);
-    const banner = path.at(-1);
-    expect([...banner.classList]).toEqual(expect.arrayContaining(['min-h-40', 'sm:min-h-44']));
-    expect(banner.classList.contains('h-40')).toBe(false);
-    expect(banner.classList.contains('sm:h-44')).toBe(false);
+    expect(path.map((el) => el.className.split(' ')[0])).toEqual([
+      't-xl',
+      'decision-verdict__name',
+      'decision-verdict',
+      'card',
+    ]);
+    expect(path.flatMap((el) => [...el.classList]).filter((n) => /(^|:)overflow-(hidden|clip)$/.test(n))).toEqual([]);
     const fixedHeight = /^(?:[a-z0-9-]+:)*(?:h|max-h)-(?!full\b|auto\b|fit\b|min\b|max\b)[^\s]+$/;
     expect(path.flatMap((el) => [...el.classList]).filter((n) => fixedHeight.test(n))).toEqual([]);
-    expect(title.parentElement.parentElement.classList.contains('absolute')).toBe(false);
+    expect(path.flatMap((el) => [...el.classList]).filter((n) => /(^|:)(absolute|fixed)$/.test(n))).toEqual([]);
   });
 
   it('Overpass resort gets the map link and no counts', () => {
@@ -763,18 +898,20 @@ describe('renderDecisionCard directions and website links', () => {
   };
   const linkRow = (c) => c.querySelector('[data-testid="resort-links"]');
   const hrefs = (c) => [...linkRow(c).querySelectorAll('a')].map((a) => a.getAttribute('href'));
-  const allResorts = (c) => [...c.querySelectorAll('a')].find((a) => a.textContent === 'All resorts');
 
-  it('shows Directions then Website in the body, right before "All resorts"', () => {
-    const c = render({ ...POSITION, website: WEBSITE });
+  it('shows Directions then Website as ghost buttons in the name block, right after the facts line', () => {
+    const c = render({ ...POSITION, website: WEBSITE, source: 'openskimap', id: 'abc123', country: 'AT' });
     const links = linkRow(c);
-    expect(links.parentElement).toBe(allResorts(c).parentElement);
-    expect(links.nextElementSibling).toBe(allResorts(c));
+    expect(links.parentElement.classList.contains('decision-verdict__name')).toBe(true);
+    expect(links.previousElementSibling.dataset.testid).toBe('resort-facts');
+    expect(links.nextElementSibling).toBeNull();
     const anchors = [...links.querySelectorAll('a')];
     expect(anchors.map((a) => a.dataset.testid)).toEqual(['directions-link', 'website-link']);
     expect(anchors.map((a) => a.textContent)).toEqual(['Directions', 'Website']);
     expect(hrefs(c)).toEqual([DIRECTIONS, WEBSITE]);
     for (const a of anchors) {
+      expect(a.classList.contains('btn')).toBe(true);
+      expect(a.classList.contains('btn--ghost')).toBe(true);
       expect(a.getAttribute('target')).toBe('_blank');
       expect(a.getAttribute('rel')).toBe('noopener noreferrer');
       expect(a.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
@@ -799,7 +936,15 @@ describe('renderDecisionCard directions and website links', () => {
   it('omits the row without coordinates or website and renders the rest', () => {
     const c = render({ lat: undefined, lon: undefined });
     expect(linkRow(c)).toBeNull();
-    expect(allResorts(c)).toBeDefined();
+    expect(c.querySelector('#decision-title')).not.toBeNull();
+    expect(c.querySelector('[data-testid="verdict-word"]')).not.toBeNull();
+  });
+
+  it('puts the links last in the name block when there is no facts line', () => {
+    const c = render({ lat: undefined, lon: undefined, website: WEBSITE });
+    expect(c.querySelector('[data-testid="resort-facts"]')).toBeNull();
+    expect(hrefs(c)).toEqual([WEBSITE]);
+    expect(linkRow(c).parentElement.lastElementChild).toBe(linkRow(c));
   });
 
   it('never sends the searched location', () => {

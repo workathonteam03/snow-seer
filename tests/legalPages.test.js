@@ -115,6 +115,20 @@ describe('renderPrivacy', () => {
   });
 });
 
+describe('section headings', () => {
+  it('Legal notice and Privacy h3s use the shared .t-lg heading, not a Tailwind size', () => {
+    for (const render of [() => renderLegalNotice(el, COMPANY), () => renderPrivacy(el, { company: COMPANY })]) {
+      render();
+      const headings = [...el.querySelectorAll('h3')];
+      expect(headings.length).toBeGreaterThan(0);
+      for (const h3 of headings) {
+        expect(h3.classList.contains('t-lg'), h3.textContent).toBe(true);
+        expect(h3.className).not.toMatch(/(^|\s)text-lg(\s|$)/);
+      }
+    }
+  });
+});
+
 describe('renderChangelogPage', () => {
   it('renders the notes below the page h2 and marks the running version', () => {
     renderChangelogPage(el, { markdown: FIXTURE, build: BUILD });

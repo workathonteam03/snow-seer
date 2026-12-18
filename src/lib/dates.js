@@ -45,6 +45,23 @@ export function dayChoice(date, today) {
   return 'other';
 }
 
+/**
+ * How far `iso` is from `todayIso`: "Today", "Tomorrow" or "In N days" (N = 2..6), and '' for a past or later date or
+ * for input that is not an ISO date. Pure: the caller passes today's date in.
+ */
+export function relativeDayLabel(iso, todayIso) {
+  try {
+    for (let n = 0; n <= 6; n += 1) {
+      if (addDaysISO(todayIso, n) !== iso) continue;
+      if (n === 0) return 'Today';
+      return n === 1 ? 'Tomorrow' : `In ${n} days`;
+    }
+  } catch {
+    // `todayIso` is not an ISO date, so there is nothing to compare with.
+  }
+  return '';
+}
+
 /** Hero headline that never contradicts the chosen date (D6). */
 export function heroTitle(date, today) {
   const choice = dayChoice(date, today);

@@ -7,6 +7,7 @@ import {
   dayChoice,
   heroTitle,
   rollToToday,
+  relativeDayLabel,
 } from '../src/lib/dates.js';
 
 describe('dates', () => {
@@ -53,6 +54,37 @@ describe('heroTitle', () => {
     expect(heroTitle('2026-12-31', '2026-12-31')).toBe('Is today a ski day?');
     expect(heroTitle('2027-01-01', '2026-12-31')).toBe('Is tomorrow a ski day?');
     expect(heroTitle('2027-01-04', '2026-12-31')).toBe('Is Mon 4 Jan a ski day?');
+  });
+});
+
+describe('relativeDayLabel', () => {
+  it.each([
+    ['2026-12-15', 'Today'],
+    ['2026-12-16', 'Tomorrow'],
+    ['2026-12-17', 'In 2 days'],
+    ['2026-12-21', 'In 6 days'],
+    ['2026-12-22', ''],
+    ['2026-12-14', ''],
+  ])('%s relative to 2026-12-15 is %j', (iso, label) => {
+    expect(relativeDayLabel(iso, '2026-12-15')).toBe(label);
+  });
+
+  it('crosses a month and a year boundary', () => {
+    expect(relativeDayLabel('2027-01-01', '2026-12-31')).toBe('Tomorrow');
+    expect(relativeDayLabel('2027-01-06', '2026-12-31')).toBe('In 6 days');
+    expect(relativeDayLabel('2027-01-07', '2026-12-31')).toBe('');
+  });
+
+  it.each([
+    [undefined, '2026-12-15'],
+    [null, '2026-12-15'],
+    ['garbage', '2026-12-15'],
+    ['2026-12-15', undefined],
+    ['2026-12-15', 'garbage'],
+    ['2026-13-45', '2026-12-15'],
+  ])('returns "" and does not throw for %j, %j', (iso, today) => {
+    expect(() => relativeDayLabel(iso, today)).not.toThrow();
+    expect(relativeDayLabel(iso, today)).toBe('');
   });
 });
 

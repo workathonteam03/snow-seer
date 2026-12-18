@@ -11,10 +11,12 @@ const STEPS = [
 ];
 
 /**
- * Step bar for the flow: Search and Resorts always, the Resort item only on the Resort step.
+ * Step bar for the flow: Search and Resorts always, the Resort item on the Resorts and Resort steps.
  * `container` is the `#step-bar` element (the wrapper holding `#step-nav` and `#search-summary`).
  * Rebuilds the `<ol>` items of `#step-nav` on every call, so it works whatever the static HTML had.
- * `hrefs` is `{ search, resorts, resort|null }`; a null `resort` renders the Resort item (Resort step only) as a plain span.
+ * `hrefs` is `{ search, resorts, resort|null }`. On the Resorts step the Resort item is a plain,
+ * not-yet-reached span (whatever `hrefs.resort` and the selection say); on the Resort step it is the
+ * resort's link, or a plain span when `resort` is null.
  * The bar is shown only on the Resorts and Resort steps: it is hidden on the search step and on the
  * pages (Legal notice, Privacy, What's new), whose own Back link replaces it.
  */
@@ -26,11 +28,16 @@ export function renderStepNav(container, state, hrefs) {
 
   const resortName = state.rows?.find((r) => r.resort.id === state.selectedResortId)?.resort.name;
 
+  // The Resort item is on the Resorts step too, as a plain "not yet reached" span: no link, no name.
+  const resortReached = state.step === 'resort';
+  const showResort = resortReached || state.step === 'resorts';
+
   list.replaceChildren(
-    ...STEPS.filter(({ step }) => step !== 'resort' || state.step === 'resort').map(({ step, label, key }) => {
-      const href = hrefs?.[key] ?? null;
+    ...STEPS.filter(({ key }) => key !== 'resort' || showResort).map(({ step, label, key }) => {
+      const reached = key !== 'resort' || resortReached;
+      const href = reached ? (hrefs?.[key] ?? null) : null;
       const current = state.step === step ? 'step' : undefined;
-      const named = key === 'resort' && state.selectedResortId != null && resortName ? resortName : null;
+      const named = key === 'resort' && reached && state.selectedResortId != null && resortName ? resortName : null;
       const className = named ? TRUNCATE : undefined;
       const item = href
         ? h('a', { href, className, 'aria-current': current, title: named }, named ?? label)

@@ -20,49 +20,49 @@ const LEVEL = {
 /** The level styles, shared with the road-safety banners. */
 export const ALERT_LEVEL_STYLES = LEVEL;
 
-/** Severe weather alert panel. Hidden when there are no alerts. */
+/**
+ * One design banner: `.alert` box, level icon and word, uppercase title and text. Urgent frame
+ * (role="alert"); `extraProps` adds attributes such as `data-testid`. An unknown level shows as a warning.
+ */
+function alertBanner(level, title, text, extraProps = {}) {
+  const lv = LEVEL[level] ?? LEVEL.warning;
+  return h(
+    'div',
+    { role: 'alert', className: lv.banner, ...extraProps },
+    icon(lv.icon, { className: 'icon' }),
+    h(
+      'div',
+      { className: 'alert__body' },
+      h('p', { className: 'alert__title' }, h('span', { className: lv.pill }, lv.word), title),
+      h('p', { className: 'alert__text' }, text),
+    ),
+  );
+}
+
+/** What `renderAlerts` last drew into a container, to skip an identical re-render. */
+const drawn = new WeakMap();
+
+/**
+ * Severe weather alerts as one banner each, drawn straight into the container; hidden when there are none.
+ * The banners are role="alert", so an equal list is not drawn again: a render on every state change
+ * (each compare tick) would make screen readers announce them over and over.
+ */
 export function renderAlerts(container, alerts) {
-  container.replaceChildren();
   if (!alerts || alerts.length === 0) {
+    drawn.delete(container);
+    container.replaceChildren();
     container.hidden = true;
     return;
   }
+  const key = JSON.stringify(alerts.map((a) => [a.level, a.resortName, a.title, a.message]));
+  if (drawn.get(container) === key && !container.hidden) return;
+  drawn.set(container, key);
   container.hidden = false;
-  const dangerCount = alerts.filter((a) => a.level === 'danger').length;
-  const panel = h(
-    'div',
-    { role: 'alert', className: 'card' },
-    h(
-      'h2',
-      { className: 'card-title mb-3 flex items-center gap-2 text-nogo-ink' },
-      icon('alertOctagon'),
-      `Severe weather alerts (${alerts.length}${dangerCount ? `, ${dangerCount} danger` : ''})`,
-    ),
-    h(
-      'ul',
-      { className: 'space-y-2 text-sm' },
-      ...alerts.map((a) => {
-        const lv = LEVEL[a.level] ?? LEVEL.warning;
-        return h(
-          'li',
-          { className: `${lv.banner} px-3 py-2.5` },
-          h('span', { className: 'mt-0.5 shrink-0' }, icon(lv.icon)),
-          h(
-            'div',
-            { className: 'min-w-0' },
-            h(
-              'p',
-              { className: 'flex flex-wrap items-center gap-2 font-semibold' },
-              h('span', { className: lv.pill }, lv.word),
-              `${a.resortName}: ${a.title}`,
-            ),
-            h('p', { className: 'mt-0.5' }, a.message),
-          ),
-        );
-      }),
+  container.replaceChildren(
+    ...alerts.map((a) =>
+      alertBanner(a.level, `${a.resortName}: ${a.title}`, a.message, { 'data-testid': 'weather-alert' }),
     ),
   );
-  container.append(panel);
 }
 
 /**
@@ -77,24 +77,8 @@ export function renderRoadAlerts(container, road) {
   }
   container.hidden = false;
   container.append(
-    ...road.alerts.map((a) => {
-      const lv = LEVEL[a.level] ?? LEVEL.warning;
-      return h(
-        'div',
-        {
-          role: 'alert',
-          'data-testid': 'road-alert',
-          dataset: { code: a.code },
-          className: lv.banner,
-        },
-        icon(lv.icon, { className: 'icon' }),
-        h(
-          'div',
-          { className: 'alert__body' },
-          h('p', { className: 'alert__title' }, h('span', { className: lv.pill }, lv.word), a.title),
-          h('p', { className: 'alert__text' }, a.message),
-        ),
-      );
-    }),
+    ...road.alerts.map((a) =>
+      alertBanner(a.level, a.title, a.message, { 'data-testid': 'road-alert', dataset: { code: a.code } }),
+    ),
   );
 }

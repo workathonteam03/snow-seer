@@ -53,6 +53,29 @@ describe('compare modal', () => {
     expect(cards[1].textContent).toContain('UNKNOWN');
   });
 
+  it('shows each resort as a row-card with its name and distance, and no banner picture', () => {
+    const cards = [...root.querySelectorAll('[data-testid="compare-card"]')];
+    for (const card of cards) {
+      expect(card.classList.contains('row-card')).toBe(true);
+      expect(card.classList.contains('compare-card')).toBe(true);
+      expect(card.querySelector('svg[preserveAspectRatio]')).toBeNull();
+      expect(card.querySelector('.status')).not.toBeNull();
+      expect(card.querySelector('.score-ring')).not.toBeNull();
+    }
+    expect(cards[0].querySelector('.wrap-anywhere').textContent).toBe('Alpha');
+    expect(cards[0].querySelector('a')).toBeNull();
+    expect(cards[0].querySelector('.resort-row__dist').textContent).toBe('7.0 km, straight line');
+  });
+
+  it('renders the table as a .compare-table with wrapping resort names', () => {
+    const table = root.querySelector('table');
+    expect(table.classList.contains('compare-table')).toBe(true);
+    for (const th of table.querySelectorAll('thead th[scope="col"]:not(:first-child)')) {
+      expect(th.classList.contains('wrap-anywhere')).toBe(true);
+    }
+    expect(table.querySelector('tbody').classList.contains('divide-y')).toBe(false);
+  });
+
   it('names each resort by its English name, not its original name', () => {
     closeCompareModal();
     const a = makeRow('a', 'Uyazy-Tau', day());

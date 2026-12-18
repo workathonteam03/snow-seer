@@ -4,7 +4,7 @@
 import { formatRoute, PAGES, STEPS } from './route.js';
 import { addDaysISO, todayISO } from './dates.js';
 import { FORECAST_DAYS, FORECAST_MAX_AGE_MS } from '../config.js';
-import { SKIER_LEVELS, DEFAULT_LEVEL, STATUS } from './decision.js';
+import { SKIER_LEVELS, SKIER_PROFILES, DEFAULT_LEVEL, STATUS } from './decision.js';
 import { countLabel } from './resortFacts.js';
 
 const APP_NAME = 'Snow Seer';
@@ -165,6 +165,38 @@ export function documentTitle(state) {
     return row ? `${row.resort.name} – ${APP_NAME}` : `Loading resort… – ${APP_NAME}`;
   }
   return `${APP_NAME} – Is it a ski day?`;
+}
+
+/**
+ * The place name of a label: the text before the first comma that is not inside brackets, so
+ * "Munich, Bavaria, Germany" gives "Munich" and "My location (47.1, 11.1)" stays whole.
+ * The whole trimmed label when there is no such comma or the text before it is empty.
+ */
+export function shortPlaceLabel(label) {
+  if (typeof label !== 'string') return '';
+  const text = label.trim();
+  let depth = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === '(') depth += 1;
+    else if (ch === ')') depth = Math.max(0, depth - 1);
+    else if (ch === ',' && depth === 0) return text.slice(0, i).trim() || text;
+  }
+  return text;
+}
+
+/** Heading of the Resorts step: "5 resorts near Munich"; no count while loading or without rows. */
+export function resortsHeading(state) {
+  if (!state.location) return 'Resorts';
+  const place = shortPlaceLabel(state.location.label);
+  const n = state.rows.length;
+  return n > 0 ? `${countLabel(n, 'resort', 'resorts')} near ${place}` : `Resorts near ${place}`;
+}
+
+/** Lead line under the Resorts heading; names the skier level when it is known. */
+export function resortsLead(state) {
+  const level = SKIER_PROFILES[state.level]?.label;
+  return level ? `Ranked by Match Score for ${level} skiers. Tick two to compare.` : 'Tick two to compare.';
 }
 
 const countStatus = (rows, status) => rows.filter((row) => row.decision?.status === status).length;

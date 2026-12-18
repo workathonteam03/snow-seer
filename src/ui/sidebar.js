@@ -170,7 +170,10 @@ export function renderSidebar(_container, state, handlers) {
     status.replaceChildren();
   }
 
+  // The count goes into its own span (old fixtures without one use the button), so the icon survives every render.
   const compare = $('compare-button');
   compare.disabled = state.compareIds.length !== 2;
-  compare.textContent = `Compare (${state.compareIds.length}/2)`;
+  const compareLabel = compare.querySelector('[data-compare-label]') ?? compare;
+  const compareText = `Compare (${state.compareIds.length}/2)`;
+  if (compareLabel.textContent !== compareText) compareLabel.textContent = compareText;
 }

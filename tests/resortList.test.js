@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderResortCards } from '../src/ui/resortList.js';
-import { renderTable } from '../src/ui/table.js';
 import { evaluateConditions, scoreConditions } from '../src/lib/decision.js';
 import { hasPowderAlarm } from '../src/lib/matchScore.js';
 import { rankRows } from '../src/lib/ranking.js';
@@ -42,10 +41,12 @@ const state = (over = {}) => ({
   selectedResortId: null,
   ...over,
 });
+const classes = (el) => [...el.classList];
 
 describe('renderResortCards', () => {
   let container;
   let handlers;
+  const row = (id) => container.querySelector(`li[data-resort-id="${id}"]`);
   beforeEach(() => {
     document.body.innerHTML = '';
     container = document.createElement('ol');
@@ -53,346 +54,210 @@ describe('renderResortCards', () => {
     handlers = { resortHref: (id) => '#/resort/' + id, onToggleCompare: vi.fn() };
   });
 
-  it('shows the snow depth chip on each card, … while loading', () => {
+  it('row structure follows the design order', () => {
     renderResortCards(container, state(), handlers);
-    expect(container.querySelector('li').textContent).toContain('Snow depth: 80 cm');
-    renderResortCards(container, state({ loading: { ...LOADING, weather: true } }), handlers);
-    expect(container.querySelector('li').textContent).toContain('Snow depth: …');
+    const li = row('near');
+    expect(classes(li)).toEqual(['resort-row', 'row-card']);
+    expect([...li.children].map((child) => child.className)).toEqual([
+      'resort-row__rank',
+      'resort-row__name',
+      'resort-row__status',
+      'resort-row__score',
+      'resort-row__stats',
+      'resort-row__compare',
+    ]);
+    expect([...li.querySelector('.resort-row__stats').children].map((s) => classes(s).pop())).toEqual([
+      'resort-row__stat--snow',
+      'resort-row__stat--wind',
+    ]);
   });
 
-  it('numbers the cards in the given (ranked) order', () => {
+  it('keeps the ranked order and one rank number per row', () => {
     renderResortCards(container, state(), handlers);
     const items = [...container.querySelectorAll('li[data-resort-id]')];
     expect(items.map((li) => li.dataset.resortId)).toEqual(['near', 'mid', 'far']);
     items.forEach((li, i) => {
-      const rank = li.querySelector('[aria-label^="Rank"]');
-      expect(rank.textContent).toBe(String(i + 1));
-      expect(rank.getAttribute('aria-label')).toBe(`Rank ${i + 1}`);
+      const rank = li.querySelector('.resort-row__rank');
+      expect(rank.textContent).toBe(`Rank ${i + 1}`);
+      expect(rank.querySelector('.sr-only').textContent).toBe('Rank ');
     });
+    expect(container.querySelectorAll('.resort-row__rank')).toHaveLength(3);
   });
 
-  it('shows the thumb, ring, pill with status text and stats', () => {
+  it('renders no table', () => {
     renderResortCards(container, state(), handlers);
-    const li = container.querySelector('li[data-resort-id="near"]');
-    expect(li.querySelector('svg[preserveAspectRatio="xMidYMid slice"]')).not.toBeNull();
-    const ring = li.querySelector('[role="img"]');
-    expect(ring.getAttribute('aria-label')).toMatch(/^GO, score \d+ out of 100$/);
-    expect(li.textContent).toContain('GO');
-    expect(li.textContent).toContain('5.0 cm');
-    expect(li.textContent).toContain('10 km/h');
-    expect(li.textContent).toContain('20.0 km, straight line');
-    expect(li.textContent).toContain('Golden ski day Thu 17 Dec');
-    const far = container.querySelector('li[data-resort-id="far"]');
-    expect(far.textContent).toContain('NO-GO');
+    expect(container.ownerDocument.querySelector('table')).toBeNull();
+    expect(container.querySelector('img, svg[preserveAspectRatio]')).toBeNull();
   });
 
-  it('resort name is a link to resortHref(id), not a button', () => {
+  it('name links to the detail page and has no button', () => {
     renderResortCards(container, state(), handlers);
-    const link = [...container.querySelectorAll('a')].find((a) => a.textContent === 'Mid Alp');
+    const link = row('mid').querySelector('a.resort-row__title');
+    expect(link.textContent).toBe('Mid Alp');
     expect(link.getAttribute('href')).toBe('#/resort/mid');
-    expect(link.classList.contains('resort-title')).toBe(true);
+    expect(link.parentElement.className).toBe('resort-row__line');
     expect([...container.querySelectorAll('button')].some((b) => b.textContent === 'Mid Alp')).toBe(false);
   });
 
-  it('checkbox toggles by id after ranking', () => {
-    renderResortCards(container, state(), handlers);
-    const box = container.querySelector('input[aria-label="Compare Far Peak"]');
-    box.click();
-    expect(handlers.onToggleCompare).toHaveBeenCalledWith('far');
-    expect(container.querySelector('li[data-resort-id="far"] label').textContent).toContain('Compare');
+  it('shows the original name and then the distance under the name, only when set', () => {
+    const withOriginal = makeRow('u', 'Uyazy-Tau', day());
+    withOriginal.resort.originalName = 'Уязы-Тау';
+    renderResortCards(container, state({ rows: [withOriginal, makeRow('n', 'Nordkette', day(), 12.34)] }), handlers);
+    const lines = (id) =>
+      [...row(id).querySelectorAll('.resort-row__name > p')].map((p) => [p.className, p.textContent]);
+    expect(lines('u')).toEqual([
+      ['resort-row__orig', 'Уязы-Тау'],
+      ['resort-row__dist', '10.0 km, straight line'],
+      ['resort-row__golden', 'Golden ski day Thu 17 Dec'],
+    ]);
+    expect(lines('n').map(([cls]) => cls)).toEqual(['resort-row__dist', 'resort-row__golden']);
+    expect(lines('n')[0][1]).toBe('12.3 km, straight line');
   });
 
-  it('checkboxes are disabled for others when 2 are chosen', () => {
+  it('leaves the distance line out when the distance is unknown', () => {
+    const unknown = makeRow('x', 'Xylo', day());
+    unknown.resort.distanceKm = Number.NaN;
+    renderResortCards(container, state({ rows: [unknown] }), handlers);
+    expect(container.querySelector('.resort-row__dist')).toBeNull();
+  });
+
+  it('renders names as text, not HTML', () => {
+    const r = makeRow('x', '<img src=x onerror=alert(1)>', day());
+    r.resort.originalName = '<b>bold</b>';
+    renderResortCards(container, state({ rows: [r] }), handlers);
+    expect(container.querySelector('img, b')).toBeNull();
+    expect(container.textContent).toContain('<img src=x onerror=alert(1)>');
+    expect(container.textContent).toContain('<b>bold</b>');
+  });
+
+  it('shows the powder alarm pill beside the name above 15 cm only, and never while the weather loads', () => {
+    const list = state({
+      rows: [makeRow('p', 'Powder Bowl', day({ snowfallCm: 15.1 })), makeRow('q', 'Fifteen', day({ snowfallCm: 15 }))],
+    });
+    renderResortCards(container, list, handlers);
+    const badges = container.querySelectorAll('[data-testid="powder-alarm"]');
+    expect(badges).toHaveLength(1);
+    expect(badges[0].parentElement.className).toBe('resort-row__line');
+    expect(badges[0].closest('li').dataset.resortId).toBe('p');
+    expect(badges[0].textContent).toContain('POWDER ALARM');
+    expect(badges[0].classList.contains('whitespace-normal')).toBe(false);
+    renderResortCards(container, { ...list, loading: { ...LOADING, weather: true } }, handlers);
+    expect(container.querySelector('[data-testid="powder-alarm"]')).toBeNull();
+  });
+
+  it('puts the golden ski day marker under the distance, or says there is none', () => {
+    const none = { ...makeRow('n', 'None', day()), goldenDay: null };
+    renderResortCards(container, state({ rows: [makeRow('g', 'Golden', day()), none] }), handlers);
+    const marker = row('g').querySelector('.resort-row__dist + .resort-row__golden .golden');
+    expect(marker.textContent).toBe('Golden ski day Thu 17 Dec');
+    expect(marker.querySelector('svg')).not.toBeNull();
+    expect(row('n').querySelector('.golden')).toBeNull();
+    expect(row('n').querySelector('.resort-row__golden').textContent).toBe('Golden ski day: —');
+  });
+
+  it('shows the status pill and the score ring', () => {
+    renderResortCards(container, state(), handlers);
+    const near = row('near');
+    expect(near.querySelector('.resort-row__status > .status--go').textContent).toBe('GO');
+    expect(near.querySelector('.resort-row__score > .score-ring[role="img"]').getAttribute('aria-label')).toMatch(
+      /^GO, score \d+ out of 100$/,
+    );
+    expect(row('far').querySelector('.resort-row__status').textContent).toBe('NO-GO');
+  });
+
+  it('shows an UNKNOWN pill and a "No data" ring for a row without conditions', () => {
+    renderResortCards(container, state({ rows: [makeRow('u', 'Unknown', undefined)] }), handlers);
+    const li = row('u');
+    expect(li.querySelector('.resort-row__status > .status--unknown')).not.toBeNull();
+    expect(li.querySelector('.resort-row__score [role="img"]').getAttribute('aria-label')).toBe('No data');
+  });
+
+  it('shows fresh snow and wind with screen-reader labels', () => {
+    renderResortCards(container, state(), handlers);
+    const snow = row('near').querySelector('.resort-row__stat--snow');
+    const wind = row('near').querySelector('.resort-row__stat--wind');
+    expect(snow.textContent).toBe('Fresh snow: 5.0 cm');
+    expect(snow.querySelector('.sr-only').textContent).toBe('Fresh snow: ');
+    expect(snow.querySelector('svg.icon')).not.toBeNull();
+    expect(wind.textContent).toBe('Wind: 10 km/h');
+    expect(wind.querySelector('.sr-only').textContent).toBe('Wind: ');
+  });
+
+  it('shows "…" for the weather values while the weather loads, and no pill or ring', () => {
+    renderResortCards(container, state({ loading: { ...LOADING, weather: true } }), handlers);
+    const li = row('near');
+    expect(li.querySelector('.resort-row__stat--snow').textContent).toBe('Fresh snow: …');
+    expect(li.querySelector('.resort-row__stat--wind').textContent).toBe('Wind: …');
+    expect(li.querySelector('.resort-row__status').childNodes).toHaveLength(0);
+    expect(li.querySelector('.resort-row__score .spinner').getAttribute('aria-label')).toBe('Loading weather');
+    expect(li.querySelector('.score-ring')).toBeNull();
+    expect(li.textContent).toContain('20.0 km, straight line');
+  });
+
+  it('shows a recorded 0 as 0 and an unknown value as a dash', () => {
+    const calm = makeRow('c', 'Calm', day({ snowfallCm: 0, windKmh: 0 }));
+    const blind = makeRow('b', 'Blind', day({ snowfallCm: undefined, windKmh: undefined }));
+    renderResortCards(container, state({ rows: [calm, blind] }), handlers);
+    expect(row('c').querySelector('.resort-row__stat--snow').textContent).toBe('Fresh snow: 0.0 cm');
+    expect(row('c').querySelector('.resort-row__stat--wind').textContent).toBe('Wind: 0 km/h');
+    expect(row('b').querySelector('.resort-row__stat--snow').textContent).toBe('Fresh snow: —');
+    expect(row('b').querySelector('.resort-row__stat--wind').textContent).toBe('Wind: —');
+  });
+
+  it('does not show snow depth, temperature or country', () => {
+    const r = makeRow('a', 'Alpha', day());
+    r.resort = { ...r.resort, source: 'openskimap', country: 'AT', lifts: 3, runs: 4 };
+    renderResortCards(container, state({ rows: [r] }), handlers);
+    for (const word of ['Snow depth', 'Temp', 'Austria', '°C', '80 cm'])
+      expect(container.textContent).not.toContain(word);
+  });
+
+  it('has the compare checkbox in a label.check inside the compare cell', () => {
+    renderResortCards(container, state(), handlers);
+    const cell = row('near').querySelector('.resort-row__compare');
+    const label = cell.querySelector(':scope > label.check');
+    expect(label.textContent).toBe('Compare');
+    const box = label.querySelector('input[type="checkbox"]');
+    expect(box.getAttribute('aria-label')).toBe('Compare Near Hill');
+    expect(box.parentElement).toBe(label);
+  });
+
+  it('toggles compare by id after ranking, once, without navigating', () => {
+    window.location.hash = '';
+    renderResortCards(container, state(), handlers);
+    container.querySelector('input[aria-label="Compare Far Peak"]').click();
+    expect(handlers.onToggleCompare).toHaveBeenCalledTimes(1);
+    expect(handlers.onToggleCompare).toHaveBeenCalledWith('far');
+    row('mid').querySelector('label.check').click();
+    expect(handlers.onToggleCompare).toHaveBeenCalledTimes(2);
+    expect(handlers.onToggleCompare).toHaveBeenLastCalledWith('mid');
+    expect(window.location.hash).toBe('');
+  });
+
+  it('disables the unchecked boxes when two are chosen', () => {
     renderResortCards(container, state({ compareIds: ['near', 'far'] }), handlers);
     expect(container.querySelector('input[aria-label="Compare Near Hill"]').checked).toBe(true);
     expect(container.querySelector('input[aria-label="Compare Far Peak"]').disabled).toBe(false);
     expect(container.querySelector('input[aria-label="Compare Mid Alp"]').disabled).toBe(true);
   });
 
-  it('aria-current on the selected card only', () => {
+  it('marks the selected row with aria-current and a plain class list', () => {
     renderResortCards(container, state({ selectedResortId: 'mid' }), handlers);
-    expect(container.querySelector('li[data-resort-id="mid"]').getAttribute('aria-current')).toBe('true');
+    expect(row('mid').getAttribute('aria-current')).toBe('true');
     expect(container.querySelectorAll('[aria-current]')).toHaveLength(1);
     // The selected look comes from the [aria-current] rule in style.css, not from a colour class.
-    for (const li of container.querySelectorAll('li')) expect(li.className).toBe('resort-card');
+    for (const li of container.querySelectorAll('li')) expect(li.className).toBe('resort-row row-card');
   });
 
-  it('each card is a .resort-card with a ranked badge, a golden pill and a compare label.check', () => {
-    renderResortCards(container, state(), handlers);
-    const li = container.querySelector('li[data-resort-id="near"]');
-    expect(li.querySelector('.rank-badge').getAttribute('aria-label')).toBe('Rank 1');
-    expect(li.querySelector('.golden').textContent).toBe('Golden ski day Thu 17 Dec');
-    const label = li.querySelector('label.check');
-    expect(label.querySelector('input[type="checkbox"]').getAttribute('aria-label')).toBe('Compare Near Hill');
-    expect(label.textContent).toBe('Compare');
-    expect(li.querySelector('.status')).not.toBeNull();
-    expect(li.querySelector('.score-ring')).not.toBeNull();
-  });
-
-  it('loading / empty texts', () => {
+  it('shows the loading and the empty copy', () => {
     renderResortCards(container, state({ rows: [], loading: { ...LOADING, resorts: true } }), handlers);
     expect(container.textContent).toContain('Finding ski resorts nearby…');
+    expect(container.querySelector('li.row-card .spinner')).not.toBeNull();
+    expect(container.querySelector('.resort-row')).toBeNull();
     renderResortCards(container, state({ rows: [] }), handlers);
     expect(container.textContent).toContain('No resorts loaded yet.');
-  });
-
-  it('"…" while the weather loads', () => {
-    renderResortCards(container, state({ loading: { ...LOADING, weather: true } }), handlers);
-    const li = container.querySelector('li[data-resort-id="near"]');
-    expect(li.textContent).toContain('…');
-    expect(li.textContent).not.toContain('5.0 cm');
-    expect(li.textContent).toContain('20.0 km, straight line');
-  });
-
-  it('shows the powder alarm badge at 15.1 cm and not at 15 cm', () => {
-    renderResortCards(
-      container,
-      state({
-        rows: [
-          makeRow('p', 'Powder Bowl', day({ snowfallCm: 15.1 })),
-          makeRow('q', 'Fifteen', day({ snowfallCm: 15 })),
-        ],
-      }),
-      handlers,
-    );
-    const badges = container.querySelectorAll('[data-testid="powder-alarm"]');
-    expect(badges).toHaveLength(1);
-    expect(badges[0].closest('li').dataset.resortId).toBe('p');
-    expect(badges[0].textContent).toContain('POWDER ALARM');
-  });
-
-  it('a row without a golden day says so', () => {
-    renderResortCards(container, state({ rows: [{ ...makeRow('n', 'None', day()), goldenDay: null }] }), handlers);
-    expect(container.textContent).toContain('Golden ski day: —');
-  });
-
-  it('name with markup renders as text', () => {
-    const r = [makeRow('x', '<img src=x onerror=alert(1)>', day())];
-    renderResortCards(container, state({ rows: r }), handlers);
-    expect(container.querySelector('img')).toBeNull();
-    expect(container.textContent).toContain('<img src=x onerror=alert(1)>');
-  });
-
-  it('shows the original name under the English name', () => {
-    const row = makeRow('u', 'Uyazy-Tau', day());
-    row.resort.originalName = 'Уязы-Тау';
-    renderResortCards(container, state({ rows: [row] }), handlers);
-    const link = container.querySelector('a[href="#/resort/u"]');
-    expect(link.textContent).toBe('Uyazy-Tau');
-    const original = link.parentElement.nextElementSibling;
-    expect(original.tagName).toBe('P');
-    expect(original.textContent).toBe('Уязы-Тау');
-    expect(original.className).toBe('resort-meta');
-    expect(original.nextElementSibling.textContent).toContain('km, straight line');
-  });
-
-  it('no secondary line for Latin names', () => {
-    renderResortCards(container, state({ rows: [makeRow('n', 'Nordkette', day())] }), handlers);
-    const link = container.querySelector('a[href="#/resort/n"]');
-    expect(link.parentElement.nextElementSibling.textContent).toContain('km, straight line');
-    expect(link.parentElement.parentElement.querySelectorAll('p')).toHaveLength(1);
-  });
-
-  it('renders the original name as text', () => {
-    const row = makeRow('x', 'X', day());
-    row.resort.originalName = '<b>bold</b>';
-    renderResortCards(container, state({ rows: [row] }), handlers);
-    expect(container.querySelector('b')).toBeNull();
-    expect(container.textContent).toContain('<b>bold</b>');
-  });
-});
-
-describe('renderTable', () => {
-  let container;
-  let handlers;
-  beforeEach(() => {
-    document.body.innerHTML = '';
-    container = document.createElement('div');
-    document.body.append(container);
-    handlers = { resortHref: (id) => '#/resort/' + id, onToggleCompare: vi.fn() };
-  });
-
-  it('headers include all original columns + "#" + "Score"', () => {
-    renderTable(container, state(), handlers);
-    const heads = [...container.querySelectorAll('thead th')].map((th) => th.textContent.trim());
-    expect(heads).toEqual([
-      '#',
-      'Compare',
-      'Resort',
-      'Distance (km, straight line)',
-      'Temp (°C)',
-      'Snow (cm/24 h)',
-      'Snow depth (cm)',
-      'Wind (km/h)',
-      'Status',
-      'Score',
-      'Golden ski day',
-    ]);
-  });
-
-  it('rows follow the ranked order with rank numbers and score rings', () => {
-    renderTable(container, state(), handlers);
-    const trs = [...container.querySelectorAll('tbody tr')];
-    expect(trs.map((tr) => tr.querySelector('td').textContent)).toEqual(['1', '2', '3']);
-    expect(trs[0].textContent).toContain('Near Hill');
-    expect(trs[0].querySelector('[role="img"]').getAttribute('aria-label')).toMatch(/^GO, score/);
-    expect(trs[0].querySelector('td:nth-child(8)').className).not.toContain('hidden');
-  });
-
-  it('shows the snow depth in its own right-aligned cell, … while loading', () => {
-    renderTable(container, state(), handlers);
-    const cell = () => container.querySelector('tbody td:nth-child(7)');
-    expect(cell().textContent).toBe('80');
-    expect([...cell().classList]).toEqual(expect.arrayContaining(['text-right', 'tabular-nums']));
-    renderTable(container, state({ loading: { ...LOADING, weather: true } }), handlers);
-    expect(cell().textContent).toBe('…');
-  });
-
-  it('shows the powder alarm in the Resort cell at 15.1 cm only', () => {
-    renderTable(
-      container,
-      state({
-        rows: [
-          makeRow('p', 'Powder Bowl', day({ snowfallCm: 15.1 })),
-          makeRow('q', 'Fifteen', day({ snowfallCm: 15 })),
-        ],
-      }),
-      handlers,
-    );
-    const badges = container.querySelectorAll('[data-testid="powder-alarm"]');
-    expect(badges).toHaveLength(1);
-    expect(badges[0].closest('td').textContent).toContain('Powder Bowl');
-    expect(badges[0].textContent).toContain('POWDER ALARM');
-  });
-
-  it('list and table show the same golden day as row.goldenDay', () => {
-    const r = [makeRow('a', 'A', day())];
-    renderTable(container, state({ rows: r }), handlers);
-    expect(container.querySelector('tbody tr td:last-child').textContent).toBe('Thu 17 Dec');
-    const ol = document.createElement('ol');
-    renderResortCards(ol, state({ rows: r }), handlers);
-    expect(ol.textContent).toContain('Golden ski day Thu 17 Dec');
-  });
-
-  it('is a .data-table whose golden pill is a .golden', () => {
-    renderTable(container, state(), handlers);
-    expect(container.querySelector('table').classList.contains('data-table')).toBe(true);
-    expect(container.querySelector('tbody tr td:last-child .golden').textContent).toBe('Thu 17 Dec');
-    expect(container.querySelector('tbody tr').className).toBe('cursor-pointer');
-  });
-
-  it('the selected row has aria-selected="true"', () => {
-    renderTable(container, state({ selectedResortId: 'mid' }), handlers);
-    const sel = [...container.querySelectorAll('tbody tr')].filter((tr) => tr.getAttribute('aria-selected') === 'true');
-    expect(sel).toHaveLength(1);
-    expect(sel[0].textContent).toContain('Mid Alp');
-  });
-
-  it('checkbox behaviour kept', () => {
-    renderTable(container, state({ compareIds: ['near', 'far'] }), handlers);
-    expect(container.querySelector('input[aria-label="Compare Mid Alp"]').disabled).toBe(true);
-    container.querySelector('input[aria-label="Compare Far Peak"]').click();
-    expect(handlers.onToggleCompare).toHaveBeenCalledWith('far');
-  });
-
-  it('the compare checkbox sits in a 44 px label.cell-check: a tap toggles compare and does not open the resort', () => {
-    window.location.hash = '';
-    renderTable(container, state(), handlers);
-    const input = container.querySelector('input[aria-label="Compare Near Hill"]');
-    const label = input.closest('label.cell-check');
-    expect(label).not.toBeNull();
-    expect(label.parentElement.tagName).toBe('TD');
-    expect(input.classList.contains('h-4') && input.classList.contains('w-4')).toBe(true);
-    expect(input.parentElement).toBe(label);
-    label.click();
-    expect(handlers.onToggleCompare).toHaveBeenCalledTimes(1);
-    expect(handlers.onToggleCompare).toHaveBeenCalledWith('near');
-    expect(window.location.hash).toBe('');
-  });
-
-  it('keeps the disabled checkbox state inside its label', () => {
-    renderTable(container, state({ compareIds: ['near', 'far'] }), handlers);
-    const mid = container.querySelector('input[aria-label="Compare Mid Alp"]');
-    expect(mid.disabled).toBe(true);
-    expect(mid.closest('label.cell-check')).not.toBeNull();
-    expect(container.querySelector('input[aria-label="Compare Near Hill"]').checked).toBe(true);
-  });
-
-  it('the name link is a 44 px target and the row keeps its plain class', () => {
-    renderTable(container, state(), handlers);
-    const link = [...container.querySelectorAll('tbody a')].find((a) => a.textContent === 'Near Hill');
-    for (const name of ['min-h-11', 'min-w-11', 'inline-flex', 'items-center'])
-      expect(link.classList.contains(name), name).toBe(true);
-    expect(link.classList.contains('resort-title')).toBe(true);
-    expect(link.closest('tr').className).toBe('cursor-pointer');
-  });
-
-  it('resort name is a link to resortHref(id)', () => {
-    renderTable(container, state(), handlers);
-    const link = [...container.querySelectorAll('tbody a')].find((a) => a.textContent === 'Near Hill');
-    expect(link.getAttribute('href')).toBe('#/resort/near');
-    expect(container.querySelectorAll('tbody button')).toHaveLength(0);
-  });
-
-  it('shows the original name in the name cell, as text, only when set', () => {
-    const row = makeRow('u', 'Uyazy-Tau', day());
-    row.resort.originalName = '<b>Уязы-Тау</b>';
-    renderTable(container, state({ rows: [row, makeRow('n', 'Nordkette', day())] }), handlers);
-    const cellOf = (id) => container.querySelector(`a[href="#/resort/${id}"]`).closest('td');
-    const original = cellOf('u').querySelector('span.block');
-    expect(original.textContent).toBe('<b>Уязы-Тау</b>');
-    expect(original.className).toBe('block resort-meta');
-    expect(original.previousElementSibling.querySelector('a').textContent).toBe('Uyazy-Tau');
-    expect(container.querySelector('b')).toBeNull();
-    expect(cellOf('n').querySelector('span.block')).toBeNull();
-  });
-
-  it('keeps the loading / empty texts', () => {
-    renderTable(container, state({ rows: [], loading: { ...LOADING, resorts: true } }), handlers);
-    expect(container.textContent).toContain('Finding ski resorts nearby…');
-    renderTable(container, state({ rows: [] }), handlers);
-    expect(container.textContent).toContain('No resorts loaded yet.');
-  });
-
-  const LONG_NAME =
-    'Estación Invernal y de Montaña Valgrande-Pajares, Estación Invernal y de Montaña Valgrande-Payares';
-  const classes = (el) => el.className.split(/\s+/);
-
-  it('lets the Resort cell wrap: no nowrap, a wrapping flex row with a min width, the name may break anywhere', () => {
-    renderTable(container, state(), handlers);
-    const cell = container.querySelector('tbody tr td:nth-child(3)');
-    expect(classes(cell)).not.toContain('whitespace-nowrap');
-    expect(classes(cell.firstElementChild)).toEqual(expect.arrayContaining(['flex', 'flex-wrap', 'min-w-40']));
-    expect(classes(cell.firstElementChild)).not.toContain('inline-flex');
-    expect(classes(cell.querySelector('a'))).toContain('wrap-anywhere');
-  });
-
-  it('keeps every other body cell on one line', () => {
-    renderTable(container, state(), handlers);
-    for (const tr of container.querySelectorAll('tbody tr')) {
-      const others = [...tr.querySelectorAll('td')].filter((_, i) => i !== 2);
-      expect(others).toHaveLength(10);
-      for (const td of others) expect(classes(td)).toContain('whitespace-nowrap');
-    }
-  });
-
-  it('tightens cell padding to px-2 and lets headers wrap', () => {
-    renderTable(container, state(), handlers);
-    for (const cell of container.querySelectorAll('thead th, tbody td')) {
-      expect(classes(cell)).toContain('px-2');
-      expect(classes(cell)).not.toContain('px-3');
-    }
-    for (const th of container.querySelectorAll('thead th')) expect(classes(th)).not.toContain('whitespace-nowrap');
-  });
-
-  it('renders a very long name in full beside the powder badge, with all eleven cells', () => {
-    renderTable(container, state({ rows: [makeRow('long', LONG_NAME, day({ snowfallCm: 15.1 }))] }), handlers);
-    expect(container.querySelectorAll('tbody td')).toHaveLength(11);
-    const cell = container.querySelector('tbody td:nth-child(3)');
-    expect(cell.querySelector('a').textContent).toBe(LONG_NAME);
-    expect(cell.querySelector('.truncate, .text-ellipsis, .overflow-hidden')).toBeNull();
-    expect(container.querySelector('[data-testid="powder-alarm"]').closest('td')).toBe(cell);
-    for (const n of [9, 10, 11]) expect(container.querySelector(`tbody td:nth-child(${n})`).textContent).not.toBe('');
+    renderResortCards(container, state({ rows: [], location: null }), handlers);
+    expect(container.textContent).toContain('Enter a city or use your location to see resorts nearby.');
   });
 });
 
@@ -420,6 +285,7 @@ describe('OpenSkiMap link and resort facts', () => {
   };
   let container;
   const handlers = { resortHref: (id) => '#/resort/' + id, onToggleCompare: vi.fn() };
+  const sizeLine = () => container.querySelector('[data-testid="resort-size"]');
   beforeEach(() => {
     document.body.innerHTML = '';
     container = document.createElement('ol');
@@ -427,7 +293,7 @@ describe('OpenSkiMap link and resort facts', () => {
     handlers.onToggleCompare.mockClear();
   });
 
-  it('card has an OpenSkiMap link beside (not inside) the name link', () => {
+  it('puts an OpenSkiMap link beside (not inside) the name link', () => {
     renderResortCards(container, state({ rows: [withResort()] }), handlers);
     const link = container.querySelector('a[data-testid="openskimap-link"]');
     expect(link.getAttribute('href')).toBe(`https://openskimap.org/?obj=${ID}`);
@@ -436,80 +302,51 @@ describe('OpenSkiMap link and resort facts', () => {
     expect(link.getAttribute('aria-label')).toBe('View Near Hill on OpenSkiMap (opens in a new tab)');
     expect(link.dataset.linkKind).toBe('area');
     expect(link.closest('button')).toBeNull();
-    expect(link.closest('a')).toBe(link);
-    const name = [...container.querySelectorAll('a')].find((a) => a.textContent === 'Near Hill');
+    const name = container.querySelector('a.resort-row__title');
     expect(name.getAttribute('href')).toBe(`#/resort/${ID}`);
     expect(name.contains(link)).toBe(false);
-    expect(name.closest('button')).toBeNull();
+    expect(link.parentElement).toBe(name.parentElement);
   });
 
-  it('card shows lifts, runs and country; zero is kept', () => {
-    renderResortCards(container, state({ rows: [withResort()] }), handlers);
-    expect(container.textContent).toContain('Lifts: 12 lifts');
-    expect(container.textContent).toContain('34 runs');
-    expect(container.textContent).toContain('Austria');
-    renderResortCards(container, state({ rows: [withResort({ lifts: 0 })] }), handlers);
-    expect(container.textContent).toContain('0 lifts');
-  });
-
-  it('Overpass card gets a map link and no stats', () => {
+  it('gives an Overpass row a map link, and no link when there is no usable URL', () => {
     renderResortCards(container, state({ rows: [osmRow()] }), handlers);
-    expect(container.querySelector('a[data-testid="openskimap-link"]').dataset.linkKind).toBe('map');
-    expect(container.querySelector('a[data-testid="openskimap-link"]').getAttribute('href')).toBe(
-      'https://openskimap.org/#13/47.5/11.5',
-    );
-    for (const w of ['Lifts', 'Runs', 'Country', 'undefined']) expect(container.textContent).not.toContain(w);
-  });
-
-  it('no link when there is no usable URL', () => {
+    const link = container.querySelector('a[data-testid="openskimap-link"]');
+    expect(link.dataset.linkKind).toBe('map');
+    expect(link.getAttribute('href')).toBe('https://openskimap.org/#13/47.5/11.5');
     renderResortCards(container, state(), handlers);
     expect(container.querySelector('a[data-testid="openskimap-link"]')).toBeNull();
   });
 
-  it('table name cell has the link and the header has 11 columns', () => {
-    renderTable(container, state({ rows: [withResort()] }), handlers);
-    expect(container.querySelector('tbody td:nth-child(3) a[data-testid="openskimap-link"]')).not.toBeNull();
-    expect(container.querySelectorAll('thead th')).toHaveLength(11);
-  });
-
-  const sizeLine = () => container.querySelector('tbody td:nth-child(3) [data-testid="resort-size"]');
-
-  it('table shows lifts and runs under the resort name, outside the name link', () => {
-    renderTable(container, state({ rows: [withResort()] }), handlers);
+  it('shows lifts and runs in one stat and keeps a zero', () => {
+    renderResortCards(container, state({ rows: [withResort()] }), handlers);
     expect(sizeLine().textContent).toBe('12 lifts · 34 runs');
-    const name = container.querySelector('tbody td:nth-child(3) a');
-    expect(name.textContent).toBe('Near Hill');
-    expect(name.contains(sizeLine())).toBe(false);
-  });
-
-  it('table shows zero counts', () => {
-    renderTable(container, state({ rows: [withResort({ lifts: 0 })] }), handlers);
+    expect(sizeLine().classList.contains('resort-row__stat--lifts')).toBe(true);
+    expect(sizeLine().querySelector('svg.icon')).not.toBeNull();
+    expect(sizeLine().closest('.resort-row__stats')).not.toBeNull();
+    renderResortCards(container, state({ rows: [withResort({ lifts: 0 })] }), handlers);
     expect(sizeLine().textContent).toBe('0 lifts · 34 runs');
   });
 
-  it('Overpass table row has no size line', () => {
-    renderTable(container, state({ rows: [osmRow()] }), handlers);
+  it('leaves the lifts and runs out for an Overpass row and for unknown counts', () => {
+    renderResortCards(container, state({ rows: [osmRow()] }), handlers);
     expect(sizeLine()).toBeNull();
-    const cell = container.querySelector('tbody td:nth-child(3)').textContent;
-    expect(cell).not.toMatch(/\d+ (lifts?|runs?)/);
-    expect(cell).not.toContain('undefined');
+    for (const w of ['lifts', 'runs', 'Lifts', 'Runs', 'undefined']) expect(container.textContent).not.toContain(w);
+    renderResortCards(container, state({ rows: [withResort({ lifts: undefined, runs: undefined })] }), handlers);
+    expect(sizeLine()).toBeNull();
   });
 
-  it('table shows the original name first and the size line second, each once', () => {
-    renderTable(container, state({ rows: [withResort({ originalName: 'Уязы-Тау' })] }), handlers);
-    const cell = container.querySelector('tbody td:nth-child(3)');
-    const lines = [...cell.querySelectorAll(':scope > span.block')];
-    expect(lines.map((s) => s.textContent)).toEqual(['Уязы-Тау', '12 lifts · 34 runs']);
-    expect(lines[1]).toBe(sizeLine());
+  it('shows only the known count', () => {
+    renderResortCards(container, state({ rows: [withResort({ runs: undefined })] }), handlers);
+    expect(sizeLine().textContent).toBe('12 lifts');
   });
 
-  it('table size line shows while weather loads', () => {
-    renderTable(container, state({ rows: [withResort()], loading: { ...LOADING, weather: true } }), handlers);
+  it('shows the lifts and runs while the weather loads', () => {
+    renderResortCards(container, state({ rows: [withResort()], loading: { ...LOADING, weather: true } }), handlers);
     expect(sizeLine().textContent).toBe('12 lifts · 34 runs');
   });
 });
 
-describe('whole row / tile opens the resort', () => {
+describe('whole row opens the resort', () => {
   const handlers = { resortHref: (id) => '#/resort/' + id, onToggleCompare: vi.fn() };
   const withMap = () => {
     const r = makeRow('near', 'Near Hill', day(), 20);
@@ -517,48 +354,36 @@ describe('whole row / tile opens the resort', () => {
     return r;
   };
   let container;
-  const setup = (render, tag) => {
+  beforeEach(() => {
     document.body.innerHTML = '';
-    container = document.createElement(tag);
+    container = document.createElement('ol');
     document.body.append(container);
     window.location.hash = '';
-    render(container, state({ rows: [withMap()] }), handlers);
-  };
-  const cases = [
-    ['tile', renderResortCards, 'ol', 'li', 'p.resort-meta', 'resort-card'],
-    ['row', renderTable, 'div', 'tbody tr', 'td:last-child', 'cursor-pointer'],
-  ];
+    renderResortCards(container, state({ rows: [withMap()] }), handlers);
+  });
 
-  it.each(cases)('clicking a non-interactive area of the %s navigates', (_n, render, tag, rowSel, areaSel, pointer) => {
-    setup(render, tag);
-    const row = container.querySelector(rowSel);
-    expect(row.classList.contains(pointer)).toBe(true);
-    container.querySelector(areaSel).click();
+  it('navigates when a non-interactive area of the row is clicked', () => {
+    container.querySelector('p.resort-row__dist').click();
     expect(window.location.hash).toBe('#/resort/near');
   });
 
-  it.each(cases)(
-    'clicking the checkbox, its label, the OpenSkiMap link or the name in the %s does not navigate',
-    (_n, render, tag) => {
-      setup(render, tag);
-      const targets = [
-        container.querySelector('input[type=checkbox]'),
-        container.querySelector('label'),
-        container.querySelector('a[data-testid="openskimap-link"]'),
-        [...container.querySelectorAll('a')].find((a) => a.textContent === 'Near Hill'),
-      ].filter(Boolean);
-      for (const el of targets) {
-        el.addEventListener('click', (e) => e.preventDefault());
-        el.click();
-        expect(window.location.hash).toBe('');
-      }
-    },
-  );
+  it('does not navigate for the checkbox, its label, the OpenSkiMap link or the name', () => {
+    const targets = [
+      container.querySelector('input[type=checkbox]'),
+      container.querySelector('label'),
+      container.querySelector('a[data-testid="openskimap-link"]'),
+      container.querySelector('a.resort-row__title'),
+    ];
+    for (const el of targets) {
+      el.addEventListener('click', (e) => e.preventDefault());
+      el.click();
+      expect(window.location.hash).toBe('');
+    }
+  });
 
   it('ignores a click that ends a text selection', () => {
-    setup(renderResortCards, 'ol');
     const spy = vi.spyOn(window, 'getSelection').mockReturnValue({ toString: () => 'Near' });
-    container.querySelector('li p').click();
+    container.querySelector('p.resort-row__dist').click();
     spy.mockRestore();
     expect(window.location.hash).toBe('');
   });

@@ -30,7 +30,7 @@ describe('renderStepNav', () => {
     renderStepNav(fallback, { step: 'resorts' }, HREFS);
     const nav = fallback.querySelector('#step-nav');
     expect(nav.classList.contains('stepbar')).toBe(true);
-    expect(items(fallback)).toHaveLength(2);
+    expect(items(fallback)).toHaveLength(3);
   });
 
   it.each([
@@ -40,7 +40,7 @@ describe('renderStepNav', () => {
   ])('marks %s as the current step and no other', (step, index) => {
     renderStepNav(bar, { step }, HREFS);
     const els = items(bar);
-    expect(els).toHaveLength(step === 'resort' ? 3 : 2);
+    expect(els).toHaveLength(step === 'search' ? 2 : 3);
     els.forEach((el, i) => {
       if (i === index) expect(el.getAttribute('aria-current')).toBe('step');
       else expect(el.hasAttribute('aria-current')).toBe(false);
@@ -65,16 +65,28 @@ describe('renderStepNav', () => {
     expect(items(bar).map((el) => el.textContent)).toEqual(['Search', 'Resorts', 'Resort']);
   });
 
-  it('renders only Search and Resorts on the Resorts step, even with a selected resort', () => {
+  it('shows Resort as a not-yet-reached span on the Resorts step, even with a selected resort', () => {
     const state = { step: 'resorts', selectedResortId: 'r1', rows: [{ resort: { id: 'r1', name: 'Vitosha' } }] };
     renderStepNav(bar, state, HREFS);
-    expect(items(bar).map((el) => el.textContent)).toEqual(['Search', 'Resorts']);
+    expect(items(bar).map((el) => el.textContent)).toEqual(['Search', 'Resorts', 'Resort']);
+    const resort = items(bar)[2];
+    expect(resort.tagName).toBe('SPAN');
+    expect(resort.hasAttribute('href')).toBe(false);
+    expect(resort.hasAttribute('title')).toBe(false);
+    expect(resort.hasAttribute('aria-current')).toBe(false);
+    expect(items(bar)[1].getAttribute('aria-current')).toBe('step');
   });
 
-  it('removes the third item when going back from Resort to Resorts', () => {
+  it('turns the Resort span into the resort link when going on from Resorts to Resort', () => {
+    renderStepNav(bar, { step: 'resorts' }, { ...HREFS, resort: null });
     renderStepNav(bar, { step: 'resort' }, HREFS);
-    renderStepNav(bar, { step: 'resorts' }, HREFS);
-    expect(items(bar)).toHaveLength(2);
+    expect(items(bar)).toHaveLength(3);
+    expect(items(bar)[2].tagName).toBe('A');
+  });
+
+  it('has only Search and Resorts on the search step', () => {
+    renderStepNav(bar, { step: 'search' }, HREFS);
+    expect(items(bar).map((el) => el.textContent)).toEqual(['Search', 'Resorts']);
   });
 
   it('renders the Resort item as plain text without a resort href', () => {

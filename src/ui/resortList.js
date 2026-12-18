@@ -1,29 +1,31 @@
 import { h, fmtValue, fmtDistance } from './dom.js';
 import { statusBadge, scoreRing, powderBadge } from './badges.js';
 import { icon } from './icons.js';
-import { mountainScene } from './illustrations.js';
 import { formatDayLabel } from '../lib/dates.js';
 import { openSkiMapLink } from './openSkiMapLink.js';
-import { resortFacts, countLabel } from '../lib/resortFacts.js';
+import { liftsRunsLabel } from '../lib/resortFacts.js';
 import { EMPTY_LIST_MESSAGE } from './emptyState.js';
 import { rowNavigate } from './rowNav.js';
 
-function stat(iconName, label, value) {
+/** One measured value: its icon, a screen-reader label and the text. `modifier` places it in the wide grid. */
+function stat(modifier, iconName, label, value, props = {}) {
   return h(
     'span',
-    { className: 'resort-stat' },
-    h('span', { className: 'text-ink-muted' }, icon(iconName, { className: 'h-4 w-4' })),
-    h('span', { className: 'sr-only' }, `${label}: `),
-    h('span', {}, value),
+    { className: `resort-row__stat resort-row__stat--${modifier}`, ...props },
+    icon(iconName, { className: 'icon' }),
+    label ? h('span', { className: 'sr-only' }, `${label}: `) : null,
+    value,
   );
 }
 
 function message(...children) {
-  return h('li', { className: 'card t-sm muted' }, ...children);
+  return h('li', { className: 'row-card t-sm muted' }, ...children);
 }
 
 /**
- * Ranked resort cards (shown below `lg`). `state.rows` is already ranked; ids key every action.
+ * Ranked resort rows, one `li.resort-row.row-card` per resort and one list for every width: a card below
+ * 1200 px, a grid row under the `.resort-head-row` column header from 1200 px (style.css).
+ * `state.rows` is already ranked; ids key every action.
  * `handlers`: resortHref(id) gives the resort-detail link of a name, onToggleCompare(id).
  */
 export function renderResortCards(container, state, handlers) {
@@ -45,85 +47,62 @@ export function renderResortCards(container, state, handlers) {
   container.replaceChildren(
     ...rows.map((row, i) => {
       const { resort, conditions: c, decision, score, powderAlarm, goldenDay } = row;
-      const selected = resort.id === selectedResortId;
       const checked = compareIds.includes(resort.id);
-      const facts = resortFacts(resort);
+      const size = liftsRunsLabel(resort);
       return h(
         'li',
         {
           dataset: { resortId: resort.id },
-          'aria-current': selected ? 'true' : null,
+          'aria-current': resort.id === selectedResortId ? 'true' : null,
           onClick: rowNavigate(handlers.resortHref(resort.id)),
-          className: 'resort-card',
+          className: 'resort-row row-card',
         },
+        h('span', { className: 'resort-row__rank' }, h('span', { className: 'sr-only' }, 'Rank '), String(i + 1)),
         h(
           'div',
-          { className: 'flex items-start gap-3' },
+          { className: 'resort-row__name' },
           h(
             'div',
-            { className: 'relative h-20 w-20 shrink-0 overflow-hidden rounded-lg' },
-            mountainScene({ variant: 'thumb', seed: resort.id }),
-            h(
-              'span',
-              { 'aria-label': `Rank ${i + 1}`, className: 'rank-badge absolute left-1.5 top-1.5' },
-              String(i + 1),
-            ),
+            { className: 'resort-row__line' },
+            h('a', { href: handlers.resortHref(resort.id), className: 'resort-row__title' }, resort.name),
+            openSkiMapLink(resort),
+            !loading.weather && powderAlarm ? powderBadge() : null,
           ),
+          resort.originalName ? h('p', { className: 'resort-row__orig' }, resort.originalName) : null,
+          Number.isFinite(resort.distanceKm)
+            ? h('p', { className: 'resort-row__dist' }, fmtDistance(resort.distanceKm))
+            : null,
           h(
-            'div',
-            { className: 'min-w-0 flex-1' },
-            h(
-              'div',
-              { className: 'flex items-start justify-between gap-2' },
-              h(
-                'div',
-                { className: 'min-w-0' },
-                h(
-                  'div',
-                  { className: 'flex flex-wrap items-center gap-2' },
-                  h(
-                    'a',
-                    {
-                      href: handlers.resortHref(resort.id),
-                      className: 'resort-title inline-flex min-h-11 items-center text-left wrap-anywhere',
-                    },
-                    resort.name,
-                  ),
-                  openSkiMapLink(resort),
-                  !loading.weather && powderAlarm ? powderBadge({ size: 'sm' }) : null,
-                ),
-                resort.originalName ? h('p', { className: 'resort-meta' }, resort.originalName) : null,
-                h('p', { className: 'resort-meta' }, fmtDistance(resort.distanceKm)),
-              ),
-              loading.weather
-                ? h('span', { className: 'spinner', 'aria-label': 'Loading weather' })
-                : scoreRing(score, decision.status, { size: 'sm' }),
-            ),
-            h(
-              'div',
-              { className: 'mt-2 flex flex-wrap items-center gap-x-3 gap-y-1' },
-              loading.weather ? null : statusBadge(decision.status),
-              stat('snow', 'Fresh snow', wait(fmtValue(c?.snowfallCm, 1, 'cm'))),
-              stat('depth', 'Snow depth', wait(fmtValue(c?.snowDepthCm, 0, 'cm'))),
-              stat('wind', 'Wind', wait(fmtValue(c?.windKmh, 0, 'km/h'))),
-              stat('ruler', 'Distance', fmtValue(resort.distanceKm, 1, 'km')),
-              facts.lifts !== undefined ? stat('lift', 'Lifts', countLabel(facts.lifts, 'lift', 'lifts')) : null,
-              facts.runs !== undefined ? stat('mountain', 'Runs', countLabel(facts.runs, 'run', 'runs')) : null,
-              facts.country ? stat('pin', 'Country', facts.country.name) : null,
-            ),
+            'p',
+            { className: 'resort-row__golden' },
+            goldenDay
+              ? h(
+                  'span',
+                  { className: 'golden' },
+                  icon('star', { className: 'h-3.5 w-3.5' }),
+                  `Golden ski day ${formatDayLabel(goldenDay.date)}`,
+                )
+              : 'Golden ski day: —',
           ),
+        ),
+        h('div', { className: 'resort-row__status' }, loading.weather ? null : statusBadge(decision.status)),
+        h(
+          'div',
+          { className: 'resort-row__score' },
+          loading.weather
+            ? h('span', { className: 'spinner', 'aria-label': 'Loading weather' })
+            : scoreRing(score, decision.status, { size: 'sm' }),
         ),
         h(
           'div',
-          { className: 'mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2' },
-          goldenDay
-            ? h(
-                'span',
-                { className: 'golden max-w-full whitespace-normal' },
-                icon('star', { className: 'h-3.5 w-3.5' }),
-                `Golden ski day ${formatDayLabel(goldenDay.date)}`,
-              )
-            : h('span', { className: 'resort-meta' }, 'Golden ski day: —'),
+          { className: 'resort-row__stats' },
+          stat('snow', 'snow', 'Fresh snow', wait(fmtValue(c?.snowfallCm, 1, 'cm'))),
+          stat('wind', 'wind', 'Wind', wait(fmtValue(c?.windKmh, 0, 'km/h'))),
+          size ? stat('lifts', 'lift', null, size, { 'data-testid': 'resort-size' }) : null,
+        ),
+        h(
+          'div',
+          { className: 'resort-row__compare' },
           h(
             'label',
             { className: 'check' },

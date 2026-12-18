@@ -26,9 +26,10 @@
           <ol>
             <li><a href="#/">Search</a></li>
             <li><a href="#/resorts">Resorts</a></li>
+            <li><span>Resort</span></li>
           </ol>
         </nav>
-        <div id="search-summary" class="min-w-0"></div>
+        <div id="search-summary" class="min-w-0 flex flex-wrap items-center gap-x-4"></div>
       </div>
     </div>
 
@@ -157,18 +158,33 @@
       </section>
 
       <section id="step-resorts" data-step="resorts" class="mx-auto max-w-7xl space-y-6 p-4" aria-labelledby="resorts-title" hidden>
-        <section id="alerts" hidden aria-label="Severe weather alerts"></section>
+        <section id="alerts" hidden aria-label="Severe weather alerts" class="grid gap-3"></section>
 
-        <section id="resorts" class="space-y-3" aria-labelledby="resorts-title">
-          <div class="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 id="resorts-title" tabindex="-1" class="t-xl">Resorts</h2>
-              <p class="t-sm muted">Tick two resorts to compare them.</p>
+        <section id="resorts" class="resort-list-block" aria-labelledby="resorts-title">
+          <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+            <div class="min-w-0 grid gap-1">
+              <h2 id="resorts-title" tabindex="-1" class="t-xl wrap-anywhere">Resorts</h2>
+              <p id="resorts-lead" class="t-sm muted">Tick two to compare.</p>
             </div>
-            <button id="compare-button" type="button" disabled class="btn btn--dark">Compare (0/2)</button>
+            <button id="compare-button" type="button" disabled class="btn btn--ghost">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4 8h14l-4-4" />
+                <path d="M20 16H6l4 4" />
+              </svg>
+              <span data-compare-label>Compare (0/2)</span>
+            </button>
           </div>
-          <ol id="resort-cards" class="space-y-3 lg:hidden"></ol>
-          <div id="table-container" class="card hidden overflow-x-auto p-0 lg:block"></div>
+          <div class="resort-head-row" aria-hidden="true">
+            <span>#</span>
+            <span>Resort</span>
+            <span>Verdict</span>
+            <span>Score</span>
+            <span>Fresh snow</span>
+            <span>Wind</span>
+            <span>Lifts · runs</span>
+            <span>Compare</span>
+          </div>
+          <ol id="resort-cards" class="resort-list" aria-label="Ranked resorts"></ol>
         </section>
       </section>
 

@@ -9,6 +9,9 @@ import {
   STEP_FOCUS,
   documentTitle,
   stepStatusText,
+  shortPlaceLabel,
+  resortsHeading,
+  resortsLead,
   routeSelection,
   movesFocus,
   retryOnCommit,
@@ -376,6 +379,73 @@ describe('stepStatusText', () => {
   it('is empty when there is nothing to announce', () => {
     expect(stepStatusText(state({ selectedResortId: 'zz' }))).toBe('');
     expect(stepStatusText(state({ step: 'resorts', location: null }))).toBe('');
+  });
+});
+
+describe('shortPlaceLabel', () => {
+  it.each([
+    ['Munich, Bavaria, Germany', 'Munich'],
+    ['  Munich , Bavaria', 'Munich'],
+    ['Zermatt', 'Zermatt'],
+    ['My location (47.1234, 11.1234)', 'My location (47.1234, 11.1234)'],
+    ['Sofia (42.6701, 23.3713)', 'Sofia (42.6701, 23.3713)'],
+    ['Sofia (42.6701, 23.3713), Bulgaria', 'Sofia (42.6701, 23.3713)'],
+    [', x', ', x'],
+    ['  ', ''],
+  ])('cuts %j at the first comma outside brackets: %j', (label, expected) => {
+    expect(shortPlaceLabel(label)).toBe(expected);
+  });
+
+  it('is an empty string for a value that is not a string', () => {
+    expect(shortPlaceLabel(undefined)).toBe('');
+    expect(shortPlaceLabel(null)).toBe('');
+    expect(shortPlaceLabel(42)).toBe('');
+  });
+
+  it('keeps a stray closing bracket from hiding the cut', () => {
+    expect(shortPlaceLabel('A), B')).toBe('A)');
+  });
+});
+
+describe('resortsHeading', () => {
+  const rows = (n) => Array.from({ length: n }, (_, i) => row(`r${i}`, `R${i}`, 'GO'));
+
+  it('is "Resorts" without a location', () => {
+    expect(resortsHeading(state({ step: 'resorts', location: null }))).toBe('Resorts');
+  });
+
+  it('counts the resorts and uses the short place', () => {
+    const loc = { ...munich, label: 'Munich, Bavaria, Germany' };
+    expect(resortsHeading(state({ location: loc, rows: rows(5) }))).toBe('5 resorts near Munich');
+    expect(resortsHeading(state({ location: loc, rows: rows(1) }))).toBe('1 resort near Munich');
+  });
+
+  it('keeps a coordinate label whole', () => {
+    const loc = { ...munich, label: 'My location (47.1234, 11.1234)' };
+    expect(resortsHeading(state({ location: loc, rows: rows(2) }))).toBe(
+      '2 resorts near My location (47.1234, 11.1234)',
+    );
+  });
+
+  it('has no count while the resorts load or when there are none', () => {
+    expect(resortsHeading(state({ rows: [], loading: { resorts: true, weather: false } }))).toBe('Resorts near Munich');
+    expect(resortsHeading(state({ rows: [] }))).toBe('Resorts near Munich');
+  });
+});
+
+describe('resortsLead', () => {
+  it('names the skier level', () => {
+    expect(resortsLead(state({ level: 'intermediate' }))).toBe(
+      'Ranked by Match Score for Intermediate skiers. Tick two to compare.',
+    );
+    expect(resortsLead(state({ level: 'beginner' }))).toBe(
+      'Ranked by Match Score for Beginner skiers. Tick two to compare.',
+    );
+  });
+
+  it('drops the ranking sentence for an unknown level', () => {
+    expect(resortsLead(state({ level: 'nope' }))).toBe('Tick two to compare.');
+    expect(resortsLead(state({ level: undefined }))).toBe('Tick two to compare.');
   });
 });
 

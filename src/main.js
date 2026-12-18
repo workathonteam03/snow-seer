@@ -22,6 +22,8 @@ import {
   STEP_FOCUS,
   documentTitle,
   stepStatusText,
+  resortsHeading,
+  resortsLead,
 } from './lib/flow.js';
 import { createHashNavigator } from './lib/hashNav.js';
 import { watchTabReturn } from './lib/tabReturn.js';
@@ -32,7 +34,6 @@ import { createPlaceSearch } from './services/placeSearch.js';
 import { describeError, isAborted } from './api/http.js';
 import { reverseGeocode } from './api/reverseGeocode.js';
 import { initSidebar, renderSidebar } from './ui/sidebar.js';
-import { renderTable } from './ui/table.js';
 import { renderResortCards } from './ui/resortList.js';
 import { renderAlerts, renderRoadAlerts } from './ui/alerts.js';
 import { renderDecisionCard } from './ui/decisionCard.js';
@@ -56,7 +57,6 @@ const els = {
   decision: $('decision-card'),
   timeline: $('week-timeline'),
   scoreHint: $('score-hint'),
-  table: $('table-container'),
   cards: $('resort-cards'),
   modalRoot: $('modal-root'),
   compareButton: $('compare-button'),
@@ -67,6 +67,7 @@ const els = {
   profile: $('resort-profile'),
   backToResorts: $('back-to-resorts'),
   resortsTitle: $('resorts-title'),
+  resortsLead: $('resorts-lead'),
   stepSections: [...document.querySelectorAll('#main > [data-step]')],
   footer: $('data-licence'),
   pageBack: { legal: $('legal-back'), privacy: $('privacy-back'), changelog: $('changelog-back') },
@@ -437,7 +438,6 @@ function render(state) {
   renderWeekTimeline(els.timeline, state, handlers);
   renderScoreHint(els.scoreHint, state);
   renderResortCards(els.cards, state, handlers);
-  renderTable(els.table, state, handlers);
 
   const hasSearch = Boolean(state.location);
   renderStepNav(els.stepBar, state, {
@@ -468,8 +468,10 @@ function render(state) {
   const backHref = formatRoute(backFrom(current));
   for (const back of Object.values(els.pageBack))
     if (back.getAttribute('href') !== backHref) back.setAttribute('href', backHref);
-  const resortsTitle = hasSearch ? `Resorts near ${state.location.label}` : 'Resorts';
+  const resortsTitle = resortsHeading(state);
   if (els.resortsTitle.textContent !== resortsTitle) els.resortsTitle.textContent = resortsTitle;
+  const resortsLeadText = resortsLead(state);
+  if (els.resortsLead.textContent !== resortsLeadText) els.resortsLead.textContent = resortsLeadText;
   const status = stepStatusText(state);
   if (els.stepStatus.textContent !== status) els.stepStatus.textContent = status;
   document.title = documentTitle(state);

@@ -1,7 +1,6 @@
 import { h, fmtValue, fmtDistance, fmtMetres } from './dom.js';
 import { statusBadge, scoreRing } from './badges.js';
 import { icon } from './icons.js';
-import { mountainScene } from './illustrations.js';
 import { formatDayLabel } from '../lib/dates.js';
 import { resortFacts } from '../lib/resortFacts.js';
 
@@ -14,20 +13,17 @@ export function closeCompareModal() {
 
 const hasScore = (r) => typeof r.score === 'number' && r.decision.status !== 'UNKNOWN';
 
-function miniCard(r) {
+/** One compared resort: its name, distance, status pill and score ring, as a row-card. */
+function resortCard(r) {
   return h(
     'div',
-    { 'data-testid': 'compare-card', className: 'mini-card overflow-hidden' },
-    h('div', { className: 'h-16' }, mountainScene({ variant: 'banner', seed: r.resort.id })),
+    { 'data-testid': 'compare-card', className: 'row-card compare-card' },
+    h('p', { className: 't-lg wrap-anywhere' }, r.resort.name),
+    h('p', { className: 'resort-row__dist' }, fmtDistance(r.resort.distanceKm)),
     h(
       'div',
-      { className: 'flex items-center justify-between gap-2 p-3' },
-      h(
-        'div',
-        { className: 'min-w-0 space-y-1' },
-        h('p', { className: 'truncate font-semibold' }, r.resort.name),
-        statusBadge(r.decision.status),
-      ),
+      { className: 'flex flex-wrap items-center justify-between gap-2' },
+      statusBadge(r.decision.status),
       scoreRing(r.score, r.decision.status, { size: 'sm' }),
     ),
   );
@@ -64,20 +60,20 @@ export function openCompareModal(root, rows, { date, returnFocusTo }) {
   const closeBtn = h('button', { type: 'button', className: 'btn-icon', 'aria-label': 'Close comparison' }, icon('x'));
   const table = h(
     'table',
-    { className: 'w-full t-sm' },
+    { className: 'compare-table w-full t-sm' },
     h(
       'thead',
       {},
       h(
         'tr',
         {},
-        h('th', { className: 'w-1/3 py-2 text-left muted', scope: 'col' }, ''),
-        ...rows.map((r) => h('th', { className: 'py-2 text-left font-semibold', scope: 'col' }, r.resort.name)),
+        h('th', { className: 'w-1/3 py-2 text-left', scope: 'col' }, ''),
+        ...rows.map((r) => h('th', { className: 'py-2 text-left wrap-anywhere', scope: 'col' }, r.resort.name)),
       ),
     ),
     h(
       'tbody',
-      { className: 'divide-y divide-line' },
+      {},
       ...lines.map(([label, get]) =>
         h(
           'tr',
@@ -103,13 +99,13 @@ export function openCompareModal(root, rows, { date, returnFocusTo }) {
       { className: 'mb-4 flex items-center justify-between gap-2' },
       h(
         'h2',
-        { id: 'compare-title', className: 'card-title flex items-center gap-2' },
+        { id: 'compare-title', className: 't-lg flex items-center gap-2 wrap-anywhere' },
         icon('compare'),
         `Compare resorts – ${formatDayLabel(date)}`,
       ),
       closeBtn,
     ),
-    h('div', { className: 'mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2' }, ...rows.map(miniCard)),
+    h('div', { className: 'mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2' }, ...rows.map(resortCard)),
     h('div', { className: 'overflow-x-auto' }, table),
   );
   const backdrop = h(

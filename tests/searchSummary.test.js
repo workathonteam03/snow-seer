@@ -37,6 +37,30 @@ describe('renderSearchSummary', () => {
     expect(box.textContent).toContain(`${label} · Thu 17 Dec · Intermediate`);
   });
 
+  it('lets the place wrap and keeps the day and the level whole', () => {
+    const label = 'Garmisch-Partenkirchen, Upper Bavaria, Germany';
+    renderSearchSummary(box, { ...STATE, location: { ...MUNICH, label } }, { changeHref: '#/' });
+    const [place, day, level] = box.querySelectorAll('p > span');
+    expect(place.textContent).toBe(label);
+    expect(place.classList.contains('wrap-anywhere')).toBe(true);
+    expect(day.textContent).toBe('Thu 17 Dec');
+    expect(day.classList.contains('whitespace-nowrap')).toBe(true);
+    expect(level.textContent).toBe('Intermediate');
+    expect(level.classList.contains('whitespace-nowrap')).toBe(true);
+  });
+
+  it('skips an empty part and its separator', () => {
+    renderSearchSummary(box, { ...STATE, date: null }, { changeHref: '#/' });
+    expect(box.querySelector('p').textContent).toBe('Munich · Intermediate');
+  });
+
+  it('makes the change link a 44 px link that stays on one line', () => {
+    renderSearchSummary(box, STATE, { changeHref: '#/' });
+    const link = box.querySelector('a');
+    expect(link.classList.contains('min-h-11')).toBe(true);
+    expect(link.classList.contains('whitespace-nowrap')).toBe(true);
+  });
+
   it('replaces the previous summary on re-render', () => {
     renderSearchSummary(box, STATE, { changeHref: '#/' });
     renderSearchSummary(box, { ...STATE, level: 'beginner' }, { changeHref: '#/' });

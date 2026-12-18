@@ -7,7 +7,6 @@ import { EMPTY_LOCATION_MESSAGE } from '../src/ui/emptyState.js';
 import { renderDecisionCard } from '../src/ui/decisionCard.js';
 import { renderWeekTimeline } from '../src/ui/weekTimeline.js';
 import { renderResortCards } from '../src/ui/resortList.js';
-import { renderTable } from '../src/ui/table.js';
 import { renderScoreHint } from '../src/ui/scoreHintCard.js';
 import { renderAlerts, renderRoadAlerts } from '../src/ui/alerts.js';
 import { initSidebar, renderSidebar } from '../src/ui/sidebar.js';
@@ -82,9 +81,6 @@ describe('empty state with no location', () => {
     const cards = document.createElement('ol');
     renderResortCards(cards, s, {});
     expect(cards.textContent).toBe('Enter a city or use your location to see resorts nearby.');
-    const table = document.createElement('div');
-    renderTable(table, s, {});
-    expect(table.textContent).toBe('Enter a city or use your location to see resorts nearby.');
 
     const hint = document.createElement('section');
     hint.append(document.createElement('p'));
@@ -110,14 +106,11 @@ describe('empty state with no location', () => {
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
-  it('with a location and zero rows the lists keep "No resorts loaded yet."', () => {
+  it('with a location and zero rows the list keeps "No resorts loaded yet."', () => {
     const s = state({ location: { label: 'X', lat: 1, lon: 1 } });
     const cards = document.createElement('ol');
     renderResortCards(cards, s, {});
     expect(cards.textContent).toBe('No resorts loaded yet.');
-    const table = document.createElement('div');
-    renderTable(table, s, {});
-    expect(table.textContent).toBe('No resorts loaded yet.');
     const hint = document.createElement('section');
     renderScoreHint(hint, s);
     expect(hint.hidden).toBe(true);

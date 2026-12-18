@@ -25,7 +25,6 @@ const KEPT = [
   'notices',
   'decision-card',
   'score-hint',
-  'table-container',
   'modal-root',
   'brand-mark',
   'hero',
@@ -35,6 +34,7 @@ const KEPT = [
   'day-tomorrow',
   'resorts',
   'resorts-title',
+  'resorts-lead',
   'resort-cards',
   'road-alerts',
   'week-timeline',
@@ -181,9 +181,12 @@ describe('layout shell', () => {
     expect(nav.getAttribute('aria-label')).toBe('Steps');
     expect(bar.contains(nav)).toBe(true);
     const items = [...nav.querySelectorAll('ol > li')];
-    expect(items.map((li) => li.textContent.trim())).toEqual(['Search', 'Resorts']);
+    expect(items.map((li) => li.textContent.trim())).toEqual(['Search', 'Resorts', 'Resort']);
     expect(items[0].querySelector('a')).not.toBeNull();
     expect(items[1].querySelector('a')).not.toBeNull();
+    // The Resort step is not reached yet: a plain span, not a link.
+    expect(items[2].firstElementChild.tagName).toBe('SPAN');
+    expect(items[2].querySelector('a')).toBeNull();
     expect(bar.contains($('search-summary'))).toBe(true);
     for (const word of ['Explore', 'Saved', 'Profile']) expect(document.body.textContent).not.toContain(word);
   });
@@ -321,17 +324,48 @@ describe('layout shell', () => {
     expect(document.querySelector('label[for="level-select"]').textContent.trim()).toBe('Skier level');
   });
 
-  it('list section: cards below lg, table from lg, compare button in the header', () => {
-    const list = document.getElementById('resorts');
+  it('list section: one ranked list at every width under a column header, ghost compare button in the heading row', () => {
+    const list = $('resorts');
     expect(list.tagName).toBe('SECTION');
-    expect(document.getElementById('resorts-title').getAttribute('tabindex')).toBe('-1');
-    expect(document.getElementById('resort-cards').tagName).toBe('OL');
-    expect(document.getElementById('resort-cards').classList.contains('lg:hidden')).toBe(true);
-    const table = document.getElementById('table-container');
-    expect(table.classList.contains('hidden')).toBe(true);
-    expect(table.classList.contains('lg:block')).toBe(true);
-    expect(list.querySelector('#compare-button')).not.toBeNull();
-    expect(list.textContent).toContain('Tick two resorts to compare them.');
+    expect(list.classList.contains('resort-list-block')).toBe(true);
+    expect($('resorts-title').getAttribute('tabindex')).toBe('-1');
+    expect($('resorts-title').classList.contains('wrap-anywhere')).toBe(true);
+    expect($('resorts-lead').textContent.trim()).toBe('Tick two to compare.');
+    const cards = $('resort-cards');
+    expect(cards.tagName).toBe('OL');
+    expect(cards.classList.contains('resort-list')).toBe(true);
+    expect(cards.getAttribute('aria-label')).toBe('Ranked resorts');
+    expect([...cards.classList].some((name) => name.endsWith(':hidden') || name === 'hidden')).toBe(false);
+    expect(document.getElementById('table-container')).toBeNull();
+    expect(html).not.toContain('<table');
+    const head = list.querySelector('.resort-head-row');
+    expect(head.getAttribute('aria-hidden')).toBe('true');
+    expect(head.nextElementSibling).toBe(cards);
+    expect([...head.children].map((span) => span.textContent)).toEqual([
+      '#',
+      'Resort',
+      'Verdict',
+      'Score',
+      'Fresh snow',
+      'Wind',
+      'Lifts · runs',
+      'Compare',
+    ]);
+    const compare = list.querySelector('#compare-button');
+    expect(compare.classList.contains('btn')).toBe(true);
+    expect(compare.classList.contains('btn--ghost')).toBe(true);
+    expect(compare.classList.contains('btn--dark')).toBe(false);
+    expect(compare.querySelector('svg.icon')).not.toBeNull();
+    expect(compare.querySelector('[data-compare-label]').textContent).toBe('Compare (0/2)');
+    expect(list.textContent).not.toContain('Tick two resorts to compare them.');
+  });
+
+  it('the alerts section is a grid of banners that stays hidden until there are alerts', () => {
+    const alerts = $('alerts');
+    expect(alerts.hidden).toBe(true);
+    expect(alerts.getAttribute('aria-label')).toBe('Severe weather alerts');
+    expect(alerts.classList.contains('grid')).toBe(true);
+    expect(alerts.classList.contains('gap-3')).toBe(true);
   });
 
   it('drops the old sidebar grid; the resort step grid is one column, then the main column and a 400 px aside from 1100 px', () => {
@@ -358,6 +392,9 @@ describe('layout shell', () => {
       expect.arrayContaining(['flex', 'flex-wrap', 'items-center', 'justify-between', 'gap-4']),
     );
     expect(row.contains($('search-summary'))).toBe(true);
+    expect([...$('search-summary').classList]).toEqual(
+      expect.arrayContaining(['min-w-0', 'flex', 'flex-wrap', 'items-center', 'gap-x-4']),
+    );
   });
 
   it('every search control sits in the white #search-card, styled by the shared pieces', () => {
@@ -495,10 +532,18 @@ describe('layout shell', () => {
     expect(rule).toContain('color: var(--color-on-accent)');
   });
 
-  it('a pressed golden day keeps its gold edge (the pressed rule is more specific) and the table name keeps the cell size', () => {
+  it('a pressed golden day keeps its gold edge (the pressed rule is more specific) and a row title underlines on row hover', () => {
     expect(ruleBody(css, '.week-day--golden[aria-pressed="true"]')).toContain('border-color: var(--color-gold-line)');
-    expect(ruleBody(css, '.data-table .resort-title')).toContain('font-size: var(--fs-sm)');
-    expect(css).toMatch(/\.data-table tbody tr:hover \.resort-title\s*\{\s*text-decoration:\s*underline/);
+    expect(css).toMatch(/\.resort-row:hover \.resort-row__title\s*\{\s*text-decoration:\s*underline/);
+  });
+
+  it('the column header and the rows share one grid from 1200 px, and the header hides without rows', () => {
+    const wide = css.slice(css.indexOf('@media (min-width: 1200px)'));
+    expect(wide).toMatch(
+      /\.resort-row,\s*\.resort-head-row\s*\{[^}]*grid-template-columns:\s*40px minmax\(0, 1fr\) 120px 56px 96px 96px 168px 136px/,
+    );
+    expect(ruleBody(css, '.resort-head-row')).toContain('display: none');
+    expect(css).toContain('.resort-list-block:not(:has(.resort-row)) .resort-head-row');
   });
 
   it('nothing can force a horizontal scroll: wrapping text, minmax(0, …) columns, scrolling tracks (T-LAY-11)', () => {
@@ -506,7 +551,8 @@ describe('layout shell', () => {
     expect($('hero-copy').parentElement.className).toContain('minmax(0,');
     for (const name of ['min-w-0']) expect($('hero-copy').classList.contains(name), name).toBe(true);
     expect($('search-card').className).not.toMatch(/(^|\s)(w-\d|w-\[|min-w-\[|max-w-\[)/);
-    expect($('table-container').classList.contains('overflow-x-auto')).toBe(true);
+    expect($('resorts-title').classList.contains('wrap-anywhere')).toBe(true);
+    expect(ruleBody(css, '.resort-row__title')).toContain('overflow-wrap: anywhere');
   });
 
   it('every button and link outside the step bar is a 44 px target (T-LAY-12)', () => {
@@ -518,7 +564,7 @@ describe('layout shell', () => {
       '.stepbar a',
       '.place-option',
       '.icon-link',
-      '.cell-check',
+      '.resort-row__title',
       '.week-day',
       '.site-footer li .link',
     ]) {
@@ -733,6 +779,9 @@ describe('controls', () => {
     );
     expect(document.getElementById('compare-button').textContent).toContain('Compare (2/2)');
     expect(document.getElementById('compare-button').disabled).toBe(false);
+    // The count goes into its own span, so the compare icon survives every render.
+    expect(document.querySelector('#compare-button svg')).not.toBeNull();
+    expect(document.querySelector('#compare-button [data-compare-label]').textContent).toBe('Compare (2/2)');
     expect(document.getElementById('current-location').textContent).toBe(
       'Showing resorts near Innsbruck (47.2692, 11.4041)',
     );

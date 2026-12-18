@@ -12,9 +12,9 @@ placeholder at the right), then one of three steps:
   the headline with a static GO / MAYBE / NO-GO legend, and a white search card that holds every control (place or
   **Use my location**, date, skier level, **Check conditions**), beside the headline from the `lg` breakpoint.
 - **Resorts** (`#/resorts`): a step bar (Search · Resorts · Resort) with a one-line search summary and **Change
-  search**, the weather alerts, and the **ranked resorts** with GO / MAYBE / NO-GO. The ranked list shows as cards on
-  small screens and as a table from the `lg` breakpoint (1024 px). Both show the forecast snow depth (table column, card
-  value).
+  search**, the weather alerts, and the **ranked resorts** with GO / MAYBE / NO-GO. The ranked list is one list of rows:
+  a card on small screens and a column grid (rank, resort, verdict, score, fresh snow, wind, lifts · runs, compare) under
+  a column header from 1200 px. Snow depth, temperature and country are not in the list; the compare view still shows them.
 - **Resort** (`#/resort/<id>`): **All resorts**, the road-safety banners, the **decision card** (score ring, four stat
   tiles (temperature, wind, fresh snow, snow depth), a one-line summary, the hourly chart and an expandable **Details**
   section), the **7-day outlook**, the **resort profile** and the "Why this score?" hint.
@@ -110,10 +110,10 @@ notice, and the step bar is hidden there.
      by id and by name (the nearest wins), and the nearest 12 are kept. Note: some Overpass rows may be individual
      pistes or lifts rather than whole resorts.
 
-   Links and facts: cards, table rows and the decision card link to the resort on openskimap.org (`?obj=<id>`);
+   Links and facts: the ranked rows and the decision card link to the resort on openskimap.org (`?obj=<id>`);
    Overpass-fallback resorts link to the map position instead (`#zoom/lat/lon`). On the Resorts overview, lifts, runs
-   (downhill runs) and country from the bundled dataset are shown on the cards and in the compare view. The table shows
-   lifts and runs as a small second line under the resort name; it gets no extra columns for them. On the resort detail
+   (downhill runs) from the bundled dataset are shown in each row ("12 lifts · 34 runs"), and lifts, runs and country in the
+   compare view. On the resort detail
    step the decision card's facts line shows country, lifts, runs and the link, and the resort profile below repeats the counts
    with more detail. Unknown values are omitted, and a recorded 0 is shown as 0. The decision card also has a
    **Directions** link (Google Maps, with only the resort's position as the destination) and, when the dataset has one,
@@ -286,9 +286,9 @@ There is no lower clamp: a capped MAYBE day can show a low number; its colour an
 
 ### Ranking
 
-The cards and the table share one order: status **GO → MAYBE → NO-GO → UNKNOWN**, then the higher **raw** Match Score (the
+The ranked list has one order at every width: status **GO → MAYBE → NO-GO → UNKNOWN**, then the higher **raw** Match Score (the
 displayed number can be capped, so it does not rank), then the
-nearer resort, then the name. The rank number (#) is the same in both views.
+nearer resort, then the name. The rank number (#) is the row's position in that order.
 
 ### Severe weather alerts
 
@@ -307,7 +307,7 @@ below 5 cm) likewise raises no severe-weather alert.
 
 ### Powder alarm
 
-A **❄️ POWDER ALARM** badge appears in the ranked cards, the table, the decision card and the 7-day outlook when the
+A **❄️ POWDER ALARM** badge appears in the ranked rows, the decision card and the 7-day outlook when the
 fresh snow is **more than 15 cm in the 24 h to 16:00** (the rounded sum, so 15.0 cm does not trigger). The badge glows and
 pulses gently; with `prefers-reduced-motion: reduce` the pulse stops and the static glow stays. The snowflake is
 decorative; the words "POWDER ALARM" carry the meaning.
@@ -331,7 +331,7 @@ The **7-day outlook** under the decision card shows a Match Score trend line and
 word, score, powder alarm). Clicking a day selects that date and re-ranks every resort. The **GOLDEN SKI DAY 🏆** is the
 GO or MAYBE day with the **highest raw Match Score**, then the **most fresh snow** (rounded to 0.1 cm), then the
 **least wind**, then the **earliest** date. NO-GO and UNKNOWN days are never golden; when no day qualifies the outlook
-says "No golden ski day this week". The ranked cards, the table, the decision card and the comparison show the same
+says "No golden ski day this week". The ranked rows, the decision card and the comparison show the same
 golden day.
 
 ## Hourly chart
@@ -458,8 +458,7 @@ src/ui/               DOM rendering per region:
   sidebar.js          search-step controls (location, Today / Tomorrow, date, level) and the Compare button
   decisionCard.js     decision card with score ring, tiles, summary, hourly chart and Details
   hourlyChart.js      hourly 08–17 chart: four panels, level limits, hint, crosshair, table
-  resortList.js       ranked resort cards (below lg)
-  table.js            ranked resort table (from lg)
+  resortList.js       ranked resort rows: cards below 1200 px, a column grid from 1200 px
   compareModal.js     comparison dialog
   weekTimeline.js     7-day outlook: score trend, day strip, GOLDEN SKI DAY ribbon
   alerts.js           weather alert panel and road-safety banners
@@ -486,7 +485,7 @@ tests/                Vitest unit tests (+ fixtures)
   sources below).
 - **English resort names.** OpenSkiMap names are often in the local script. `npm run update-resorts` gives every
   bundled ski area an English / Latin-script `name` (`src/lib/englishName.js`) and keeps the local form as
-  `originalName`, which the resort list, the table and the detail heading show in smaller text under the name. The
+  `originalName`, which the resort list and the detail heading show in smaller text under the name. The
   first rule that yields a Latin name wins:
   1. an existing Latin part of the name, e.g. `Уязы-Тау (Uyazy-Tau)` → `Uyazy-Tau`;
   2. Cyrillic transliteration (with Ukrainian, Serbian, Macedonian and Bulgarian variants by country) and Greek

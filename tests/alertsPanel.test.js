@@ -29,14 +29,14 @@ describe('renderAlerts', () => {
     expect(container.textContent).toBe('');
   });
 
-  it('shows a visible role="alert" panel for a wind-55 NO-GO', () => {
+  it('shows a visible role="alert" banner for a wind-55 NO-GO', () => {
     const alerts = collectAlerts([{ resort: { id: 'r1', name: 'Nordkette' }, decision: evaluateConditions(windy) }]);
     renderAlerts(container, alerts);
     expect(container.hidden).toBe(false);
-    const panel = container.querySelector('[role="alert"]');
-    expect(panel).not.toBeNull();
-    expect(panel.textContent).toContain('Nordkette');
-    expect(panel.textContent.toLowerCase()).toContain('wind');
+    const banner = container.querySelector('[data-testid="weather-alert"][role="alert"]');
+    expect(banner).not.toBeNull();
+    expect(banner.textContent).toContain('Nordkette');
+    expect(banner.textContent.toLowerCase()).toContain('wind');
   });
 
   it('hides again when the alerts clear', () => {
@@ -54,26 +54,64 @@ describe('renderAlerts', () => {
     expect(container.querySelector('img')).toBeNull();
   });
 
-  it('each alert banner shows "Danger" / "Warning" text and an SVG icon', () => {
-    const rows = [
-      { resort: { id: 'r1', name: 'Nordkette' }, decision: evaluateConditions({ ...windy, snowfallCm: 1 }) },
-      {
-        resort: { id: 'r2', name: 'Axamer Lizum' },
-        decision: evaluateConditions({ ...windy, windKmh: 10, snowfallCm: 35 }),
-      },
-    ];
-    renderAlerts(container, collectAlerts(rows));
-    const panel = container.querySelector('[role="alert"]');
-    expect(panel.querySelector('h2').textContent).toBe('Severe weather alerts (2, 1 danger)');
-    expect(panel.querySelector('h2 svg')).not.toBeNull();
-    const items = [...panel.querySelectorAll('li')];
-    expect(items).toHaveLength(2);
-    expect(items[0].textContent).toContain('Danger');
-    expect(items[0].textContent).toContain('Nordkette');
-    expect(items[0].className).toContain('alert--danger');
-    expect(items[1].textContent).toContain('Warning');
-    expect(items[1].className).toContain('alert--warning');
-    for (const li of items) expect(li.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
+  const twoAlerts = () => [
+    { resort: { id: 'r1', name: 'Nordkette' }, decision: evaluateConditions({ ...windy, snowfallCm: 1 }) },
+    {
+      resort: { id: 'r2', name: 'Axamer Lizum' },
+      decision: evaluateConditions({ ...windy, windKmh: 10, snowfallCm: 35 }),
+    },
+  ];
+
+  it('renders one design banner per alert straight into the container, with no panel or heading', () => {
+    renderAlerts(container, collectAlerts(twoAlerts()));
+    expect(container.querySelector('h2')).toBeNull();
+    expect(container.querySelector('.card')).toBeNull();
+    const banners = [...container.querySelectorAll('[data-testid="weather-alert"][role="alert"]')];
+    expect(banners).toHaveLength(2);
+    expect(banners.map((b) => b.parentElement)).toEqual([container, container]);
+    expect(banners[0].className).toBe('alert alert--danger');
+    expect(banners[1].className).toBe('alert alert--warning');
+    expect(banners[0].querySelector('.alert__body > .alert__title > .alert__level').textContent).toBe('Danger');
+    expect(banners[1].querySelector('.alert__body > .alert__title > .alert__level').textContent).toBe('Warning');
+    expect(banners[0].querySelector('.alert__title').textContent).toContain('Nordkette:');
+    expect(banners[1].querySelector('.alert__title').textContent).toContain('Axamer Lizum:');
+    expect(banners[0].querySelector('.alert__body > .alert__text').textContent.length).toBeGreaterThan(0);
+    for (const banner of banners) {
+      const svg = banner.querySelector(':scope > svg.icon');
+      expect(svg.getAttribute('aria-hidden')).toBe('true');
+    }
+  });
+
+  it('keeps the same nodes when it renders equal alerts again, so a screen reader does not announce them twice', () => {
+    renderAlerts(container, collectAlerts(twoAlerts()));
+    const first = container.querySelector('[data-testid="weather-alert"]');
+    renderAlerts(container, collectAlerts(twoAlerts()));
+    expect(container.querySelector('[data-testid="weather-alert"]')).toBe(first);
+    expect(container.querySelectorAll('[data-testid="weather-alert"]')).toHaveLength(2);
+  });
+
+  it('renders again when the alerts change, or after they cleared', () => {
+    renderAlerts(container, collectAlerts(twoAlerts()));
+    const first = container.querySelector('[data-testid="weather-alert"]');
+    renderAlerts(container, collectAlerts(twoAlerts().slice(1)));
+    expect(container.querySelectorAll('[data-testid="weather-alert"]')).toHaveLength(1);
+    expect(container.querySelector('[data-testid="weather-alert"]')).not.toBe(first);
+    renderAlerts(container, []);
+    renderAlerts(container, collectAlerts(twoAlerts().slice(1)));
+    expect(container.hidden).toBe(false);
+    expect(container.querySelectorAll('[data-testid="weather-alert"]')).toHaveLength(1);
+  });
+
+  it('renders again when the container was hidden meanwhile', () => {
+    renderAlerts(container, collectAlerts(twoAlerts()));
+    container.hidden = true;
+    renderAlerts(container, collectAlerts(twoAlerts()));
+    expect(container.hidden).toBe(false);
+  });
+
+  it('shows an unknown level as a warning', () => {
+    renderAlerts(container, [{ level: 'mystery', resortName: 'R', title: 'T', message: 'M' }]);
+    expect(container.querySelector('.alert').className).toBe('alert alert--warning');
   });
 });
 

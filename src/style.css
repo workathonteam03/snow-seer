@@ -851,15 +851,6 @@
       border-color var(--dur-fast) var(--ease-out);
   }
 
-  /* The compare checkbox of a table row: the whole label is the 44 px target. */
-  .cell-check {
-    display: inline-grid;
-    place-items: center;
-    min-width: var(--tap);
-    min-height: var(--tap);
-    cursor: pointer;
-  }
-
   .check input {
     width: 20px;
     height: 20px;
@@ -1164,61 +1155,120 @@
     background: var(--color-glacier-100);
   }
 
-  /* ---------- Resort list ---------- */
-  .rank-badge {
+  /* ---------- Resort list ----------
+     One ranked list for every width. Below 1200 px a row is a card (design grid areas); from 1200 px it is a
+     grid row under the .resort-head-row column header, and both use the same column list (see the media block). */
+  .resort-list-block {
     display: grid;
-    place-items: center;
-    min-width: 28px;
-    height: 28px;
-    padding: 0 6px;
-    border-radius: var(--r-pill);
-    background: var(--color-ink);
-    color: var(--color-white);
-    font-size: var(--fs-xs);
-    line-height: var(--lh-xs);
-    font-weight: var(--fw-bold);
-    font-variant-numeric: tabular-nums;
+    gap: 16px;
   }
 
-  .resort-card {
-    padding: 16px;
-    border-radius: var(--r-md);
-    background: var(--color-white);
-    color: var(--color-ink);
-    box-shadow: var(--shadow-1);
+  .resort-list {
+    display: grid;
+    gap: 12px;
+    list-style: none;
+    padding: 0;
+  }
+
+  /* The row is the positioning context of the .sr-only rank label, so it cannot grow the page. */
+  .resort-row {
+    position: relative;
     cursor: pointer;
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "rank name score"
+      "rank status score"
+      "rank stats stats"
+      "rank compare compare";
+    column-gap: 12px;
+    row-gap: 8px;
+    align-items: center;
     transition:
       box-shadow var(--dur-base) var(--ease-out),
       transform var(--dur-base) var(--ease-out);
   }
 
-  .resort-card[aria-current="true"] {
+  .resort-row[aria-current="true"] {
     outline: 2px solid var(--color-accent-ink);
     outline-offset: -2px;
   }
 
-  .resort-title {
+  .resort-row__rank {
+    grid-area: rank;
+    align-self: start;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--r-pill);
+    background: var(--color-ink);
+    color: var(--color-white);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    font-weight: var(--fw-bold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .resort-row__name {
+    grid-area: name;
+    min-width: 0;
+  }
+
+  .resort-row__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  .resort-row__title {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
     color: var(--color-ink);
     font-size: var(--fs-lg);
     line-height: var(--lh-lg);
     font-weight: var(--fw-bold);
     text-decoration: none;
     border-radius: var(--r-sm);
+    overflow-wrap: anywhere;
   }
 
-  /* In the desktop table the name is a table-cell link, not a card heading: it keeps the cell's small size. */
-  .data-table .resort-title {
-    font-size: var(--fs-sm);
-    line-height: var(--lh-sm);
-  }
-
-  .resort-meta {
+  .resort-row__orig,
+  .resort-row__dist,
+  .resort-row__golden {
     font-size: var(--fs-xs);
     line-height: var(--lh-xs);
     color: var(--color-ink-muted);
   }
 
-  .resort-stat {
+  .resort-row__golden {
+    margin-top: 4px;
+  }
+
+  .resort-row__golden .golden {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .resort-row__status {
+    grid-area: status;
+  }
+
+  .resort-row__score {
+    grid-area: score;
+    justify-self: end;
+  }
+
+  .resort-row__stats {
+    grid-area: stats;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+
+  .resort-row__stat {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -1228,30 +1278,100 @@
     white-space: nowrap;
   }
 
-  .data-table thead {
-    background: var(--color-glacier-100);
-  }
-
-  .data-table th {
+  .resort-row__stat .icon {
+    width: 16px;
+    height: 16px;
     color: var(--color-ink-muted);
-    font-size: var(--fs-xs);
-    line-height: var(--lh-xs);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--tracking-caps);
-    text-transform: uppercase;
   }
 
-  .data-table tbody tr + tr {
+  .resort-row__compare {
+    grid-area: compare;
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 8px;
     border-top: 1px solid var(--color-line);
   }
 
-  .data-table tbody tr[aria-selected="true"] {
-    background: var(--color-glacier-100);
-    box-shadow: inset 0 0 0 2px var(--color-accent-ink);
+  /* The column header: hidden below 1200 px, where a row is a card. */
+  .resort-head-row {
+    display: none;
+    color: var(--color-ink-muted);
   }
 
-  .data-table input[type="checkbox"] {
-    accent-color: var(--color-accent-ink);
+  @media (min-width: 1200px) {
+    .resort-list {
+      gap: 8px;
+    }
+
+    .resort-row,
+    .resort-head-row {
+      grid-template-columns: 40px minmax(0, 1fr) 120px 56px 96px 96px 168px 136px;
+      grid-template-areas: "rank name status score snow wind lifts compare";
+      column-gap: 16px;
+    }
+
+    .resort-row {
+      row-gap: 0;
+    }
+
+    .resort-row__rank {
+      align-self: center;
+    }
+
+    .resort-row__score {
+      justify-self: start;
+    }
+
+    .resort-row__stats {
+      display: contents;
+    }
+
+    .resort-row__stat--snow {
+      grid-area: snow;
+    }
+
+    .resort-row__stat--wind {
+      grid-area: wind;
+    }
+
+    .resort-row__stat--lifts {
+      grid-area: lifts;
+      white-space: normal;
+    }
+
+    .resort-row__compare {
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    .resort-head-row {
+      display: grid;
+      padding: 0 16px;
+      font-size: var(--fs-xs);
+      line-height: var(--lh-xs);
+      font-weight: var(--fw-semibold);
+      letter-spacing: var(--tracking-caps);
+      text-transform: uppercase;
+    }
+
+    .resort-head-row span {
+      min-width: 0;
+      white-space: nowrap;
+    }
+
+    .resort-head-row span:first-child {
+      width: 32px;
+      text-align: center;
+    }
+
+    .resort-head-row span:last-child {
+      text-align: end;
+    }
+
+    /* Nothing to head: the loading and the empty message are not rows. */
+    .resort-list-block:not(:has(.resort-row)) .resort-head-row {
+      display: none;
+    }
   }
 
   /* ---------- Aside: resort profile and the "Why this score?" hint ---------- */
@@ -1565,11 +1685,24 @@
     color: var(--color-white);
   }
 
-  .mini-card {
+  /* The compare dialog: a resort card per column and a table under them. */
+  .compare-card {
+    display: grid;
+    gap: 8px;
     border: 1px solid var(--color-line);
-    border-radius: var(--r-sm);
-    background: var(--color-glacier-100);
-    color: var(--color-ink);
+  }
+
+  .compare-table th[scope="col"] {
+    color: var(--color-ink-muted);
+    font-size: var(--fs-xs);
+    line-height: var(--lh-xs);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+  }
+
+  .compare-table tbody tr + tr {
+    border-top: 1px solid var(--color-line);
   }
 
   .dialog-scrim {
@@ -1625,25 +1758,16 @@
     border-color: var(--color-accent-ink);
   }
 
-  .resort-card:hover {
+  .resort-row:hover {
     box-shadow: var(--shadow-2);
     transform: translateY(-2px);
   }
 
-  .resort-card:hover .resort-title,
-  .data-table tbody tr:hover .resort-title {
+  .resort-row:hover .resort-row__title {
     text-decoration: underline;
   }
 
-  .data-table tbody tr:hover {
-    background: var(--color-glacier-50);
-  }
-
   .week-day:hover:not([aria-pressed="true"]) {
-    background: var(--color-glacier-100);
-  }
-
-  .data-table tbody tr[aria-selected="true"]:hover {
     background: var(--color-glacier-100);
   }
 }
@@ -1795,7 +1919,7 @@
   }
   .btn:active:not(:disabled),
   .segmented button:active,
-  .resort-card:hover {
+  .resort-row:hover {
     transform: none;
   }
 }

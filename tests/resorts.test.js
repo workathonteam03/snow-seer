@@ -45,7 +45,7 @@ describe('loadResorts — OpenSkiMap dataset', () => {
     expect(res.source).toBe('openskimap');
     expect(res.notice).toBeNull();
     expect(res.resorts.length).toBeGreaterThanOrEqual(1);
-    expect(res.resorts.length).toBeLessThanOrEqual(12);
+    expect(res.resorts.length).toBeLessThanOrEqual(30);
     expect(fetchImpl.calls).toHaveLength(0);
   });
 
@@ -83,7 +83,7 @@ describe('loadResorts — OpenSkiMap dataset', () => {
       'Berlin',
       BERLIN,
       (res) => {
-        expect(res.resorts).toHaveLength(12);
+        expect(res.resorts).toHaveLength(13);
         expect(res.notice.kind).toBe('info');
         expect(res.notice.message).toContain('closest: 130 km');
       },
@@ -108,6 +108,12 @@ describe('loadResorts — OpenSkiMap dataset', () => {
       resorts: [],
       source: 'openskimap',
       notice: { kind: 'warning', message: 'No ski resorts found within 400 km.' },
+      coverage: {
+        source: 'openskimap',
+        requestedKm: null,
+        radiusKm: 400,
+        steps: [50, 100, 200, 400].map((radiusKm) => ({ radiusKm, found: 0, shown: 0 })),
+      },
     });
     expect(fetchImpl.calls).toHaveLength(0);
   });
@@ -207,6 +213,12 @@ describe('loadResorts — Overpass mirrors', () => {
       resorts: [],
       source: 'overpass',
       notice: { kind: 'warning', message: 'No ski resorts found within 400 km.' },
+      coverage: {
+        source: 'overpass',
+        requestedKm: null,
+        radiusKm: 400,
+        steps: [50, 100, 200, 400].map((radiusKm) => ({ radiusKm, found: 0, shown: 0 })),
+      },
     });
   });
 

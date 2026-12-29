@@ -5,13 +5,15 @@ import { todayISO, rollToToday } from './lib/dates.js';
 import { DEFAULT_LEVEL, SKIER_LEVELS, collectAlerts } from './lib/decision.js';
 import { createLatestGuard, createCommitTracker } from './lib/latest.js';
 import { toggleCompareSelection, pruneSelection } from './lib/compare.js';
-import { rankRows } from './lib/ranking.js';
+import { rankRows, DEFAULT_SORT, SORT_KEYS } from './lib/ranking.js';
+import { readRadius } from './lib/radius.js';
 import { createNoticeCenter } from './lib/noticeCenter.js';
 import { parseRoute, formatRoute, withStep, toPage, backFrom, PAGES } from './lib/route.js';
 import { BUILD_INFO, formatVersion } from './lib/buildInfo.js';
 import {
   resolveRoute,
   coordKey,
+  loadKey,
   missingResort,
   routeSelection,
   movesFocus,
@@ -35,6 +37,7 @@ import { describeError, isAborted } from './api/http.js';
 import { reverseGeocode } from './api/reverseGeocode.js';
 import { initSidebar, renderSidebar } from './ui/sidebar.js';
 import { renderResortCards } from './ui/resortList.js';
+import { initResortToolbar, renderResortToolbar } from './ui/resortToolbar.js';
 import { renderAlerts, renderRoadAlerts } from './ui/alerts.js';
 import { renderDecisionCard } from './ui/decisionCard.js';
 import { renderWeekTimeline } from './ui/weekTimeline.js';
@@ -77,6 +80,9 @@ const els = {
 const store = createStore({
   step: 'search',
   location: null,
+  radius: null,
+  coverage: null,
+  sort: DEFAULT_SORT,
   locationMatches: null,
   geocodeError: null,
   date: todayISO(),
@@ -122,10 +128,12 @@ const freshness = () => ({ loadedKey, pendingKey, loadedAt, now: Date.now() });
 // Location loading
 // ---------------------------------------------------------------------------
 
-async function selectLocation(loc, { force = false } = {}) {
+const samePlace = (a, b) => Boolean(a && b) && coordKey(a) === coordKey(b);
+
+async function selectLocation(loc, radius = null, { force = false } = {}) {
   // No default location: without one nothing is selected and nothing is requested.
   if (!loc) return;
-  const key = coordKey(loc);
+  const key = loadKey(loc, radius);
   const loaded = key === loadedKey && !lastLoadFailed && pendingKey === null && !isForecastStale(loadedAt, Date.now());
   if (!force && (key === pendingKey || loaded)) return;
   const startedAt = Date.now();
@@ -133,11 +141,15 @@ async function selectLocation(loc, { force = false } = {}) {
   console.log('[SnowSeer] Location selected:', loc.label, 'lat', loc.lat, 'lon', loc.lon);
   const ticket = loadGuard.next();
   pendingKey = key;
+  // The list is emptied below, so going back to the previously loaded search must load it again.
+  loadedKey = null;
   closeCompareModal();
   notices.clearScope('load');
   const s = store.getState();
   store.setState({
     location: loc,
+    radius,
+    coverage: samePlace(s.location, loc) ? s.coverage : null,
     resorts: [],
     forecasts: null,
     roadForecasts: null,
@@ -147,7 +159,7 @@ async function selectLocation(loc, { force = false } = {}) {
   });
 
   try {
-    const result = await loadDashboard(loc, { signal: ticket.signal });
+    const result = await loadDashboard(loc, { signal: ticket.signal, radiusKm: radius });
     if (!ticket.isCurrent()) return;
     if (result.notice)
       notices.add({ ...result.notice, scope: 'load', origin: 'system', key: `load-${result.notice.kind}` });
@@ -156,6 +168,7 @@ async function selectLocation(loc, { force = false } = {}) {
     store.setState({
       resorts: result.resorts,
       resortSource: result.source,
+      coverage: result.coverage,
       forecasts: result.forecasts,
       roadForecasts: result.roadForecasts,
       rows,
@@ -171,6 +184,7 @@ async function selectLocation(loc, { force = false } = {}) {
     if (isAborted(err) || !ticket.isCurrent()) return;
     const state = store.getState();
     store.setState({
+      coverage: null,
       weatherError: `Could not load resorts and weather (${describeError(err)}).`,
       loading: { ...state.loading, resorts: false, weather: false },
     });
@@ -196,7 +210,7 @@ const flow = createLocationFlow({
     if (startup) {
       // A late answer never replaces the search of a Resorts/Resort route reached meanwhile.
       if (store.getState().step !== 'search') return;
-      store.setState({ location: loc });
+      store.setState({ location: loc, radius: null, coverage: null });
       els.locationInput.value = loc.label;
     } else {
       goToResults(loc);
@@ -272,7 +286,8 @@ function refreshStaleForecast() {
     // No route change on Search: it would reset a search the user is typing.
     rebuildRows({ date });
   }
-  if (needsRefresh(state.location, freshness())) selectLocation(state.location);
+  if (needsRefresh(state.location, { ...freshness(), radius: state.radius }))
+    selectLocation(state.location, state.radius);
 }
 
 /** Loads the offline profile of the shown resort; a newer id wins over an older answer. */
@@ -303,7 +318,12 @@ function openCompare() {
 // Routing: the hash drives the step, the load and the selection.
 // ---------------------------------------------------------------------------
 
-const searchOf = (state) => ({ location: state.location, date: state.date, level: state.level });
+const searchOf = (state) => ({
+  location: state.location,
+  date: state.date,
+  level: state.level,
+  radius: state.radius,
+});
 
 /** Hash of a step for the store's current search. */
 const routeHref = (state, step, resortId = null) => formatRoute({ step, resortId, search: searchOf(state) });
@@ -313,10 +333,14 @@ const routeHref = (state, step, resortId = null) => formatRoute({ step, resortId
  * level; onRoute loads it. Committing a location whose last load failed or went stale loads it again.
  */
 function goToResults(location) {
-  const { date, level } = store.getState();
-  if (retryOnCommit(location, { loadedKey, lastLoadFailed }) || needsRefresh(location, freshness()))
-    selectLocation(location);
-  const search = { location, date: rollToToday(date, todayISO()), level };
+  const { location: current, radius: currentRadius, date, level } = store.getState();
+  const radius = samePlace(current, location) ? currentRadius : null;
+  if (
+    retryOnCommit(location, { loadedKey, lastLoadFailed, radius }) ||
+    needsRefresh(location, { ...freshness(), radius })
+  )
+    selectLocation(location, radius);
+  const search = { location, date: rollToToday(date, todayISO()), level, radius };
   nav.go(formatRoute({ step: 'resorts', resortId: null, search }));
 }
 
@@ -370,12 +394,14 @@ function onRoute(route, options) {
   const state = store.getState();
   store.setState({
     step: res.step,
-    ...(res.location ? { location: res.location } : {}),
+    ...(res.location ? { location: res.location, radius: res.radius } : {}),
+    ...(res.location && !samePlace(state.location, res.location) ? { coverage: null } : {}),
     selectedResortId: routeSelection(res),
   });
   if (res.date !== state.date || res.level !== state.level) rebuildRows({ date: res.date, level: res.level });
-  if (res.load) selectLocation(res.location);
-  else if (!isPage && needsRefresh(res.location, freshness())) selectLocation(res.location);
+  if (res.load) selectLocation(res.location, res.radius);
+  else if (!isPage && needsRefresh(res.location, { ...freshness(), radius: res.radius }))
+    selectLocation(res.location, res.radius);
 
   for (const section of els.stepSections) section.hidden = section.dataset.step !== res.step;
   document.title = documentTitle(store.getState());
@@ -409,9 +435,9 @@ const handlers = {
   onResume: (id, reason) => notices.resume(id, reason),
   onFocusLocation: () => els.locationInput.focus(),
   onRetry: () => {
-    const { location } = store.getState();
+    const { location, radius } = store.getState();
     if (!location) return;
-    selectLocation(location, { force: true });
+    selectLocation(location, radius, { force: true });
     refreshStaleForecast(); // a Retry after midnight moves the date on too
   },
   // 7-day outlook: on the detail a day button replaces the route (Back does not walk every day).
@@ -425,6 +451,18 @@ const handlers = {
     }
     refreshStaleForecast(); // the selected day leaves the route as it is
   },
+  onRadius: (km, { fromHint = false } = {}) => {
+    const state = store.getState();
+    const radius = readRadius(km);
+    if (state.step !== 'resorts' || radius === null) return;
+    const search = { ...searchOf(state), radius };
+    nav.go(formatRoute({ step: 'resorts', resortId: null, search }), { replace: true });
+    if (fromHint)
+      document.querySelector(`#radius-control [data-radius-km="${radius}"]`)?.focus({ preventScroll: true });
+  },
+  onSort: (sort) => {
+    if (SORT_KEYS.includes(sort)) store.setState({ sort });
+  },
 };
 
 function render(state) {
@@ -437,6 +475,7 @@ function render(state) {
   renderDecisionCard(els.decision, state, handlers);
   renderWeekTimeline(els.timeline, state, handlers);
   renderScoreHint(els.scoreHint, state);
+  renderResortToolbar(state);
   renderResortCards(els.cards, state, handlers);
 
   const hasSearch = Boolean(state.location);
@@ -495,6 +534,7 @@ initSidebar({
   },
   onCompare: openCompare,
 });
+initResortToolbar({ onRadius: handlers.onRadius, onSort: handlers.onSort });
 
 mountFooter(els.footer, {
   company: COMPANY,

@@ -133,7 +133,7 @@ describe('loadDashboard', () => {
     expect(res.resorts.find((r) => r.name.includes('Nordkette'))?.elevationM).toBe(1568);
   });
 
-  it('makes exactly 1 Overpass call and 1 Open-Meteo call for 12 resorts', async () => {
+  it('makes exactly 1 Overpass call and 1 Open-Meteo call for 20 resorts', async () => {
     const fetchImpl = routedFetch({
       overpass: () => jsonResponse(manyResorts),
       meteo: (url) => jsonResponse(forecastResponseFor(url)),
@@ -141,12 +141,12 @@ describe('loadDashboard', () => {
     const res = await loadDashboard(ORIGIN, { fetchImpl, loadSkiAreas: noDataset });
     expect(fetchImpl.count('overpass')).toBe(1);
     expect(fetchImpl.count('meteo')).toBe(1);
-    expect(res.resorts).toHaveLength(12);
-    expect(res.forecasts).toHaveLength(12);
+    expect(res.resorts).toHaveLength(20);
+    expect(res.forecasts).toHaveLength(20);
     expect(res.weatherError).toBeNull();
     expect(res.source).toBe('overpass');
     const meteoUrl = new URL(fetchImpl.calls.find((c) => c.key === 'meteo').url);
-    expect(meteoUrl.searchParams.get('latitude').split(',')).toHaveLength(12);
+    expect(meteoUrl.searchParams.get('latitude').split(',')).toHaveLength(20);
     expect(meteoUrl.searchParams.has('elevation')).toBe(false);
     expect(res.roadForecasts).toEqual(res.forecasts);
   });
@@ -160,7 +160,7 @@ describe('loadDashboard', () => {
     expect(res.forecasts).toBeNull();
     expect(res.weatherError).toBe('Weather forecast unavailable (HTTP 500).');
     const rows = buildRows(res.resorts, res.forecasts, '2026-12-15', 'intermediate');
-    expect(rows).toHaveLength(12);
+    expect(rows).toHaveLength(20);
     expect(
       rows.every(
         (r) =>
@@ -191,7 +191,7 @@ describe('loadDashboard', () => {
     expect(res.forecasts).toBeNull();
     expect(res.weatherError).toBe('Weather forecast unavailable (invalid response).');
     const rows = buildRows(res.resorts, res.forecasts, '2026-12-15', 'intermediate');
-    expect(rows).toHaveLength(12);
+    expect(rows).toHaveLength(20);
     expect(
       rows.every(
         (r) =>

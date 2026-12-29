@@ -1,5 +1,8 @@
 import { h } from './dom.js';
 import { icon } from './icons.js';
+import { countLabel } from '../lib/resortFacts.js';
+
+const ALERTS_SHOWN = 3;
 
 // Level styles: colour, icon and a visible level word, so the level never relies on colour alone.
 const LEVEL = {
@@ -43,7 +46,8 @@ function alertBanner(level, title, text, extraProps = {}) {
 const drawn = new WeakMap();
 
 /**
- * Severe weather alerts as one banner each, drawn straight into the container; hidden when there are none.
+ * Severe weather alerts as one banner each; hidden when there are none. The first `ALERTS_SHOWN` are drawn
+ * straight into the container, the rest inside one closed disclosure.
  * The banners are role="alert", so an equal list is not drawn again: a render on every state change
  * (each compare tick) would make screen readers announce them over and over.
  */
@@ -58,11 +62,16 @@ export function renderAlerts(container, alerts) {
   if (drawn.get(container) === key && !container.hidden) return;
   drawn.set(container, key);
   container.hidden = false;
-  container.replaceChildren(
-    ...alerts.map((a) =>
-      alertBanner(a.level, `${a.resortName}: ${a.title}`, a.message, { 'data-testid': 'weather-alert' }),
-    ),
+  const banners = alerts.map((a) =>
+    alertBanner(a.level, `${a.resortName}: ${a.title}`, a.message, { 'data-testid': 'weather-alert' }),
   );
+  container.replaceChildren(...banners.slice(0, ALERTS_SHOWN));
+  if (banners.length > ALERTS_SHOWN) container.append(moreAlerts(banners.slice(ALERTS_SHOWN)));
+}
+
+function moreAlerts(banners) {
+  const label = countLabel(banners.length, 'more weather alert', 'more weather alerts');
+  return h('details', { className: 'alert-more' }, h('summary', {}, `Show ${label}`), ...banners);
 }
 
 /**

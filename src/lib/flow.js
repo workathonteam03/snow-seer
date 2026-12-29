@@ -23,8 +23,11 @@ const PAGE_TITLES = Object.freeze({ legal: 'Legal notice', privacy: 'Privacy', c
 
 const isPage = (step) => PAGES.includes(step);
 
-/** Identity of a loaded location: coordinates rounded to the precision the URL carries. */
+/** Identity of a place: coordinates rounded to the precision the URL carries. */
 export const coordKey = (loc) => `${loc.lat.toFixed(4)},${loc.lon.toFixed(4)}`;
+
+/** Identity of a load: the place and the chosen radius in km, or `auto` without one. */
+export const loadKey = (location, radius) => `${coordKey(location)}|${radius ?? 'auto'}`;
 
 const DATE_RESET_NOTICE = Object.freeze({
   key: 'route-date-reset',
@@ -40,21 +43,22 @@ const selectedRow = (state) => state.rows.find((row) => row.resort.id === state.
  * Normalises a parsed route.
  * 1. Resorts/Resort without a location → Search, with a replace redirect and no notice.
  * 2. No date → today, silent redirect. 3. Date outside the forecast window → today, redirect, notice.
- * 4. Unknown level → DEFAULT_LEVEL, silent redirect. 5. `load` when the location is not the loaded one.
+ * 4. Unknown level → DEFAULT_LEVEL, silent redirect. 5. `load` when the location and radius are not the
+ * loaded ones. Every redirect keeps the radius.
  * The Search step gets normalised date and level too, but never a redirect or a notice: its URL is
  * only the form's starting point, so `#/` (and any rule-1 target) settles without a redirect loop.
  * A page (Legal notice, Privacy, What's new) is treated like Search, and it never loads: a deep link
  * to a page fetches nothing until Back returns to a flow step. `from` passes the page's origin on.
  */
 export function resolveRoute(route, { today, loadedKey }) {
-  const { location } = route.search;
+  const { location, radius = null } = route.search;
   let { step, resortId } = route;
   let { date, level } = route.search;
   let redirect = null;
   const notices = [];
 
   if (STEPS.includes(step) && step !== 'search' && location === null) {
-    redirect = formatRoute({ step: 'search', resortId: null, search: { location: null, date, level } });
+    redirect = formatRoute({ step: 'search', resortId: null, search: { location: null, date, level, radius } });
     step = 'search';
     resortId = null;
   }
@@ -74,11 +78,11 @@ export function resolveRoute(route, { today, loadedKey }) {
     changed = true;
   }
   if (changed && !onSearch) {
-    redirect = formatRoute({ step, resortId, search: { location, date, level } });
+    redirect = formatRoute({ step, resortId, search: { location, date, level, radius } });
   }
 
-  const load = !isPage(step) && location !== null && coordKey(location) !== loadedKey;
-  return { step, resortId, location, date, level, load, redirect, notices, from: route.from ?? null };
+  const load = !isPage(step) && location !== null && loadKey(location, radius) !== loadedKey;
+  return { step, resortId, location, date, level, radius, load, redirect, notices, from: route.from ?? null };
 }
 
 /**
@@ -99,11 +103,11 @@ export function movesFocus(previous, next) {
 }
 
 /**
- * A search commit for the location whose last load failed retries the load: the route alone does
- * not, because that location still counts as loaded (`resolveRoute`'s rule 5).
+ * A search commit for the location and radius whose last load failed retries the load: the route
+ * alone does not, because that search still counts as loaded (`resolveRoute`'s rule 5).
  */
-export function retryOnCommit(location, { loadedKey, lastLoadFailed }) {
-  return lastLoadFailed && loadedKey !== null && coordKey(location) === loadedKey;
+export function retryOnCommit(location, { loadedKey, lastLoadFailed, radius = null }) {
+  return lastLoadFailed && loadedKey !== null && loadKey(location, radius) === loadedKey;
 }
 
 /**
@@ -116,24 +120,25 @@ export function isForecastStale(loadedAt, now, maxAgeMs = FORECAST_MAX_AGE_MS) {
 }
 
 /**
- * Whether `location` is the loaded place, no load is running and its forecast is stale. A stale
- * failed load is fetched again too.
+ * Whether `location` with `radius` is the loaded search, no load is running and its forecast is
+ * stale. A stale failed load is fetched again too.
  */
-export function needsRefresh(location, { loadedKey, pendingKey, loadedAt, now }) {
-  return location != null && coordKey(location) === loadedKey && pendingKey === null && isForecastStale(loadedAt, now);
+export function needsRefresh(location, { loadedKey, pendingKey, loadedAt, now, radius = null }) {
+  if (location == null || loadKey(location, radius) !== loadedKey) return false;
+  return pendingKey === null && isForecastStale(loadedAt, now);
 }
 
 /**
  * The search a page link (footer links, a page's Back) carries. Opened from Search, it carries the
- * location only when it is the loaded (or loading) one: a startup geolocation only pre-fills the
- * search, and a pre-fill in the URL would make Back to `#/?loc=…` load it (rule 5) with no search
- * committed. `pendingKey` counts because `selectLocation` renders before it sets `loadedKey`.
+ * location and radius only when they are the loaded (or loading) ones: a startup geolocation only
+ * pre-fills the search, and a pre-fill in the URL would make Back to `#/?loc=…` load it (rule 5) with
+ * no search committed. `pendingKey` counts because `selectLocation` renders before it sets `loadedKey`.
  */
 export function pageLinkSearch(search, { originStep, loadedKey, pendingKey = null }) {
-  const { location } = search;
-  const key = location === null ? null : coordKey(location);
+  const { location, radius } = search;
+  const key = location === null ? null : loadKey(location, radius);
   const keep = originStep !== 'search' || (key !== null && (key === loadedKey || key === pendingKey));
-  return { ...search, location: keep ? location : null };
+  return keep ? { ...search } : { ...search, location: null, radius: null };
 }
 
 /**
@@ -145,7 +150,7 @@ export function missingResort(state) {
   if (state.step !== 'resort' || isLoading(state) || !state.location) return null;
   if (state.resortSource === null && state.rows.length === 0) return null;
   if (selectedRow(state)) return null;
-  const search = { location: state.location, date: state.date, level: state.level };
+  const search = { location: state.location, date: state.date, level: state.level, radius: state.radius ?? null };
   return {
     redirect: formatRoute({ step: 'resorts', resortId: null, search }),
     notice: {
@@ -193,9 +198,16 @@ export function resortsHeading(state) {
   return n > 0 ? `${countLabel(n, 'resort', 'resorts')} near ${place}` : `Resorts near ${place}`;
 }
 
-/** Lead line under the Resorts heading; names the skier level when it is known. */
+const SORT_LABELS = Object.freeze({ distance: 'distance', snow: 'fresh snow', size: 'size' });
+
+/** Lead line under the Resorts heading; names the chosen sort, and the skier level when it is known. */
 export function resortsLead(state) {
   const level = SKIER_PROFILES[state.level]?.label;
+  const sortLabel = SORT_LABELS[state.sort];
+  if (sortLabel) {
+    const rank = level ? ` # is the Match Score rank for ${level} skiers.` : '';
+    return `Sorted by ${sortLabel}.${rank} Tick two to compare.`;
+  }
   return level ? `Ranked by Match Score for ${level} skiers. Tick two to compare.` : 'Tick two to compare.';
 }
 

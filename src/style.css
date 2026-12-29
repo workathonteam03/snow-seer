@@ -822,13 +822,18 @@
       color var(--dur-fast) var(--ease-out);
   }
 
-  .segmented button:active {
+  .segmented button:active:not([aria-disabled="true"]) {
     transform: scale(0.97);
   }
 
   .segmented button[aria-pressed="true"] {
     background: var(--color-ink);
     color: var(--color-white);
+  }
+
+  .segmented button[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 
   /* Compare checkbox: the whole label is the 44 px target. */
@@ -987,6 +992,21 @@
   .alert--danger .alert__level {
     background: var(--color-danger-fill);
     color: var(--color-white);
+  }
+
+  .alert-more > summary {
+    width: fit-content;
+    min-height: var(--tap);
+    padding: 12px 8px;
+    border-radius: var(--r-sm);
+    color: var(--color-ink);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+    font-weight: var(--fw-semibold);
+  }
+
+  .alert-more > .alert {
+    margin-top: 12px;
   }
 
   /* ---------- Notices and toasts (the notice centre) ---------- */
@@ -1161,6 +1181,54 @@
   .resort-list-block {
     display: grid;
     gap: 16px;
+  }
+
+  .resort-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px 24px;
+  }
+
+  .resort-toolbar > div {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .resort-toolbar > p {
+    flex-basis: 100%;
+  }
+
+  #radius-control button {
+    padding: 0 4px;
+    white-space: nowrap;
+  }
+
+  @media (min-width: 640px) {
+    .resort-toolbar > div {
+      flex-grow: 0;
+    }
+
+    #radius-control button {
+      padding: 0 16px;
+    }
+  }
+
+  .radius-hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    padding: 12px 16px;
+    border: 1px solid;
+    border-radius: var(--r-md);
+    background: var(--color-glacier-100);
+    color: var(--color-ink);
+    border-color: var(--color-accent-ink);
+  }
+
+  .radius-hint .btn {
+    white-space: normal;
   }
 
   .resort-list {
@@ -1741,7 +1809,7 @@
     text-decoration-thickness: 2px;
   }
 
-  .segmented button:hover:not([aria-pressed="true"]) {
+  .segmented button:hover:not([aria-pressed="true"]):not([aria-disabled="true"]) {
     background: var(--color-white);
   }
 

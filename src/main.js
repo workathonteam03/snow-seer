@@ -31,13 +31,16 @@ import { createHashNavigator } from './lib/hashNav.js';
 import { watchTabReturn } from './lib/tabReturn.js';
 import { createProfileLoader } from './services/profiles.js';
 import { loadDashboard, buildRows } from './services/dashboard.js';
+import { failedCoverage } from './services/resorts.js';
 import { createLocationFlow } from './services/locationFlow.js';
 import { createPlaceSearch } from './services/placeSearch.js';
 import { describeError, isAborted } from './api/http.js';
 import { reverseGeocode } from './api/reverseGeocode.js';
-import { initSidebar, renderSidebar } from './ui/sidebar.js';
+import { initSidebar, renderSidebar, readSearchRadius, showSearchRadius } from './ui/sidebar.js';
 import { renderResortCards } from './ui/resortList.js';
 import { initResortToolbar, renderResortToolbar } from './ui/resortToolbar.js';
+import { bestWeekView } from './lib/bestWeek.js';
+import { renderBestWeek } from './ui/bestWeek.js';
 import { renderAlerts, renderRoadAlerts } from './ui/alerts.js';
 import { renderDecisionCard } from './ui/decisionCard.js';
 import { renderWeekTimeline } from './ui/weekTimeline.js';
@@ -184,7 +187,7 @@ async function selectLocation(loc, radius = null, { force = false } = {}) {
     if (isAborted(err) || !ticket.isCurrent()) return;
     const state = store.getState();
     store.setState({
-      coverage: null,
+      coverage: failedCoverage(radius),
       weatherError: `Could not load resorts and weather (${describeError(err)}).`,
       loading: { ...state.loading, resorts: false, weather: false },
     });
@@ -329,12 +332,13 @@ const searchOf = (state) => ({
 const routeHref = (state, step, resortId = null) => formatRoute({ step, resortId, search: searchOf(state) });
 
 /**
- * Search commit: the results route for a location with the current date (today if that is past) and
- * level; onRoute loads it. Committing a location whose last load failed or went stale loads it again.
+ * Search commit: the results route for a location with the current date (today if that is past), the
+ * level and the distance chosen in the form; onRoute loads it. Committing a location whose last load
+ * failed or went stale loads it again.
  */
 function goToResults(location) {
-  const { location: current, radius: currentRadius, date, level } = store.getState();
-  const radius = samePlace(current, location) ? currentRadius : null;
+  const { date, level } = store.getState();
+  const radius = readSearchRadius();
   if (
     retryOnCommit(location, { loadedKey, lastLoadFailed, radius }) ||
     needsRefresh(location, { ...freshness(), radius })
@@ -392,6 +396,7 @@ function onRoute(route, options) {
   if (isPage) PAGE_RENDERERS[res.step](els.pageContent[res.step]);
 
   const state = store.getState();
+  if (res.step === 'search') showSearchRadius(res.location ? res.radius : (res.radius ?? state.radius));
   store.setState({
     step: res.step,
     ...(res.location ? { location: res.location, radius: res.radius } : {}),
@@ -476,6 +481,9 @@ function render(state) {
   renderWeekTimeline(els.timeline, state, handlers);
   renderScoreHint(els.scoreHint, state);
   renderResortToolbar(state);
+  renderBestWeek(bestWeekView(state, todayISO()), {
+    href: (id, date) => formatRoute({ step: 'resort', resortId: id, search: { ...searchOf(state), date } }),
+  });
   renderResortCards(els.cards, state, handlers);
 
   const hasSearch = Boolean(state.location);

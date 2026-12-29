@@ -1,7 +1,19 @@
 // Central configuration. Numbers that are planner decisions (see README) live here.
 
-/** Nearest N named resorts kept after deduplication (D7); a radius that finds more lists only these. */
+/**
+ * Most resorts listed (and weather-checked) per load: all when this many or fewer lie within the effective radius,
+ * else `NEAREST_KEPT` nearest plus the largest of the rest. The Overpass fallback keeps the nearest.
+ */
 export const RESORT_LIMIT = 30;
+
+/**
+ * Nearest resorts always kept when a radius holds more than `RESORT_LIMIT`; the rest of the list goes to the
+ * largest (most lifts).
+ */
+export const NEAREST_KEPT = 10;
+
+/** Two same-named areas this close are one resort; the one with more lifts stands for it. */
+export const SAME_NAME_AREA_KM = 15;
 
 /** Below this many listed resorts a wider radius is suggested; exclusive, because five are already enough to compare. */
 export const FEW_RESORTS = 5;

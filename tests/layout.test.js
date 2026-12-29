@@ -567,14 +567,16 @@ describe('layout shell', () => {
       '.resort-row__title',
       '.week-day',
       '.site-footer li .link',
+      '.best-week .link',
     ]) {
       expect(ruleBody(css, selector), selector).toContain('min-height: var(--tap)');
     }
     expect(ruleBody(css, ':root')).toContain('--tap: 44px');
     const shared = ['btn', 'btn-icon', 'check', 'icon-link', 'place-option', 'min-h-11'];
-    // Exemptions: the step bar (#step-nav) and the .segmented buttons; both rules above set min-height: var(--tap).
+    // Exemptions: the step bar (#step-nav), the .segmented buttons and the .best-week link; the rules above set
+    // min-height: var(--tap) for each.
     const loose = [...document.querySelectorAll('button, a')]
-      .filter((el) => !el.closest('#step-nav') && !el.closest('.segmented'))
+      .filter((el) => !el.closest('#step-nav') && !el.closest('.segmented') && !el.closest('.best-week'))
       .filter((el) => !shared.some((name) => el.classList.contains(name)));
     expect(loose.map((el) => el.id || el.outerHTML.slice(0, 60))).toEqual([]);
   });

@@ -65,7 +65,7 @@ describe('loadResorts — OpenSkiMap dataset', () => {
     expect(res.resorts[0].distanceKm).toBeLessThan(200);
     expect(res.notice).toEqual({
       kind: 'info',
-      message: `No resorts within 50 km. Showing the nearest ones (closest: ${Math.round(res.resorts[0].distanceKm)} km).`,
+      message: `No resorts within 50 km. Searching within 200 km instead (closest: ${Math.round(res.resorts[0].distanceKm)} km).`,
     });
     expect(fetchImpl.calls).toHaveLength(0);
   });
@@ -112,7 +112,7 @@ describe('loadResorts — OpenSkiMap dataset', () => {
         source: 'openskimap',
         requestedKm: null,
         radiusKm: 400,
-        steps: [50, 100, 200, 400].map((radiusKm) => ({ radiusKm, found: 0, shown: 0 })),
+        steps: [50, 100, 200, 400].map((radiusKm) => expect.objectContaining({ radiusKm, found: 0, shown: 0 })),
       },
     });
     expect(fetchImpl.calls).toHaveLength(0);
@@ -217,7 +217,7 @@ describe('loadResorts — Overpass mirrors', () => {
         source: 'overpass',
         requestedKm: null,
         radiusKm: 400,
-        steps: [50, 100, 200, 400].map((radiusKm) => ({ radiusKm, found: 0, shown: 0 })),
+        steps: [50, 100, 200, 400].map((radiusKm) => ({ radiusKm, found: 0, shown: 0, listKey: null })),
       },
     });
   });
@@ -232,7 +232,7 @@ describe('loadResorts — Overpass mirrors', () => {
     expect(res.resorts).toHaveLength(4);
     expect(res.notice).toEqual({
       kind: 'info',
-      message: `No resorts within 50 km. Showing the nearest ones (closest: ${Math.round(res.resorts[0].distanceKm)} km).`,
+      message: `No resorts within 50 km. Searching within 100 km instead (closest: ${Math.round(res.resorts[0].distanceKm)} km).`,
     });
   });
 

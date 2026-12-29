@@ -1,5 +1,6 @@
-import { RESORT_LIMIT, SEARCH_RADIUS_M } from '../config.js';
+import { NEAREST_KEPT, RESORT_LIMIT, SAME_NAME_AREA_KM, SEARCH_RADIUS_M } from '../config.js';
 import { haversineKm } from './geo.js';
+import { SIZE_EXCLUDED_IDS } from './sizeExcluded.js';
 
 export class OverpassParseError extends Error {
   constructor(message) {
@@ -53,19 +54,48 @@ export function parseOverpass(json) {
 
 const normalizeName = (name) => name.toLowerCase().trim().replace(/\s+/g, ' ');
 
-/** Add distance, sort ascending (ties by name), keep the nearest of each name, cap at `limit`. */
-export function rankResorts(resorts, origin, limit = RESORT_LIMIT) {
-  const withDistance = resorts
-    .map((r) => ({ ...r, distanceKm: haversineKm(origin, r) }))
-    .sort((a, b) => a.distanceKm - b.distanceKm || a.name.localeCompare(b.name, 'en'));
-  const names = new Set();
-  const out = [];
-  for (const r of withDistance) {
-    const key = normalizeName(r.name);
-    if (names.has(key)) continue;
-    names.add(key);
-    out.push(r);
-    if (out.length >= limit) break;
+const byDistance = (a, b) => a.distanceKm - b.distanceKm || a.name.localeCompare(b.name, 'en');
+
+const MISSING_SIZE = -1;
+const sizeOf = (resort) => (Number.isFinite(resort.lifts) ? resort.lifts : MISSING_SIZE);
+
+/**
+ * One resort per name with `distanceKm`, nearest first (ties by name). The nearest entry of a name stands for it,
+ * unless a same-named one within `sameAreaKm` of it has more lifts.
+ */
+export function dedupeResorts(resorts, origin, { sameAreaKm = SAME_NAME_AREA_KM } = {}) {
+  const nearestFirst = resorts.map((r) => ({ ...r, distanceKm: haversineKm(origin, r) })).sort(byDistance);
+  const byName = new Map();
+  for (const resort of nearestFirst) {
+    const key = normalizeName(resort.name);
+    const entry = byName.get(key);
+    if (!entry) {
+      byName.set(key, { nearest: resort, kept: resort });
+    } else if (sizeOf(resort) > sizeOf(entry.kept) && haversineKm(entry.nearest, resort) <= sameAreaKm) {
+      entry.kept = resort;
+    }
   }
-  return out;
+  return [...byName.values()].map(({ kept }) => kept).sort(byDistance);
+}
+
+/**
+ * The listed resorts of a `dedupeResorts` result, nearest first: all when at most `limit`, else the `nearestKept`
+ * nearest plus the largest (most lifts) of the rest. `excludedIds` never count as large.
+ */
+export function pickResorts(
+  unique,
+  { limit = RESORT_LIMIT, nearestKept = NEAREST_KEPT, excludedIds = SIZE_EXCLUDED_IDS } = {},
+) {
+  if (unique.length <= limit) return [...unique];
+  const sizeKey = (resort) => (excludedIds.has(resort.id) ? MISSING_SIZE : sizeOf(resort));
+  const largest = unique
+    .slice(nearestKept)
+    .sort((a, b) => sizeKey(b) - sizeKey(a) || byDistance(a, b))
+    .slice(0, limit - nearestKept);
+  return [...unique.slice(0, nearestKept), ...largest].sort(byDistance);
+}
+
+/** The nearest `limit` resorts after `dedupeResorts`. */
+export function rankResorts(resorts, origin, limit = RESORT_LIMIT) {
+  return dedupeResorts(resorts, origin).slice(0, limit);
 }

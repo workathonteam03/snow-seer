@@ -3,7 +3,6 @@ import { RADIUS_STEPS_KM, radiusView } from '../lib/radius.js';
 import { DEFAULT_SORT, SORT_OPTIONS } from '../lib/ranking.js';
 
 const $ = (id) => document.getElementById(id);
-const NOTHING_TO_ADD = 'No more resorts at this radius';
 
 const isOn = (button, attribute) => button.getAttribute(attribute) === 'true';
 
@@ -39,11 +38,11 @@ function setText(el, text) {
 }
 
 function renderSteps(steps) {
-  for (const { radiusKm, pressed, disabled } of steps) {
+  for (const { radiusKm, pressed, disabled, reason } of steps) {
     const button = $('radius-control').querySelector(`[data-radius-km="${radiusKm}"]`);
     button.setAttribute('aria-pressed', String(pressed));
     button.setAttribute('aria-disabled', String(disabled));
-    if (disabled) button.title = NOTHING_TO_ADD;
+    if (disabled) button.title = reason;
     else button.removeAttribute('title');
   }
 }

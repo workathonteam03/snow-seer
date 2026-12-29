@@ -3,6 +3,7 @@ import { SKIER_LEVELS, SKIER_PROFILES } from '../lib/decision.js';
 import { addDaysISO, todayISO, dayChoice, heroTitle } from '../lib/dates.js';
 import { FORECAST_DAYS } from '../config.js';
 import { GEO_MESSAGES } from '../lib/geolocation.js';
+import { RADIUS_STEPS_KM, readRadius } from '../lib/radius.js';
 import { icon } from './icons.js';
 import { mountainScene, profileAvatar, snowflakeMark } from './illustrations.js';
 
@@ -52,7 +53,20 @@ export function initSidebar(handlers) {
   select.replaceChildren(...SKIER_LEVELS.map((level) => h('option', { value: level }, SKIER_PROFILES[level].label)));
   select.addEventListener('change', () => handlers.onLevel(select.value));
 
+  $('radius-select').replaceChildren(
+    h('option', { value: '' }, 'Automatic'),
+    ...RADIUS_STEPS_KM.map((km) => h('option', { value: String(km) }, `${km} km`)),
+  );
+
   $('compare-button').addEventListener('click', () => handlers.onCompare());
+}
+
+export function showSearchRadius(radius) {
+  $('radius-select').value = radius ?? '';
+}
+
+export function readSearchRadius() {
+  return readRadius($('radius-select').value);
 }
 
 /** "Use my location": disabled, busy and a spinner in place of its icon while a position is requested. */

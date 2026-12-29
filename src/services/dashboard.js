@@ -36,11 +36,16 @@ async function fetchSkiAndRoadForecasts(resorts, { fetchImpl, signal }) {
  * an aborted request (a newer location took over) is rethrown. There is no default location: a missing
  * or non-finite origin is refused before any request.
  */
-export async function loadDashboard(origin, { fetchImpl, signal, loadSkiAreas } = {}) {
+export async function loadDashboard(origin, { fetchImpl, signal, loadSkiAreas, radiusKm = null } = {}) {
   if (!origin || !Number.isFinite(origin.lat) || !Number.isFinite(origin.lon)) {
     throw new TypeError('loadDashboard needs a location with finite lat/lon');
   }
-  const { resorts, source, notice } = await loadResorts(origin, { fetchImpl, signal, loadSkiAreas });
+  const { resorts, source, notice, coverage } = await loadResorts(origin, {
+    fetchImpl,
+    signal,
+    loadSkiAreas,
+    radiusKm,
+  });
   let forecasts = null;
   let roadForecasts = null;
   let weatherError = null;
@@ -50,7 +55,7 @@ export async function loadDashboard(origin, { fetchImpl, signal, loadSkiAreas } 
     if (isAborted(err)) throw err;
     weatherError = `Weather forecast unavailable (${describeError(err)}).`;
   }
-  return { resorts, source, notice, forecasts, roadForecasts, weatherError };
+  return { resorts, source, notice, coverage, forecasts, roadForecasts, weatherError };
 }
 
 /**

@@ -1,7 +1,11 @@
 // Hash routes for the three-step flow: Search (#/), Resorts overview (#/resorts?…) and
 // Resort detail (#/resort/<id>?…), plus the pages Legal notice (#/legal), Privacy (#/privacy)
 // and What's new (#/changelog). A page route carries the search and the flow step it was opened
-// from (`from`, `rid`), so its Back link returns there. Pure: no DOM, no time access.
+// from (`from`, `rid`), so its Back link returns there. The query carries the search: the place
+// (`loc`, `lat`, `lon`), `date`, `level` and, only when the user chose one, `radius` in km.
+// Pure: no DOM, no time access.
+
+import { readRadius } from './radius.js';
 
 export const STEPS = Object.freeze(['search', 'resorts', 'resort']);
 
@@ -9,13 +13,18 @@ export const PAGES = Object.freeze(['legal', 'privacy', 'changelog']);
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-const emptySearch = () => ({ location: null, date: null, level: null });
+const emptySearch = () => ({ location: null, date: null, level: null, radius: null });
 
 const searchRoute = () => ({ step: 'search', resortId: null, search: emptySearch() });
 
 const searchOrigin = () => ({ step: 'search', resortId: null });
 
-const copySearch = ({ location, date, level }) => ({ location: location ? { ...location } : null, date, level });
+const copySearch = ({ location, date, level, radius }) => ({
+  location: location ? { ...location } : null,
+  date,
+  level,
+  radius,
+});
 
 // A coordinate param is valid only when present, non-blank, finite and within its range.
 function readCoord(params, key, limit) {
@@ -38,6 +47,7 @@ function readSearch(params) {
     location,
     date: date !== null && DATE_RE.test(date) ? date : null,
     level: params.get('level'),
+    radius: readRadius(params.get('radius')),
   };
 }
 
@@ -88,7 +98,7 @@ export function formatRoute(route) {
   else if (route.step === 'resorts') path = '#/resorts';
   else if (route.step === 'resort') path = `#/resort/${encodeURIComponent(route.resortId)}`;
 
-  const { location, date, level } = route.search ?? emptySearch();
+  const { location, date, level, radius } = route.search ?? emptySearch();
   const params = new URLSearchParams();
   if (location) {
     params.set('loc', location.label);
@@ -97,6 +107,7 @@ export function formatRoute(route) {
   }
   if (date != null) params.set('date', date);
   if (level != null) params.set('level', level);
+  if (radius != null) params.set('radius', radius);
   const from = route.from;
   if (isPage && from && from.step !== 'search') {
     params.set('from', from.step);

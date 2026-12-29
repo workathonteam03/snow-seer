@@ -96,6 +96,7 @@ describe('renderPrivacy', () => {
       'Google Maps',
       'resort websites',
       'never your location or your search',
+      'Your search (place name, coordinates, date, level and search radius) is part of the page address',
     ]) {
       expect(text, part).toContain(part);
     }

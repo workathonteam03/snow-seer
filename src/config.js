@@ -1,7 +1,10 @@
 // Central configuration. Numbers that are planner decisions (see README) live here.
 
-/** Nearest N named resorts kept after deduplication (D7). */
-export const RESORT_LIMIT = 12;
+/** Nearest N named resorts kept after deduplication (D7); a radius that finds more lists only these. */
+export const RESORT_LIMIT = 30;
+
+/** Below this many listed resorts a wider radius is suggested; exclusive, because five are already enough to compare. */
+export const FEW_RESORTS = 5;
 
 /** Near search radius in metres; first search step (spec). */
 export const SEARCH_RADIUS_M = 50000;

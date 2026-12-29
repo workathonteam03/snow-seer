@@ -87,7 +87,7 @@ export function renderPrivacy(el, { company }) {
       h(
         'p',
         {},
-        'Your search (place name, coordinates, date and level) is part of the page address (after the #), so you can share or bookmark it. Anyone you send the link to sees that search.',
+        'Your search (place name, coordinates, date, level and search radius) is part of the page address (after the #), so you can share or bookmark it. Anyone you send the link to sees that search.',
       ),
     ),
     ...section('Storage', h('p', {}, 'Snow Seer stores nothing on your device: no localStorage or cookies.')),

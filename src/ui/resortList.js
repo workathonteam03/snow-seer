@@ -4,6 +4,7 @@ import { icon } from './icons.js';
 import { formatDayLabel } from '../lib/dates.js';
 import { openSkiMapLink } from './openSkiMapLink.js';
 import { liftsRunsLabel } from '../lib/resortFacts.js';
+import { sortRows } from '../lib/ranking.js';
 import { EMPTY_LIST_MESSAGE } from './emptyState.js';
 import { rowNavigate } from './rowNav.js';
 
@@ -25,7 +26,8 @@ function message(...children) {
 /**
  * Ranked resort rows, one `li.resort-row.row-card` per resort and one list for every width: a card below
  * 1200 px, a grid row under the `.resort-head-row` column header from 1200 px (style.css).
- * `state.rows` is already ranked; ids key every action.
+ * `state.rows` is in recommended order and gives each row its rank; `state.sort` only changes the display order.
+ * Ids key every action.
  * `handlers`: resortHref(id) gives the resort-detail link of a name, onToggleCompare(id).
  */
 export function renderResortCards(container, state, handlers) {
@@ -44,8 +46,9 @@ export function renderResortCards(container, state, handlers) {
 
   const full = compareIds.length >= 2;
   const wait = (text) => (loading.weather ? '…' : text);
+  const rankById = new Map(rows.map((row, i) => [row.resort.id, i + 1]));
   container.replaceChildren(
-    ...rows.map((row, i) => {
+    ...sortRows(rows, state.sort).map((row) => {
       const { resort, conditions: c, decision, score, powderAlarm, goldenDay } = row;
       const checked = compareIds.includes(resort.id);
       const size = liftsRunsLabel(resort);
@@ -57,7 +60,12 @@ export function renderResortCards(container, state, handlers) {
           onClick: rowNavigate(handlers.resortHref(resort.id)),
           className: 'resort-row row-card',
         },
-        h('span', { className: 'resort-row__rank' }, h('span', { className: 'sr-only' }, 'Rank '), String(i + 1)),
+        h(
+          'span',
+          { className: 'resort-row__rank' },
+          h('span', { className: 'sr-only' }, 'Rank '),
+          rankById.get(resort.id),
+        ),
         h(
           'div',
           { className: 'resort-row__name' },

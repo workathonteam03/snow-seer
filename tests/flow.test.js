@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   resolveRoute,
   coordKey,
+  loadKey,
   missingResort,
   STEP_FOCUS,
   documentTitle,
@@ -24,7 +25,7 @@ import { SKIER_LEVELS } from '../src/lib/decision.js';
 
 const TODAY = '2026-12-16';
 const munich = { label: 'Munich', lat: 48.1351, lon: 11.582 };
-const search = (over = {}) => ({ location: munich, date: TODAY, level: 'intermediate', ...over });
+const search = (over = {}) => ({ location: munich, date: TODAY, level: 'intermediate', radius: null, ...over });
 const route = (step, over = {}, resortId = step === 'resort' ? 'a' : null) => ({
   step,
   resortId,
@@ -97,8 +98,8 @@ describe('resolveRoute', () => {
 
   it('loads a new location and not one already loaded', () => {
     expect(resolve(route('resorts')).load).toBe(true);
-    expect(resolve(route('resorts'), coordKey(munich)).load).toBe(false);
-    expect(resolve(route('resorts'), '0.0000,0.0000').load).toBe(true);
+    expect(resolve(route('resorts'), loadKey(munich, null)).load).toBe(false);
+    expect(resolve(route('resorts'), '0.0000,0.0000|auto').load).toBe(true);
   });
 
   it('keeps the resort id and search on a valid resort route', () => {
@@ -109,6 +110,7 @@ describe('resolveRoute', () => {
       location: munich,
       date: TODAY,
       level: 'intermediate',
+      radius: null,
       load: true,
       redirect: null,
       notices: [],
@@ -131,7 +133,7 @@ describe('resolveRoute', () => {
       expect(res.redirect).toBeNull();
       if (res.load) {
         loads += 1;
-        loadedKey = coordKey(res.location);
+        loadedKey = loadKey(res.location, res.radius);
       }
     }
     expect(loads).toBe(1);
@@ -468,7 +470,7 @@ describe('movesFocus', () => {
 });
 
 describe('retryOnCommit', () => {
-  const key = coordKey(munich);
+  const key = loadKey(munich, null);
 
   it('retries a search commit for the location whose last load failed', () => {
     expect(retryOnCommit(munich, { loadedKey: key, lastLoadFailed: true })).toBe(true);
@@ -478,7 +480,7 @@ describe('retryOnCommit', () => {
 
   it('leaves a loaded location and a new location to the route', () => {
     expect(retryOnCommit(munich, { loadedKey: key, lastLoadFailed: false })).toBe(false);
-    expect(retryOnCommit(munich, { loadedKey: '0.0000,0.0000', lastLoadFailed: true })).toBe(false);
+    expect(retryOnCommit(munich, { loadedKey: '0.0000,0.0000|auto', lastLoadFailed: true })).toBe(false);
     expect(retryOnCommit(munich, { loadedKey: null, lastLoadFailed: false })).toBe(false);
   });
 });
@@ -542,7 +544,7 @@ describe('isForecastStale', () => {
 describe('needsRefresh', () => {
   const loadedAt = new Date(2026, 11, 16, 10, 0).getTime();
   const freshness = (over = {}) => ({
-    loadedKey: coordKey(munich),
+    loadedKey: loadKey(munich, null),
     pendingKey: null,
     loadedAt,
     now: loadedAt + 61 * MINUTE,
@@ -558,7 +560,7 @@ describe('needsRefresh', () => {
   });
 
   it('false while a load is pending', () => {
-    expect(needsRefresh(munich, freshness({ pendingKey: coordKey(munich) }))).toBe(false);
+    expect(needsRefresh(munich, freshness({ pendingKey: loadKey(munich, null) }))).toBe(false);
   });
 
   it('false when fresh', () => {
@@ -576,12 +578,12 @@ describe('needsRefresh', () => {
 });
 
 describe('pageLinkSearch', () => {
-  const key = coordKey(munich);
+  const key = loadKey(munich, null);
 
   it('drops a location that is not loaded when the origin is Search (a startup pre-fill)', () => {
     const out = pageLinkSearch(search(), { originStep: 'search', loadedKey: null });
     expect(out).toEqual(search({ location: null }));
-    expect(pageLinkSearch(search(), { originStep: 'search', loadedKey: '0.0000,0.0000' }).location).toBeNull();
+    expect(pageLinkSearch(search(), { originStep: 'search', loadedKey: '0.0000,0.0000|auto' }).location).toBeNull();
   });
 
   it('keeps the loaded location on Search, and any location on Resorts and Resort', () => {
@@ -595,7 +597,7 @@ describe('pageLinkSearch', () => {
   it('keeps date and level and copies the search', () => {
     const input = search({ level: 'expert' });
     const out = pageLinkSearch(input, { originStep: 'search', loadedKey: null });
-    expect(out).toEqual({ location: null, date: TODAY, level: 'expert' });
+    expect(out).toEqual({ location: null, date: TODAY, level: 'expert', radius: null });
     expect(input.location).toBe(munich);
     expect(pageLinkSearch(search({ location: null }), { originStep: 'search', loadedKey: null }).location).toBeNull();
   });

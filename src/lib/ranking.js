@@ -34,6 +34,29 @@ export function rankRows(rows) {
   return [...(rows ?? [])].sort(compareRows);
 }
 
+export const SORT_OPTIONS = Object.freeze([
+  Object.freeze({ value: 'recommended', label: 'Recommended' }),
+  Object.freeze({ value: 'distance', label: 'Distance (nearest first)' }),
+  Object.freeze({ value: 'snow', label: 'Fresh snow (most first)' }),
+  Object.freeze({ value: 'size', label: 'Size (most lifts first)' }),
+]);
+export const SORT_KEYS = Object.freeze(['recommended', 'distance', 'snow', 'size']);
+export const DEFAULT_SORT = 'recommended';
+
+const negated = (v) => (isNum(v) ? -v : null);
+
+const ascendingSortValue = new Map([
+  ['distance', (row) => row.resort?.distanceKm],
+  ['snow', (row) => negated(row.conditions?.snowfallCm)],
+  ['size', (row) => negated(row.resort?.lifts)],
+]);
+
+export function sortRows(rows, sort) {
+  const valueOf = ascendingSortValue.get(sort);
+  if (!valueOf) return rankRows(rows);
+  return [...(rows ?? [])].sort((a, b) => compareNumbersLast(valueOf(a), valueOf(b)) || compareRows(a, b));
+}
+
 /** Keep `currentId` when it is still listed, otherwise the first (top-ranked) row, otherwise null. */
 export function pickSelection(rows, currentId) {
   const list = rows ?? [];

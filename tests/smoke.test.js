@@ -15,9 +15,8 @@ function jsFiles(dir) {
 }
 
 describe('config smoke', () => {
-  it('RESORT_LIMIT is within the clarified 10..15 range', () => {
-    expect(config.RESORT_LIMIT).toBeGreaterThanOrEqual(10);
-    expect(config.RESORT_LIMIT).toBeLessThanOrEqual(15);
+  it('RESORT_LIMIT is 30', () => {
+    expect(config.RESORT_LIMIT).toBe(30);
   });
 
   it('FORECAST_MAX_AGE_MS is one hour', () => {

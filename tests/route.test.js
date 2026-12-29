@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import * as routeModule from '../src/lib/route.js';
 import { STEPS, PAGES, parseRoute, formatRoute, withStep, toPage, backFrom } from '../src/lib/route.js';
 
-const EMPTY_SEARCH = { location: null, date: null, level: null };
+const EMPTY_SEARCH = { location: null, date: null, level: null, radius: null };
 const MUNICH = { label: 'Munich', lat: 48.1374, lon: 11.5755 };
 const QUERY = 'loc=Munich&lat=48.1374&lon=11.5755&date=2026-12-17&level=expert';
 
@@ -31,7 +31,7 @@ describe('module surface', () => {
 });
 
 describe('page routes', () => {
-  const SEARCH = { location: MUNICH, date: '2026-12-17', level: 'expert' };
+  const SEARCH = { location: MUNICH, date: '2026-12-17', level: 'expert', radius: null };
   const FROM_SEARCH = { step: 'search', resortId: null };
 
   it.each(PAGES)('parses #/%s as the page coming from search', (page) => {
@@ -96,7 +96,7 @@ describe('page routes', () => {
 });
 
 describe('toPage and backFrom', () => {
-  const search = { location: { ...MUNICH }, date: '2026-12-17', level: 'expert' };
+  const search = { location: { ...MUNICH }, date: '2026-12-17', level: 'expert', radius: null };
   const flowRoutes = [
     { step: 'search', resortId: null, search },
     { step: 'resorts', resortId: null, search },
@@ -164,7 +164,7 @@ describe('parseRoute', () => {
     expect(parseRoute(`#/?${QUERY}`)).toEqual({
       step: 'search',
       resortId: null,
-      search: { location: MUNICH, date: '2026-12-17', level: 'expert' },
+      search: { location: MUNICH, date: '2026-12-17', level: 'expert', radius: null },
     });
   });
 
@@ -172,7 +172,7 @@ describe('parseRoute', () => {
     expect(parseRoute(`#/resorts?${QUERY}`)).toEqual({
       step: 'resorts',
       resortId: null,
-      search: { location: MUNICH, date: '2026-12-17', level: 'expert' },
+      search: { location: MUNICH, date: '2026-12-17', level: 'expert', radius: null },
     });
   });
 
@@ -270,6 +270,7 @@ describe('round trip', () => {
     location: { label: 'München, Zentrum & Co', lat: 48.1374, lon: 11.5755 },
     date: '2026-12-17',
     level: 'expert',
+    radius: null,
   };
   it.each([
     { step: 'search', resortId: null, search },
@@ -285,7 +286,7 @@ describe('withStep', () => {
   const base = {
     step: 'resorts',
     resortId: null,
-    search: { location: { ...MUNICH }, date: '2026-12-17', level: 'expert' },
+    search: { location: { ...MUNICH }, date: '2026-12-17', level: 'expert', radius: null },
   };
 
   it('keeps the search and changes only step and id', () => {

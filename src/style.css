@@ -1231,6 +1231,24 @@
     white-space: normal;
   }
 
+  .best-week {
+    min-width: 0;
+    padding: 4px 12px;
+    border-left: 4px solid var(--color-gold-line);
+    border-radius: var(--r-sm);
+    background: var(--color-white);
+    color: var(--color-ink);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-sm);
+  }
+
+  .best-week .link {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    min-height: var(--tap);
+  }
+
   .resort-list {
     display: grid;
     gap: 12px;

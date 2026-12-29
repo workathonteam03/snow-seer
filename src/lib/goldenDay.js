@@ -28,7 +28,7 @@ const windKey = (d) => (isNum(d.windKmh) ? d.windKmh : Infinity);
 const rawKey = (d) => (isNum(d.rawScore) ? d.rawScore : d.score);
 
 /** Better first: higher raw score, then more snow (as displayed), then less wind, then the earlier date. */
-function better(a, b) {
+export function isBetterDay(a, b) {
   if (rawKey(a) !== rawKey(b)) return rawKey(a) > rawKey(b);
   if (snowKey(a) !== snowKey(b)) return snowKey(a) > snowKey(b);
   if (windKey(a) !== windKey(b)) return windKey(a) < windKey(b);
@@ -40,7 +40,7 @@ export function findGoldenDay(week) {
   let best = null;
   for (const day of week ?? []) {
     if (!day || !ELIGIBLE.has(day.status) || !isNum(day.score)) continue;
-    if (!best || better(day, best)) best = day;
+    if (!best || isBetterDay(day, best)) best = day;
   }
   return best;
 }

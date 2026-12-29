@@ -112,6 +112,17 @@
                 </button>
                 <p id="geolocate-hint" role="status" class="hint empty:hidden"></p>
 
+                <div class="min-w-0">
+                  <label for="radius-select" class="label">Maximum distance</label>
+                  <div class="field field--select">
+                    <select id="radius-select" class="w-full" aria-describedby="radius-select-hint"></select>
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                      <path d="M6 9l6 6 6-6" />
+                    </svg>
+                  </div>
+                  <p id="radius-select-hint" class="hint mt-2">Straight-line distance, not driving distance.</p>
+                </div>
+
                 <div role="group" aria-label="Day" class="segmented">
                   <button id="day-today" type="button" aria-pressed="true">Today</button>
                   <button id="day-tomorrow" type="button" aria-pressed="false">Tomorrow</button>
@@ -194,6 +205,7 @@
             <p id="radius-hint-text"></p>
             <button id="radius-hint-button" type="button" class="btn btn--ghost"></button>
           </div>
+          <p id="best-week" class="best-week wrap-anywhere" hidden><span id="best-week-lead"></span><a id="best-week-link" class="link"></a><span id="best-week-tail"></span></p>
           <div class="resort-head-row" aria-hidden="true">
             <span>#</span>
             <span>Resort</span>

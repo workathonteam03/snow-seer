@@ -10,14 +10,16 @@ placeholder at the right), then one of three steps:
 
 - **Search** (`#/`): a hero with a sunrise mountain scene and gentle snowfall (the snowfall stops with reduced motion),
   the headline with a static GO / MAYBE / NO-GO legend, and a white search card that holds every control (place or
-  **Use my location**, date, skier level, **Check conditions**), beside the headline from the `lg` breakpoint.
+  **Use my location**, **Maximum distance**, date, skier level, **Check conditions**), beside the headline from the `lg`
+  breakpoint.
 - **Resorts** (`#/resorts`): a step bar (Search · Resorts · Resort) with a one-line search summary and **Change
   search**, the weather alerts, and the **ranked resorts** with GO / MAYBE / NO-GO. The ranked list is one list of rows:
   a card on small screens and a column grid (rank, resort, verdict, score, fresh snow, wind, lifts · runs, compare) under
   a column header from 1200 px. Snow depth, temperature and country are not in the list; the compare view still shows them.
   Above the list are the **Search radius** buttons (50, 100, 200 or 400 km) and a **Sort by** select. A count line such as
-  "Showing the nearest 30 of 34 within 200 km." appears when more resorts were found than are listed, and a hint offers
-  a wider radius when fewer than 5 are listed.
+  "Showing the 10 nearest and the 20 largest of 95 resorts within 100 km." appears when more resorts were found than are
+  listed, and a hint offers a wider radius when fewer than 5 are listed. The **Best this week** line names the listed
+  resort and day with the best golden day and links to it.
 - **Resort** (`#/resort/<id>`): **All resorts**, the road-safety banners, the **decision card** (score ring, four stat
   tiles (temperature, wind, fresh snow, snow depth), a one-line summary, the hourly chart and an expandable **Details**
   section), the **7-day outlook**, the **resort profile** and the "Why this score?" hint.
@@ -72,8 +74,9 @@ notice, and the step bar is hidden there.
 - A missing date means today. A date outside the 7-day forecast window is replaced with today and a notice says "That
   date is outside the 7-day forecast – showing today instead." An unknown level falls back to the default.
   Any other `radius` value counts as automatic.
-- Choosing a radius replaces the current history entry, so Back does not walk through every radius tried. Searching for
-  a new place resets the radius to automatic. The sort order is not part of the URL.
+- Choosing a radius above the list replaces the current history entry, so Back does not walk through every radius tried.
+  A search from the Search step uses the Maximum distance chosen there (Automatic by default). The sort order is not
+  part of the URL.
 - A detail link for a resort that is not in the list for that search opens the overview of the same search with "That
   resort is not in the list near <place>. Pick one below."
 - After a step change the page scrolls to the top and focus moves to the step heading; a polite `aria-live` status
@@ -107,24 +110,43 @@ notice, and the step bar is hidden there.
      decimals; abandoned/disused and nordic-only areas are dropped). It is loaded lazily as a separate chunk, not in
      the main bundle. It is searched in widening rings of 50 → 100 → 200 → 400 km (`SEARCH_RADII_M`), stopping at the
      first ring that holds a resort. A chosen search radius is the first ring instead, and the search widens from there
-     only when that radius holds no resort. The areas found are sorted by distance, deduplicated by name, and the
-     **nearest 30** are kept (`RESORT_LIMIT`). When the search had to widen, an info message says "No resorts within
-     50 km. Showing the nearest ones (closest: N km)." with the radius it started from and the real distance of the
-     nearest resort.
+     only when that radius holds no resort. When the search had to widen, an info message says "No resorts within
+     50 km. Searching within 100 km instead (closest: N km)." with the radius it started from, the radius it used and
+     the real distance of the nearest listed resort.
+     - **Which resorts are listed.** All of them when the radius holds 30 or fewer (`RESORT_LIMIT`). Otherwise the
+       **10 nearest** (`NEAREST_KEPT`) plus the **20 largest** of the rest, that is those with the most lifts. Resorts
+       without a lift count come last, and ties go to the nearer one.
+     - **Same name.** Two areas with the same name within 15 km of each other (`SAME_NAME_AREA_KM`) are one resort, and
+       the one with more lifts stands for it. Further apart, the nearest one wins.
+     - **Never counted as large.** The entries of `SIZE_EXCLUDED_AREAS` (`src/lib/sizeExcluded.js`) have a lift count
+       that does not describe one resort, so it is treated as missing. They can still appear among the nearest or in a
+       short list. Dolomiti Superski, Ski amadé, Evasion Mont Blanc and Espace Haute Maurienne Vanoise are ski passes
+       over resorts that are listed on their own; Sälen is a destination entry that sums four areas listed on their
+       own; for Grindelwald - Männlichen (Schlittelpiste) most of the "lifts" are railway segments.
    - **Overpass (last resort)**, only when the dataset cannot load or is empty: OpenStreetMap `node` and `way` features
      with `sport=skiing` (`out center`) in the same 50 → 100 → 200 → 400 km rings, tried on overpass-api.de,
      overpass.kumi.systems and overpass.private.coffee in that order (about 10 s timeout each; the first valid JSON
      wins). An answer with a `remark` (Overpass runtime error or timeout), an HTML/XML page or any non-JSON content
      type counts as a failed mirror, and the next mirror is tried. Nameless entries are skipped, duplicates are merged
-     by id and by name (the nearest wins), and the nearest 30 are kept. A chosen radius is the first ring here too. Note:
-     some Overpass rows may be individual pistes or lifts rather than whole resorts.
+     by id and by name (the nearest wins), and the **nearest 30** are kept, because Overpass gives no lift counts. A
+     chosen radius is the first ring here too. Note: some Overpass rows may be individual pistes or lifts rather than
+     whole resorts.
 
    **Search radius.** The pressed button is the radius the list really covers, so it can be wider than the chosen one.
    The number of resorts within each radius is counted from the bundled dataset with the same deduplication as the list,
-   without a network call. A radius is disabled when it holds no resort, or when a smaller one already fills the list
-   with 30. With 1 to 4 resorts listed, a hint above the list says so ("Only 3 resorts within 50 km.") and
-   offers the next radius that adds rows ("Search within 100 km (13 resorts)"); it has no button when no wider radius adds
-   any. With Overpass the wider rings have not been asked, so the hint offers the next ring without a count.
+   without a network call. A radius is disabled only when it holds no resort or would give exactly the same list as the
+   radius in use; a wider radius can change a full list, because it can bring in larger resorts. When more resorts were
+   found than are listed, the count line says "Showing the 10 nearest and the 20 largest of 95 resorts within 100 km."
+   (with Overpass "Showing the nearest 30 of 34 within 200 km."). With 1 to 4 resorts listed, a hint above the list says
+   so ("Only 3 resorts within 50 km.") and offers the next radius in which more resorts were found, with the number it
+   would list ("Search within 100 km (13 resorts)"); it has no button when no wider radius holds more. With Overpass the
+   wider rings have not been asked, so the hint offers the next ring without a count.
+
+   **Maximum distance.** The select in the search card sets the same radius before the search: Automatic (default), 50,
+   100, 200 or 400 km, as a straight-line distance, not a driving distance. It shares the `radius` value and URL
+   parameter with the buttons above the list. Changing it loads nothing until you start a search, and **Change search**
+   opens the form with the radius chosen for the current search (Automatic when none was chosen). When the chosen
+   distance holds no resort, the search still widens as described above.
 
    Links and facts: the ranked rows and the decision card link to the resort on openskimap.org (`?obj=<id>`);
    Overpass-fallback resorts link to the map position instead (`#zoom/lat/lon`). On the Resorts overview, lifts, runs
@@ -166,11 +188,11 @@ notice, and the step bar is hidden there.
 
 | Situation | Behaviour |
 |---|---|
-| OpenSkiMap dataset has no ski area within 50 km (no radius chosen) | The wider rings (100, 200, 400 km) are searched; an info message names the real distance of the nearest resort |
-| No resort within the chosen radius | The wider rings are searched; the info message names the chosen radius ("No resorts within 100 km. …") and the button of the ring that was used is pressed |
+| OpenSkiMap dataset has no ski area within 50 km (no radius chosen) | The wider rings (100, 200, 400 km) are searched; an info message names the radius used and the real distance of the nearest resort ("No resorts within 50 km. Searching within 100 km instead (closest: N km).") |
+| No resort within the chosen radius | The wider rings are searched; the info message names the chosen radius ("No resorts within 100 km. Searching within 200 km instead (closest: N km).") and the button of the ring that was used is pressed |
 | No ski area within 400 km | No resorts + an inline warning banner "No ski resorts found within 400 km." that stays; Overpass is not asked when the dataset loaded |
 | Dataset cannot load or is empty | Overpass mirrors are queried in order, ring by ring from the chosen radius (50 km without one); the hint offers the next ring without a count |
-| Dataset unavailable and every Overpass mirror fails (timeout, HTTP error, bad JSON, `remark`, non-JSON type) | No resorts + a red inline error banner that stays until closed; the next location search retries |
+| Dataset unavailable and every Overpass mirror fails (timeout, HTTP error, bad JSON, `remark`, non-JSON type) | No resorts + a red inline error banner that stays until closed; the search radius buttons stay visible, and choosing another radius or the next location search retries |
 | Weather request fails (timeout 15 s, HTTP error) | Values show "—", the status is UNKNOWN (grey), the score ring shows "–" / **No data**; an inline error banner with **Retry** |
 | No location yet | Empty state asking for a city or your location; no resort, weather or Overpass request is made |
 | Geolocation denied / blocked | A hint under **Use my location** says location is blocked and how to enable it; it stays until a position succeeds or the permission changes. No location is selected |
@@ -365,6 +387,13 @@ GO or MAYBE day with the **highest raw Match Score**, then the **most fresh snow
 says "No golden ski day this week". The ranked rows, the decision card and the comparison show the same
 golden day.
 
+**Best this week.** A line above the ranked list names the best golden day among the listed resorts, for example "Best
+this week of the 30 listed resorts: <resort> on <day> (GO, score 92)."; the resort and day link to the resort detail on
+that date. Golden days are compared by the rule above, and ties go to the nearer resort, then the name. It covers only
+the listed resorts, not every resort within the radius, and past days are never suggested. When no listed resort has a
+golden day it says "No golden ski day this week at the N listed resorts." The line is hidden while results are loading,
+when the weather failed to load and when no resort is listed (`src/lib/bestWeek.js`).
+
 ## Hourly chart
 
 Below the verdict, the decision card charts the selected day **hour by hour from 08:00 to 17:00 in the resort's local
@@ -467,8 +496,10 @@ src/data/skiAreaProfiles.json  OpenSkiMap statistics per ski area for the resort
 src/lib/              pure logic: dates, geo, weather, decision (hybrid status), matchScore, roadSafety, goldenDay,
                       ranking, summary, osm, scoreHint, compare, debounce, latest, hourlyHint, geolocation,
                       notices (message model) and noticeCenter (message timers)
-  skiAreas.js         OpenSkiMap transforms (areas and profiles) and the radius filter, widening 50–400 km (nearest 30)
+  skiAreas.js         OpenSkiMap transforms (areas and profiles) and the radius filter, widening 50–400 km
+  sizeExcluded.js     ski areas that never count as large (SIZE_EXCLUDED_AREAS), with the reasons
   radius.js           search radius steps, resort counts per step, and what the radius buttons, hint and count line show
+  bestWeek.js         the best golden day among the listed resorts and the text of the "Best this week" line
   route.js            hash routes: parseRoute / formatRoute / withStep (#/, #/resorts, #/resort/<id>) and the pages
                       (#/legal, #/privacy, #/changelog) with toPage / backFrom
   flow.js             step rules: resolveRoute (date reset, redirects), missingResort, document title, status text
@@ -487,11 +518,12 @@ src/ui/               DOM rendering per region:
   changelogPage.js    What's new page (bundled CHANGELOG.md)
   searchSummary.js    one-line search summary with "Change search"
   resortProfileCard.js  "About <resort>" profile card
-  sidebar.js          search-step controls (location, Today / Tomorrow, date, level) and the Compare button
+  sidebar.js          search-step controls (location, Maximum distance, Today / Tomorrow, date, level) and the Compare button
   decisionCard.js     decision card with score ring, tiles, summary, hourly chart and Details
   hourlyChart.js      hourly 08–17 chart: four panels, level limits, hint, crosshair, table
   resortList.js       ranked resort rows: cards below 1200 px, a column grid from 1200 px
   resortToolbar.js    search radius buttons, Sort by select, count line and the few-resorts hint
+  bestWeek.js         the "Best this week" line above the list
   compareModal.js     comparison dialog
   weekTimeline.js     7-day outlook: score trend, day strip, GOLDEN SKI DAY ribbon
   alerts.js           weather alert panel and road-safety banners

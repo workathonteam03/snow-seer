@@ -7,14 +7,8 @@ All notable changes to Snow Seer are documented in this file. Since 1.2.0, new e
 
 ### Added
 
-* bluebird-day visual redesign ([b47ed5a](https://github.com/workathonteam03/snow-seer/commit/b47ed5ab78ba636bddc1c8f311e2ea0fbc3fa6d9))
 * bluebird-day visual redesign ([04d74e1](https://github.com/workathonteam03/snow-seer/commit/04d74e14bc4e99ca081ede27b0d67fa07bc74313))
-* bluebird-day visual redesign ([3c685a5](https://github.com/workathonteam03/snow-seer/commit/3c685a5369a51392d4da1ad1e5c14ad41b2ca9a2))
-* rebuild the Resort detail page in the bluebird-day layout (decision card, resort profile, score hint and week timeline) ([b47ed5a](https://github.com/workathonteam03/snow-seer/commit/b47ed5ab78ba636bddc1c8f311e2ea0fbc3fa6d9))
-* rebuild the Resort detail page in the bluebird-day layout (decision card, resort profile, score hint and week timeline) ([04d74e1](https://github.com/workathonteam03/snow-seer/commit/04d74e14bc4e99ca081ede27b0d67fa07bc74313))
 * rebuild the Resort detail page in the bluebird-day layout (decision card, resort profile, score hint and week timeline) ([3c685a5](https://github.com/workathonteam03/snow-seer/commit/3c685a5369a51392d4da1ad1e5c14ad41b2ca9a2))
-* rebuild the Resorts overview with a new step bar, alert area and resort cards, replacing the old table view ([b47ed5a](https://github.com/workathonteam03/snow-seer/commit/b47ed5ab78ba636bddc1c8f311e2ea0fbc3fa6d9))
-* rebuild the Resorts overview with a new step bar, alert area and resort cards, replacing the old table view ([04d74e1](https://github.com/workathonteam03/snow-seer/commit/04d74e14bc4e99ca081ede27b0d67fa07bc74313))
 * rebuild the Resorts overview with a new step bar, alert area and resort cards, replacing the old table view ([3c685a5](https://github.com/workathonteam03/snow-seer/commit/3c685a5369a51392d4da1ad1e5c14ad41b2ca9a2))
 
 ## [1.3.0] - 2026-12-16
